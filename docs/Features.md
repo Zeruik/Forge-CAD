@@ -143,3 +143,41 @@ python -m forge features rc2-copy examples/symmetric.features.json -o fixed.json
 - RC2 can report “Invalid feature history or checksum” for v2. Open the **copy** in RC2. Never overwrite the original. The new editor rejects unknown versions. Its recovery files use the separate `features.v2.*` names. To transfer an RC2 session, save it from RC2 and open that file here.
 - RC2 的版本 1 工程仍可读。等边距采用版本 2，只要历史里含有版本 2 修订（包括可重做的修订），历史就使用版本 2。冻结原件中的单个字段仍会保留旧修订。早期开发版误标版本 1 的等边距工程经校验后在内存中迁移。
 - RC2 打开新版时可能提示“特征历史或校验值无效”，请改用兼容副本。新编辑器拒绝未知版本，恢复文件单独使用 `features.v2.*`。若要迁移旧会话，请先在 RC2 中另存，再从这里打开。
+
+## Move a fixture pocket with its holes · 凹腔与孔一起平移
+
+**Development branch only, after RC3.** Open [the locating fixture](../examples/nest.features.json).
+Select sketch `outline_seat`, check **Move holes with pocket**, and set X to **6 cm** and Y to **30 mm**.
+Rebuild, inspect the preview, then cancel or keep. The central lift hole moves from (37, 40) to
+(85, 50) mm with the four mounting holes. The plate datum stays at (130, 40) mm.
+Save the history to a fresh JSON file to retain undo and redo.
+
+**仅 RC3 之后的开发分支提供此操作。** 打开上方定位夹具示例，选中草图 `outline_seat`，
+勾选 **随凹腔移动孔**，将 X 改成 **6 cm**，Y 改成 **30 mm**。重建预览后取消或保留。
+中央顶出孔从 (37, 40) 移到 (85, 50) mm，四个安装孔一起平移。基体定位孔仍在 (130, 40) mm。
+请另存 JSON 历史以保留撤销与重做。
+
+Each move is one edit. Only origins of holes and arrays targeting this pocket shift by the sketch
+displacement. No permanent constraint is added. Check the box again for another move.
+Unchecked edits retain absolute bore coordinates. Resize separately. Inset sketches, shared or
+driver-bound coordinates on the moving axis cannot be translated together. At Y = 30 mm,
+X = 76 mm leaves the minimum geometric gap of 1 mm to the datum bore. X = 77 mm fails.
+These checks do not establish mechanical safety.
+
+每次平移只生成一条修订。按凹腔标识查找所属孔和阵列，给孔心和阵列起点加上相同位移。
+操作不添加永久约束，下次平移需重新勾选。不勾选时孔心仍用原绝对坐标。修改长宽请单独操作。
+不支持等距内缩草图，平移轴的坐标必须为独立局部尺寸。Y 为 30 mm 时，X 为 76 mm
+恰好距定位孔边缘 1 mm，X 为 77 mm 时拒绝。几何间隙检查不能证明机械安全。
+
+```sh
+python -m forge features plan examples/nest.features.json --move-pocket seat "6 cm" 30
+python -m forge features build examples/nest.features.json --move-pocket seat 60 30 -o moved.zip
+python -m forge features check moved.zip
+```
+
+Use the **pocket ID** and the **absolute lower-left coordinates**. The CLI takes a feature design,
+not a history. Plan is analytical only. Build exports the new revision to a fresh ZIP and leaves
+the input unchanged. Check verifies archive integrity only.
+
+命令行使用**凹腔标识**和**左下角绝对坐标**，输入单份特征设计。plan 仅作解析检查，
+build 重建后写入新 ZIP，输入文件不变。check 仅验证归档完整性。

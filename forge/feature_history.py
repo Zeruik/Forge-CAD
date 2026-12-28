@@ -74,6 +74,37 @@ def edit(doc, values, *, resize=None):
     return features.compile_design(result)["design"]
 
 
+def move_pocket(doc, target, coordinates):
+    """Translate one explicit rectangular profile and its dependent bore origins together."""
+    spec = features.compile_design(doc)
+    items = spec["design"]["features"]
+    pocket = next((f for f in items if f["type"] == "pocket" and f["id"] == target), None)
+    if not pocket:
+        reject("Select a pocket by ID.", "请指定凹腔标识。")
+    profile = next(f for f in items if f["id"] == pocket["profile"])
+    if "x" not in profile or not coordinates or coordinates.keys() - {"x", "y"}:
+        reject("Move only X or Y on an explicit pocket sketch.", "仅可平移有明确 X、Y 的凹腔草图。")
+    children = [f for f in items if f.get("target") == target]
+    updates = {}
+    for axis, value in coordinates.items():
+        key = profile[axis]
+        destination = catalog.length_mm(value, key)
+        delta = destination - spec["solved"][key]["mm"]
+        if not delta:
+            continue
+        for item in [profile, *children]:
+            name = item[axis]
+            uses = sum(f.get(k) == name for f in items for k in DIMENSIONS)
+            if uses != 1 or "driver" in spec["solved"][name]:
+                location = f"{target} / {item['id']}.{axis} ({name})"
+                reject(location + " · Move requires an independent local dimension.",
+                       location + " · 平移需要独立的局部尺寸。")
+            updates[name] = (destination if item is profile else
+                             spec["solved"][name]["mm"] + delta)
+    # Do not validate an intermediate pose with the holes still at their old positions.
+    return edit(spec["design"], updates)
+
+
 def suggested_cut(doc, target, array):
     """Start inside the selected region in absolute sketch coordinates."""
     for op in features.compile_design(doc)["plan"]["ops"]:

@@ -1,0 +1,143 @@
+{
+  "features": [
+    {
+      "id": "outline",
+      "length": "length",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "width"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "id": "outline_seat",
+      "length": "seat_length",
+      "source": "manual",
+      "type": "rectangle",
+      "width": "seat_width",
+      "x": "seat_x",
+      "y": "seat_y"
+    },
+    {
+      "depth": "seat_depth",
+      "id": "seat",
+      "profile": "outline_seat",
+      "source": "manual",
+      "type": "pocket"
+    },
+    {
+      "columns": 2,
+      "diameter": "mount_diameter",
+      "id": "mount",
+      "pitch_x": "mount_pitch_x",
+      "pitch_y": "mount_pitch_y",
+      "rows": 2,
+      "source": "manual",
+      "target": "seat",
+      "type": "array",
+      "x": "mount_x",
+      "y": "mount_y"
+    },
+    {
+      "diameter": "lift_diameter",
+      "id": "lift",
+      "source": "manual",
+      "target": "seat",
+      "type": "hole",
+      "x": "lift_x",
+      "y": "lift_y"
+    },
+    {
+      "diameter": "datum_diameter",
+      "id": "datum",
+      "source": "manual",
+      "target": "base",
+      "type": "hole",
+      "x": "datum_x",
+      "y": "datum_y"
+    }
+  ],
+  "fields": {
+    "datum_diameter": {
+      "mm": 6.0,
+      "source": "manual"
+    },
+    "datum_x": {
+      "mm": 130.0,
+      "source": "manual"
+    },
+    "datum_y": {
+      "mm": 40.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 10.0,
+      "source": "manual"
+    },
+    "length": {
+      "mm": 160.0,
+      "source": "manual"
+    },
+    "lift_diameter": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "lift_x": {
+      "mm": 37.0,
+      "source": "manual"
+    },
+    "lift_y": {
+      "mm": 40.0,
+      "source": "manual"
+    },
+    "mount_diameter": {
+      "mm": 4.0,
+      "source": "manual"
+    },
+    "mount_pitch_x": {
+      "layout": "symmetric"
+    },
+    "mount_pitch_y": {
+      "layout": "symmetric"
+    },
+    "mount_x": {
+      "mm": 20.0,
+      "source": "manual"
+    },
+    "mount_y": {
+      "mm": 28.0,
+      "source": "manual"
+    },
+    "seat_depth": {
+      "mm": 6.0,
+      "source": "manual"
+    },
+    "seat_length": {
+      "mm": 50.0,
+      "source": "manual"
+    },
+    "seat_width": {
+      "mm": 40.0,
+      "source": "manual"
+    },
+    "seat_x": {
+      "mm": 12.0,
+      "source": "manual"
+    },
+    "seat_y": {
+      "mm": 20.0,
+      "source": "manual"
+    },
+    "width": {
+      "mm": 90.0,
+      "source": "manual"
+    }
+  },
+  "format": "forge.features/2",
+  "unit": "mm"
+}

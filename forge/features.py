@@ -371,12 +371,14 @@ def receipt(doc, product):
     }
 
 
-def execute(action, path, out):
+def execute(action, path, out, *, move=None):
     """Use the regular isolated worker, then verify feature-specific invariants."""
     from .delivery import archive_data, check_bundle
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
+    if move and action not in ("plan", "build"):
+        raise catalog.DesignError("Use move with plan or build.", "平移仅适用于 plan 或 build。")
     if action == "rc2-copy":
         from .feature_history import History, LIMIT
         if out is None or out.suffix.lower() != ".json":
@@ -391,6 +393,9 @@ def execute(action, path, out):
         return {"digests_match": True, "design_sha256": info["design_sha256"],
                 "scope": "Archive integrity only. No new rebuild."}
     doc = loads(read_limited(path, DESIGN_LIMIT))
+    if move:
+        from .feature_history import move_pocket
+        doc = move_pocket(doc, move[0], {"x": move[1], "y": move[2]})
     if action == "plan":
         spec = compile_design(doc)
         return {"stage": "analytical_only", "fields": spec["solved"],

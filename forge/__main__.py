@@ -44,6 +44,8 @@ def main(argv=None):
     features.add_argument("action", choices=["plan", "build", "check", "rc2-copy"],
                           help="rc2-copy freezes equal margins and omits history in a separate JSON")
     features.add_argument("file", type=Path)
+    features.add_argument("--move-pocket", nargs=3, metavar=("ID", "X", "Y"),
+                          help="plan/build only: move pocket and its holes to absolute X Y")
     features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for rc2-copy")
     args = parser.parse_args(argv)
     try:
@@ -54,7 +56,7 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
-            _print(execute(args.action, args.file, args.out))
+            _print(execute(args.action, args.file, args.out, move=args.move_pocket))
         elif args.command == "graph":
             _print(graph_cli.run(args))
         elif args.command == "plugins":

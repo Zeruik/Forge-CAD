@@ -35,7 +35,7 @@ for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "TMPDIR", "TMP", "
     os.environ[key] = str(out)
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PySide6.QtCore import Qt, QTimer, QSettings
+from PySide6.QtCore import QPoint, Qt, QTimer, QSettings
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QDialogButtonBox
 from forge.app import Workbench
@@ -306,6 +306,45 @@ try:
     assert editor.timeline.current["fields"]["pitch_x"] == {"mm": 72, "source": "manual"}
     assert History.unpack((out / "linked.json").read_bytes()) == resized
     print("PASS explicit fixed copy and preserved history", flush=True)
+    nest = (Path(__file__).resolve().parents[1] / "examples/nest.features.json").read_bytes()
+    (out / "nest.json").write_bytes(nest)
+    file_action("load", "nest.json")
+    initial = editor.timeline
+    select(2)
+    assert not editor.follow.isChecked()
+    type_into(editor.inputs["seat_x"][0], "60")
+    command(editor.build)
+    assert not editor.preview and "mount" in editor.notice.text()
+    # Click near the indicator even if the translated caption is short.
+    QTest.mouseClick(editor.follow, Qt.LeftButton, pos=QPoint(8, editor.follow.height() // 2))
+    assert editor.follow.isChecked()
+    type_into(editor.inputs["seat_x"][0], "77")
+    command(editor.build)
+    assert not editor.preview and "datum" in editor.notice.text()
+    assert editor.timeline == initial
+    type_into(editor.inputs["seat_x"][0], "6 cm")
+    type_into(editor.inputs["seat_y"][0], "30")
+    preview(False)
+    assert editor.timeline == initial
+    for x, y in [("6 cm", "30"), ("76", "24")]:
+        select(2)
+        type_into(editor.inputs["seat_x"][0], x)
+        type_into(editor.inputs["seat_y"][0], y)
+        QTest.mouseClick(editor.follow, Qt.LeftButton, pos=QPoint(8, editor.follow.height() // 2))
+        preview(True)
+        file_action("zip", "nest-" + x.split()[0] + ".zip")
+    moved = editor.timeline
+    assert moved.cursor == 2 and moved.current["fields"]["lift_x"]["mm"] == 101
+    assert History.unpack(state_file.read_bytes()) == moved
+    command(editor.tools["undo"])
+    assert editor.timeline.current["fields"]["lift_x"]["mm"] == 85
+    command(editor.tools["redo"])
+    assert editor.timeline == moved
+    file_action("save", "nest-history.json")
+    command(editor.tools["plate"])
+    file_action("load", "nest-history.json")
+    assert editor.timeline == moved and (out / "nest.json").read_bytes() == nest
+    print("PASS pocket translation, conflict, cancel, two moves, recovery, undo/redo and reopen", flush=True)
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

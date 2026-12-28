@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QHBoxLayout, QLineEdit, QListWidget,
+    QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLineEdit, QListWidget,
     QMessageBox, QSpinBox, QVBoxLayout,
 )
 
@@ -313,6 +313,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
+        self.follow = None
         clear(self.form)
         self.scroll.verticalScrollBar().setValue(0)
 
@@ -343,6 +344,15 @@ class Editor(QDialog):
         if item["type"] == "array":
             self.array_counts = (item["columns"], item["rows"])
             self.count_controls(self.array_counts)
+        if item["type"] == "rectangle" and "x" in item:
+            pocket = doc["features"][index + 1]["id"]
+            ids = [f["id"] for f in doc["features"] if f.get("target") == pocket]
+            if ids:
+                self.follow = QCheckBox(self.t("Move holes with pocket", "随凹腔移动孔"))
+                self.follow.setObjectName("move_pocket")
+                self.form.addWidget(self.follow)
+                self.form.addWidget(label(self.t("X/Y translation only", "仅限 X/Y 平移") +
+                                          " · " + ", ".join(ids), "hint", wrap=True))
         for prop in history.DIMENSIONS:
             if prop not in item or item[prop] in self.inputs:
                 continue
@@ -468,7 +478,15 @@ class Editor(QDialog):
                     if counts != self.array_counts:
                         pitches = {prop: field.text().strip() for prop, field in self.new_pitches.items()}
                         resize = (self.tree.currentRow(), *counts, pitches)
-                result = history.edit(doc, changes, resize=resize)
+                if self.follow is not None and self.follow.isChecked():
+                    sketch = self.selected()
+                    if changes.keys() - {sketch["x"], sketch["y"]}:
+                        history.reject("Resize separately from translation.", "请将尺寸修改和平移分开操作。")
+                    target = doc["features"][self.tree.currentRow() + 1]["id"]
+                    coords = {a: changes[sketch[a]] for a in ("x", "y") if sketch[a] in changes}
+                    result = history.move_pocket(doc, target, coords)
+                else:
+                    result = history.edit(doc, changes, resize=resize)
                 focus = self.selected()["id"]
             self.start(self.timeline.change(result), "preview", focus)
         except catalog.DesignError as exc:
