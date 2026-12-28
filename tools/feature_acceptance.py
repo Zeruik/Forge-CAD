@@ -41,9 +41,9 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QDialogButto
 from forge.app import Workbench
 from forge.feature_editor import Editor
 from forge.feature_history import History
-from forge.delivery import check_bundle
+from forge.delivery import archive_data, check_bundle
 from forge.theme import prepare_fonts
-from forge.features import receipt
+from forge.features import dumps, receipt
 
 QApplication.setAttribute(Qt.AA_DontUseNativeDialogs)
 QSettings.setDefaultFormat(QSettings.IniFormat)
@@ -169,7 +169,7 @@ try:
     assert isinstance(editor, Editor)
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
-    state_file = out / "state/features.v2.current.json"
+    state_file = out / "state/features.v3.current.json"
     if args.interrupt:
         assert not state_file.exists()
         select(4)
@@ -345,6 +345,61 @@ try:
     file_action("load", "nest-history.json")
     assert editor.timeline == moved and (out / "nest.json").read_bytes() == nest
     print("PASS pocket translation, conflict, cancel, two moves, recovery, undo/redo and reopen", flush=True)
+    file_action("load", "nest.json")
+    select(5)
+    for axis in ("x", "y"):
+        click(editor.margin_buttons[axis])
+    preview(True)
+    anchored = editor.timeline
+    assert anchored.current["format"] == "forge.features/3"
+    assert "RC3" in editor.tools["rc2"].text()
+    select(2)
+    type_into(editor.inputs["seat_length"][0], "12 cm")
+    command(editor.build)
+    assert not editor.preview and "datum" in editor.notice.text() and editor.timeline == anchored
+    type_into(editor.inputs["seat_length"][0], "70")
+    type_into(editor.inputs["seat_width"][0], "50")
+    preview(False)
+    assert editor.timeline == anchored and History.unpack(state_file.read_bytes()) == anchored
+    for length, width, xy in [(70, 50, (47, 45)), (90, 60, (57, 50))]:
+        select(2)
+        type_into(editor.inputs["seat_length"][0], str(length))
+        type_into(editor.inputs["seat_width"][0], str(width))
+        preview(True)
+        name = f"center-{length}.zip"
+        file_action("zip", name)
+        doc, proof = check_bundle((out / name).read_bytes(), features_only=True)
+        assert proof == receipt(doc, editor.product)
+        assert tuple(proof["centered"]["lift_" + a]["mm"] for a in ("x", "y")) == xy
+    # Modify only a receipt coordinate, keeping the actual STEP/STL and design untouched.
+    proof["centered"]["lift_x"]["mm"] -= 1
+    try:
+        check_bundle(archive_data(dumps(doc), editor.product, proof), features_only=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Accepted an incorrect center coordinate")
+    latest = editor.timeline
+    command(editor.tools["undo"])
+    assert editor.timeline.current["fields"]["seat_length"]["mm"] == 70
+    command(editor.tools["redo"])
+    assert editor.timeline == latest
+    file_action("rc2", "for-rc3.json")
+    assert (out / "for-rc3.json").read_bytes() == latest.rc3_copy()
+    assert editor.timeline == latest and History.unpack(state_file.read_bytes()) == latest
+    file_action("save", "center.json")
+    command(editor.tools["plate"])
+    file_action("load", "center.json")
+    assert editor.timeline == latest and (out / "nest.json").read_bytes() == nest
+    select(5)
+    click(editor.margin_buttons["x"])
+    preview(True)
+    assert editor.timeline.current["fields"]["lift_x"]["mm"] == 57
+    assert editor.timeline.current["fields"]["lift_y"] == {"layout": "center"}
+    command(editor.tools["undo"])
+    assert editor.timeline.current == latest.current
+    file_action("save", "center-undo.json")
+    print("PASS centered axes, resize conflicts, copies, freeze and undo", flush=True)
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

@@ -7,12 +7,19 @@ LIMIT = 320 * 1024
 COUNT = 32
 FORMAT = "forge.feature-history/1"
 V2 = "forge.feature-history/2"
+V3 = "forge.feature-history/3"
+VERSIONS = (FORMAT, V2, V3)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y")
 
 
 def reject(en, zh):
     raise catalog.DesignError(en, zh)
+
+
+def history_format(rows):
+    versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    return V3 if features.V3 in versions else V2 if features.V2 in versions else FORMAT
 
 
 def derived_case():
@@ -44,9 +51,12 @@ def edit(doc, values, *, resize=None):
             if name in changes and changes[name] != value:
                 reject("Conflicting edits to a shared dimension.", "共用尺寸的修改互相矛盾。")
             changes[name] = value
+        elif value in ("=center", "=symmetric"):
+            if value == "=center":
+                result["format"] = features.V3
+            result["fields"][key] = {"layout": value[1:]}
         else:
-            result["fields"][key] = ({"layout": "symmetric"} if value == "=symmetric" else
-                                     {"mm": catalog.length_mm(value, key), "source": "manual"})
+            result["fields"][key] = {"mm": catalog.length_mm(value, key), "source": "manual"}
     if changes:
         result["driver"] = graph.edit(result["driver"], changes)
     if resize is not None:
@@ -74,6 +84,17 @@ def edit(doc, values, *, resize=None):
     return features.compile_design(result)["design"]
 
 
+def center_hole(doc, target):
+    design = features.compile_design(doc)["design"]
+    hole = next((f for f in design["features"] if f["type"] == "hole" and f["id"] == target), None)
+    if hole is None:
+        reject("Select a single hole by ID.", "请指定单孔标识。")
+    if any("driver" in design["fields"][hole[axis]] for axis in ("x", "y")):
+        reject("Keep driver bindings. Center only independent coordinates.",
+               "请保留驱动关系，仅独立坐标可居中。")
+    return edit(design, {hole[axis]: "=center" for axis in ("x", "y")})
+
+
 def move_pocket(doc, target, coordinates):
     """Translate one explicit rectangular profile and its dependent bore origins together."""
     spec = features.compile_design(doc)
@@ -94,6 +115,8 @@ def move_pocket(doc, target, coordinates):
             continue
         for item in [profile, *children]:
             name = item[axis]
+            if spec["solved"][name].get("layout") == "center":
+                continue  # Solved from the translated pocket. Never replace with a number.
             uses = sum(f.get(k) == name for f in items for k in DIMENSIONS)
             if uses != 1 or "driver" in spec["solved"][name]:
                 location = f"{target} / {item['id']}.{axis} ({name})"
@@ -204,23 +227,31 @@ class History:
         return History(revisions, len(revisions)-1)
 
     def rc2_copy(self):
-        """Freeze only layout bindings. Recompile and compare before publishing."""
+        return self._snapshot(keep_pitch=False)
+
+    def rc3_copy(self):
+        return self._snapshot(keep_pitch=True)
+
+    def _snapshot(self, *, keep_pitch):
+        """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
         snapshot = self.current
         snapshot["format"] = features.FORMAT
         for key, field in snapshot["fields"].items():
-            if "layout" in field:
+            if keep_pitch and field.get("layout") == "symmetric":
+                snapshot["format"] = features.V2
+            elif "layout" in field:
                 snapshot["fields"][key] = {"mm": spec["solved"][key]["mm"], "source": "manual"}
         data = features.dumps(snapshot)
         frozen = features.compile_design(features.loads(data))
-        if (frozen["design"]["format"] != features.FORMAT or frozen["plan"] != spec["plan"]
+        if (frozen["design"]["format"] != snapshot["format"] or frozen["plan"] != spec["plan"]
                 or frozen["reference"] != spec["reference"]):
             reject("Cannot preserve the geometry.", "无法保留几何，已取消导出。")
         return data
 
     def pack(self):
         rows = [decode(raw) for raw in self.revisions]
-        version = V2 if any(row["format"] == features.V2 for row in rows) else FORMAT
+        version = history_format(rows)
         data = {"format": version, "cursor": self.cursor, "revisions": rows}
         return encode({**data, "sha256": sha(encode(data))})
 
@@ -229,7 +260,7 @@ class History:
         obj = decode(data, LIMIT)
         if isinstance(obj.get("format"), str) and obj["format"].startswith("forge.features/"):
             return cls.first(features.loads(data))
-        if obj.get("format") not in (FORMAT, V2):
+        if obj.get("format") not in VERSIONS:
             reject("Unsupported history version. Export a copy from its original editor.",
                    "不支持该历史版本，请使用原编辑器导出兼容副本。")
         digest = obj.pop("sha256", None)
@@ -239,8 +270,7 @@ class History:
                 or type(index) is not int or not 0 <= index < len(rows)
                 or sha(encode(obj)) != digest):
             reject("Invalid feature history or checksum.", "特征历史或校验值无效。")
-        has_v2 = any(isinstance(row, dict) and row.get("format") == features.V2 for row in rows)
-        if (obj["format"] == V2) != has_v2:
+        if obj["format"] != history_format(rows):
             reject("History and revision versions disagree.", "历史与修订版本不符。")
         return cls(tuple(features.dumps(row) for row in rows), index)
 
@@ -249,8 +279,8 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        self.latest = root / "features.v2.current.json"
-        self.previous = root / "features.v2.previous.json"
+        self.latest = root / "features.v3.current.json"
+        self.previous = root / "features.v3.previous.json"
 
     def read(self):
         damaged = False
@@ -276,12 +306,12 @@ class Checkpoints:
                     obj = decode(raw, LIMIT)
                 except ValueError:
                     continue  # Existing damaged-slot fallback policy.
-                if obj.get("format") not in (FORMAT, V2):
+                if obj.get("format") not in VERSIONS:
                     reject("Unrecognized checkpoint. Save to a new file.",
                            "无法识别恢复版本，请另存新文件。")
                 rows = obj.get("revisions")
                 if isinstance(rows, list) and any(isinstance(row, dict)
-                        and row.get("format") not in (features.FORMAT, features.V2) for row in rows):
+                        and row.get("format") not in features.VERSIONS for row in rows):
                     reject("Unsupported checkpoint revision. Save to a new file.",
                            "不支持该恢复修订版本，请另存新文件。")
         data = current.pack()

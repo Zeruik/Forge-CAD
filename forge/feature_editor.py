@@ -46,7 +46,7 @@ class Editor(QDialog):
             ("case", "Case", "壳体", lambda: self.new(history.derived_case())),
             ("load", "Open", "打开", self.load),
             ("save", "Save as", "另存为", self.save),
-            ("rc2", "RC2 copy", "RC2 副本", self.export_rc2),
+            ("rc2", "RC2 copy", "RC2 副本", self.export_copy),
             ("undo", "Undo", "撤销", lambda: self.start(self.timeline.move(-1), "move")),
             ("redo", "Redo", "重做", lambda: self.start(self.timeline.move(1), "move")),
             ("zip", "Export ZIP", "导出 ZIP", lambda: self.save(True)),
@@ -255,6 +255,8 @@ class Editor(QDialog):
     def show_revision(self, timeline, product, focus):
         refit = self.timeline is None or timeline == self.saved and len(timeline.revisions) == 1
         self.timeline, self.product = timeline, product
+        self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] == features.V3
+                                  else self.t("RC2 copy", "RC2 副本"))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -362,21 +364,30 @@ class Editor(QDialog):
             driver = value.get("driver")
             expr = doc.get("driver", {}).get("relations", {}).get(driver)
             shared = [p for p in history.DIMENSIONS if item.get(p) == name]
-            linked = value.get("layout") == "symmetric"
-            initial = "=symmetric" if linked else ("=" + expr if expr else numeric)
+            linked = value.get("layout")
+            initial = "=" + linked if linked else ("=" + expr if expr else numeric)
             self.field(prop, name, initial, shared)
-            if (prop in ("pitch_x", "pitch_y") and not driver
+            center = item["type"] == "hole" and prop in ("x", "y")
+            if ((center or prop in ("pitch_x", "pitch_y")) and not driver
                     and sum(f.get(k) == name for f in doc["features"] for k in history.DIMENSIONS) == 1):
                 field = self.inputs[name][0]
-                caption = (self.t("Freeze", "冻结") + f" · {numeric} mm" if linked else
-                           self.t("Equal end margins", "两端等边距"))
-                replacement = numeric if linked else "=symmetric"
+                if linked:
+                    caption = self.t("Freeze", "冻结") + f" · {numeric} mm"
+                elif center:
+                    caption = self.t("Center in host", "在宿主内居中") + " · " + prop.upper()
+                else:
+                    caption = self.t("Equal end margins", "两端等边距")
+                replacement = numeric if linked else ("=center" if center else "=symmetric")
                 control = button("margin_" + prop, caption, role="line", height=30,
                                  callback=lambda _=False, e=field, v=replacement: e.setText(v))
                 self.margin_buttons[prop] = control
                 self.form.addWidget(control)
             if driver:
                 self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+        if item["type"] == "hole":
+            self.form.addWidget(label(self.t(
+                "Center follows the host on that axis. Save v3 separately. Use an RC3 copy for older builds.",
+                "居中后该轴随宿主变化。请另存 v3 工程，回退 RC3 时导出副本。"), "hint", wrap=True))
         if self.array_counts:
             for prop in ("pitch_x", "pitch_y"):
                 if prop not in item:
@@ -471,7 +482,10 @@ class Editor(QDialog):
                 for key, (e, old) in self.inputs.items():
                     text = e.text().strip()
                     if text != old:
-                        changes[key] = None if not text and old.startswith("=") else text
+                        if not text and old in ("=center", "=symmetric"):
+                            changes[key] = features.compile_design(doc)["solved"][key]["mm"]
+                        else:
+                            changes[key] = None if not text and old.startswith("=") else text
                 resize = None
                 if self.array_counts:
                     counts = tuple(spin.value() for spin in self.counts)
@@ -518,17 +532,21 @@ class Editor(QDialog):
             except (ValueError, OSError) as exc:
                 self.error(exc)
 
-    def export_rc2(self):
+    def export_copy(self):
+        rc3 = self.timeline.current["format"] == features.V3
+        version = "RC3" if rc3 else "RC2"
+        loss = (self.t("Hole centers become fixed coordinates. Equal margins remain linked.",
+                       "居中孔坐标将被冻结，等边距阵列保留联动。") if rc3 else
+                self.t("Equal margins become fixed pitches.", "等边距将变为固定孔距。"))
         answer = QMessageBox.question(
-            self, self.t("Export RC2 copy", "导出 RC2 副本"),
-            self.t("Only the current revision will be copied. Equal margins become fixed pitches. "
-                   "Undo history is omitted. Save the original separately. Continue?",
-                   "只复制当前修订。两端等边距将变为固定孔距，副本不含撤销历史。请单独保存原工程。继续吗？"),
+            self, self.t(f"Export {version} copy", f"导出 {version} 副本"),
+            loss + self.t(" Only the current revision is copied. Save the original history separately. Continue?",
+                          "仅复制当前修订。请单独保存原工程历史。继续吗？"),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
-            self.save(compat=True)
+            self.save(compat=version)
 
-    def save(self, archive=False, *, compat=False):
+    def save(self, archive=False, *, compat=None):
         ext = "zip" if archive else "json"
         name, _ = QFileDialog.getSaveFileName(
             self, self.t("Save a new file", "另存新文件"), "features." + ext, f"Forge (*.{ext})",
@@ -541,7 +559,7 @@ class Editor(QDialog):
                 raise ValueError()
             doc = self.timeline.current
             if compat:
-                data = self.timeline.rc2_copy()
+                data = self.timeline.rc3_copy() if compat == "RC3" else self.timeline.rc2_copy()
             elif archive:
                 info = features.receipt(doc, self.product)
                 data = archive_data(features.dumps(doc), self.product, info)
@@ -553,7 +571,7 @@ class Editor(QDialog):
             atomic_write(path, data)
             if not archive and not compat:
                 self.saved = self.timeline
-            title = self.t("RC2 copy only · no history", "仅已导出 RC2 副本 · 无历史") if compat else self.t("Saved", "已保存")
+            title = self.t(f"{compat} copy only · no history", f"仅已导出 {compat} 副本 · 无历史") if compat else self.t("Saved", "已保存")
             self.notice.setText(title + "   ·   " + path.name)
         except (ValueError, OSError) as exc:
             self.error(exc)

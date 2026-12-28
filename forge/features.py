@@ -16,11 +16,13 @@ from forge.projects import DESIGN_LIMIT, decode, encode, sha
 
 FORMAT = "forge.features/1"
 V2 = "forge.features/2"
+V3 = "forge.features/3"
+VERSIONS = (FORMAT, V2, V3)
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
 _LOCAL = ("manual", "rules", "import")
 _FAULTS = {
-    "schema": ("Expected a feature document in mm (v1 or v2).", "需要完整的毫米特征文档（版本 1 或 2）。"),
+    "schema": ("Expected a feature document in mm (v1–3).", "需要完整的毫米特征文档（版本 1 至 3）。"),
     "version": ("Unsupported feature version. Open with the originating version and export a compatible copy.",
                 "不支持该特征版本。请用原版本打开并导出兼容副本。"),
     "limit": ("Feature document or count exceeds its limit.", "文档大小或特征数量超限。"),
@@ -37,6 +39,8 @@ _FAULTS = {
     "count": ("Use 1–6 rows and columns, 2–16 holes per array, 16 holes in total.", "每轴 1 至 6 个，阵列 2 至 16 孔，整件最多 16 孔。"),
     "layout": ("Equal margins require a dedicated pitch and a first hole before the midpoint.",
                "等边距约束需要独立孔距，且首孔中心须在该轴中点之前。"),
+    "center": ("Centering requires a dedicated X or Y coordinate on a single hole in v3.",
+               "居中约束需要版本 3 单孔的独立 X 或 Y 坐标。"),
     "pitch": ("Pitch must exceed diameter by at least 1 mm.", "孔距须比孔径至少大 1 mm。"),
     "edge": ("Keep the bore at least 1 mm inside its target.", "孔边距宿主边界至少 1 mm。"),
     "cross": ("The bore crosses or approaches a cavity wall.", "孔越过或过于靠近腔壁。"),
@@ -86,7 +90,9 @@ def _fields(doc):
         _check(_identifier(field), "id", "fields")
         path = "fields." + field
         _check(type(value) is dict, "length", path)
-        if value == {"layout": "symmetric"}:
+        if value in ({"layout": "symmetric"}, {"layout": "center"}):
+            if value["layout"] == "center":
+                _check(doc["format"] == V3, "center", path)
             local[field] = value.copy()
             solved[field] = {**value, "source": "constraint"}
         elif value.keys() == {"driver"}:
@@ -138,11 +144,14 @@ def _plan(features, solved):
         _check(f.get("source") in _LOCAL, "source", path + ".source", key)
         fields = f.keys() - {"id", "type", "source"}
 
-        def read(prop, axis=None):
+        def read(prop, axis=None, *, midpoint=None):
             ref = f.get(prop)
             _check(_identifier(ref) and ref in solved, "ref", path + "." + prop, key)
             value = solved[ref]
-            if "layout" in value:
+            if value.get("layout") == "center":
+                _check(ref not in used and midpoint is not None, "center", path + "." + prop, key)
+                value.update(mm=midpoint, target=f["target"], axis=prop)
+            elif "layout" in value:
                 _check(ref not in used and axis is not None, "layout", path, key)
                 start, span, first, count = axis
                 distance = span - 2 * (first - start)
@@ -222,7 +231,10 @@ def _plan(features, solved):
                     args.append("pitch_y")
             exact(*args)
             _check(len(bores) + rows * cols <= 16, "count", path, key)
-            x0, y0, d = read("x"), read("y"), read("diameter")
+            # Resolve from the validated host region, never from a transient face index.
+            x0 = read("x", midpoint=host.x + host.length / 2 if op == "hole" else None)
+            y0 = read("y", midpoint=host.y + host.width / 2 if op == "hole" else None)
+            d = read("diameter")
             _check(1 <= d <= 40, "bounds", path + ".diameter", key)
             dx = read("pitch_x", (host.x, host.length, x0, cols)) if cols > 1 else 0
             dy = read("pitch_y", (host.y, host.width, y0, rows)) if rows > 1 else 0
@@ -278,15 +290,17 @@ def _plan(features, solved):
 def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
     if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
-        _check(doc["format"] in (FORMAT, V2), "version", "format")
+        _check(doc["format"] in VERSIONS, "version", "format")
     _check(type(doc) is dict and doc.keys() - {"driver"} == {"format", "unit", "fields", "features"}
-           and doc["format"] in (FORMAT, V2) and doc["unit"] == "mm", "schema", "document")
+           and doc["format"] in VERSIONS and doc["unit"] == "mm", "schema", "document")
     features = doc["features"]
     _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
     fields, solved, driver = _fields(doc)
     plan, reference = _plan(features, solved)
     # The pre-release prototype wrote symmetric fields under v1. Upgrade in memory.
-    version = V2 if any("layout" in value for value in fields.values()) else doc["format"]
+    version = doc["format"]
+    if version == FORMAT and any("layout" in value for value in fields.values()):
+        version = V2
     design = {"format": version, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
     if driver:
         design["driver"] = driver
@@ -347,6 +361,13 @@ def _verify(spec, product):
                "mismatch", "bores", face["op"])
 
 
+def center_bindings(spec):
+    """Receipt data derived only from the validated feature tree."""
+    if spec["design"]["format"] != V3:
+        return {}
+    return {"centered": {k: v for k, v in spec["solved"].items() if v.get("layout") == "center"}}
+
+
 def receipt(doc, product):
     """Accept only the trusted worker's Product for this revision, never a stored run report."""
     spec = compile_design(doc)
@@ -360,10 +381,13 @@ def receipt(doc, product):
         raise Conflict("mismatch", "metrics") from None
     plan = spec["plan"]
     return {
-        "format": "forge.receipt/1", "application": f"Forge {__version__} · F14 prototype",
+        "format": "forge.receipt/1",
+        "application": ("Forge · F14 development · schema 3" if spec["design"]["format"] == V3
+                        else f"Forge {__version__} · F14 prototype"),
         "unit": "mm", "design_sha256": spec["fingerprint"], "recipe": spec["recipe"],
         "kernel": spec["kernel"], "operations": [op["id"] for op in plan["ops"]],
         "reference_volume": plan["volume"], "constraints": plan["checks"],
+        **center_bindings(spec),
         "metrics": decode(encode(product.metrics)),
         "sha256": {"design.forge": sha(encode(spec["design"])),
                    "model.step": sha(product.step), "model.stl": sha(product.stl)},
@@ -371,21 +395,23 @@ def receipt(doc, product):
     }
 
 
-def execute(action, path, out, *, move=None):
+def execute(action, path, out, *, move=None, center=None):
     """Use the regular isolated worker, then verify feature-specific invariants."""
     from .delivery import archive_data, check_bundle
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
-    if move and action not in ("plan", "build"):
-        raise catalog.DesignError("Use move with plan or build.", "平移仅适用于 plan 或 build。")
-    if action == "rc2-copy":
+    if (move or center is not None) and action not in ("plan", "build"):
+        raise catalog.DesignError("Use geometry edits with plan or build.", "几何修改仅适用于 plan 或 build。")
+    if action in ("rc2-copy", "rc3-copy"):
         from .feature_history import History, LIMIT
         if out is None or out.suffix.lower() != ".json":
             raise catalog.DesignError("Choose a new JSON path.", "请选择新 JSON 路径。")
-        snapshot = History.unpack(read_limited(path, LIMIT)).rc2_copy()
+        timeline = History.unpack(read_limited(path, LIMIT))
+        snapshot = timeline.rc2_copy() if action == "rc2-copy" else timeline.rc3_copy()
         atomic_write(out, snapshot)
-        return {"sha256": sha(snapshot), "scope": "Current revision only. Equal margins frozen. No history."}
+        loss = "Centering and equal margins frozen." if action == "rc2-copy" else "Centering frozen."
+        return {"sha256": sha(snapshot), "scope": f"Current revision only. {loss} No history."}
     if action != "build" and out is not None:
         raise ValueError("Output is only valid for build")
     if action == "check":
@@ -393,6 +419,9 @@ def execute(action, path, out, *, move=None):
         return {"digests_match": True, "design_sha256": info["design_sha256"],
                 "scope": "Archive integrity only. No new rebuild."}
     doc = loads(read_limited(path, DESIGN_LIMIT))
+    if center is not None:
+        from .feature_history import center_hole
+        doc = center_hole(doc, center)
     if move:
         from .feature_history import move_pocket
         doc = move_pocket(doc, move[0], {"x": move[1], "y": move[2]})

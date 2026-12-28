@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc3. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc3。0.1.0 安装包不包含此编辑器。
+Release baseline 0.2.0rc3. The last two sections require the development branch. The 0.1.0 installer does not include this editor.
+基线版本为 0.2.0rc3。最后两节操作需要开发分支。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -139,10 +139,10 @@ For a dedicated local pitch, `{"layout":"symmetric"}` uses (host span − twice 
 python -m forge features rc2-copy examples/symmetric.features.json -o fixed.json
 ```
 
-- Version 1 designs from RC2 remain readable. Equal margins use `forge.features/2`. A history containing any v2 revision, including redo, uses `forge.feature-history/2`. Freezing a field inside the original leaves its prior revisions intact. Older experimental v1 layouts migrate in memory after validation.
-- RC2 can report “Invalid feature history or checksum” for v2. Open the **copy** in RC2. Never overwrite the original. The new editor rejects unknown versions. Its recovery files use the separate `features.v2.*` names. To transfer an RC2 session, save it from RC2 and open that file here.
-- RC2 的版本 1 工程仍可读。等边距采用版本 2，只要历史里含有版本 2 修订（包括可重做的修订），历史就使用版本 2。冻结原件中的单个字段仍会保留旧修订。早期开发版误标版本 1 的等边距工程经校验后在内存中迁移。
-- RC2 打开新版时可能提示“特征历史或校验值无效”，请改用兼容副本。新编辑器拒绝未知版本，恢复文件单独使用 `features.v2.*`。若要迁移旧会话，请先在 RC2 中另存，再从这里打开。
+- Version 1 designs from RC2 remain readable. Equal margins use `forge.features/2`. In RC3, a history containing any v2 revision, including redo, uses `forge.feature-history/2`. Freezing a field inside the original leaves its prior revisions intact. Older experimental v1 layouts migrate in memory after validation.
+- RC2 can report “Invalid feature history or checksum” for v2. Open the **copy** in RC2. Never overwrite the original. RC3 rejects unknown versions. Its recovery files use the separate `features.v2.*` names. To transfer an RC2 session, save it from RC2 and open that file here.
+- RC2 的版本 1 工程仍可读。等边距采用版本 2，在 RC3 中只要历史里含有版本 2 修订（包括可重做的修订），历史就使用版本 2。冻结原件中的单个字段仍会保留旧修订。早期开发版误标版本 1 的等边距工程经校验后在内存中迁移。
+- RC2 打开新版时可能提示“特征历史或校验值无效”，请改用兼容副本。RC3 拒绝未知版本，恢复文件单独使用 `features.v2.*`。若要迁移旧会话，请先在 RC2 中另存，再从这里打开。
 
 ## Move a fixture pocket with its holes · 凹腔与孔一起平移
 
@@ -181,3 +181,59 @@ the input unchanged. Check verifies archive integrity only.
 
 命令行使用**凹腔标识**和**左下角绝对坐标**，输入单份特征设计。plan 仅作解析检查，
 build 重建后写入新 ZIP，输入文件不变。check 仅验证归档完整性。
+
+## Keep a hole centered as a pocket changes size · 调整凹腔尺寸时保持孔居中
+
+**Development branch only.** Open [the fixture](../examples/nest.features.json) in the feature editor.
+Select hole `lift`. Choose **Center in host** for X and Y, rebuild and keep. The geometry initially looks
+identical. Select sketch `outline_seat` and change length and width. Rebuild, inspect the preview and
+keep the edit. **Freeze** on one axis retains that coordinate as a number while the other axis can
+continue tracking the pocket. Use **Save as** to preserve the full history in a new JSON file.
+
+**仅开发分支。** 在组合特征编辑器中打开[定位夹具](../examples/nest.features.json)，选择单孔
+`lift`，分别点击 X、Y 下的 **在宿主内居中**，重建并保留。初始形状相同，但约束已改变。
+选草图 `outline_seat`，改长宽并重建，检查预览后再保留。点击某轴的**冻结**可以固定该坐标，
+另一轴仍可随凹腔变化。用**另存为**将完整历史保存到新 JSON 文件。
+
+| Pocket / 凹腔 (mm) | Lift center / 顶出孔心 (mm) | Plate datum / 基体定位孔 (mm) |
+| --- | --- | --- |
+| 50 × 40 | (37, 40) | (130, 40) |
+| 70 × 50 | (47, 45) | (130, 40) |
+| 90 × 60 | (57, 50) | (130, 40) |
+
+The pocket starts at (12, 20). Each linked coordinate is the host origin plus half its span.
+Only a dedicated local X or Y field of a single hole may use `{"layout":"center"}`.
+The host is the referenced extrusion or pocket. Translation keeps the link. Shared coordinates,
+formula drivers and array origins cannot be rebound. At 120 × 40 mm the pocket intersects
+`datum`. The editor rejects that change and retains the last confirmed revision.
+
+凹腔起点为 (12, 20)。每个联动坐标等于宿主起点加该轴跨度的一半。宿主由基体或凹腔标识指定。
+仅支持单孔的独立局部 X 或 Y 字段。随凹腔平移会保留居中约束。共享坐标、公式驱动及阵列原点
+不支持此绑定。改成 120 × 40 mm 时，凹腔与 `datum` 冲突，编辑器拒绝修改并保留上次确认的版本。
+
+```sh
+python -m forge features plan examples/nest.features.json --center-hole lift
+python -m forge features build examples/nest.features.json --center-hole lift -o centered.zip
+python -m forge features check centered.zip
+python -m forge features rc3-copy center-history.json -o for-rc3.json
+```
+
+The first two commands bind both axes in memory. Check compares the receipt coordinates with
+the design and verifies file hashes. It does not reimport geometry. The last command assumes
+you saved your history as `center-history.json`. Use unused output names.
+
+前两条命令在内存中绑定两轴。check 从设计重算居中坐标、核对收据和文件摘要，不重新导入几何。
+最后一条命令假定已另存历史为 `center-history.json`。输出需使用新文件名。
+
+**Compatibility.** V1 and v2 inputs keep their original semantics. Centering requires
+`forge.features/3`. Any v3 revision, even in redo, requires `forge.feature-history/3`.
+RC3 rejects v3. The development editor keeps recovery in `features.v3.*` and leaves earlier slots
+untouched. Save previous sessions from their original version before switching. On a v3 revision
+**RC3 copy** exports just the current design, freezes centering and retains equal-margin arrays.
+The CLI command `rc2-copy` also freezes array pitches. Neither copy contains undo or redo history
+or marks your original as saved.
+
+**兼容与回退。** 旧 v1、v2 文件保持原语义。居中使用 v3，即使只有可重做的修订包含 v3，也会保存
+为 v3 历史。RC3 拒绝读取 v3。开发版单独使用 `features.v3.*` 恢复文件，不改旧恢复槽。换版本前请
+先在原版另存会话。当前修订为 v3 时，**RC3 副本**只复制当前设计，冻结居中坐标并保留等边距。
+命令行 `rc2-copy` 还会冻结孔距。两种副本均无撤销和重做历史，也不会把原件标为已保存。

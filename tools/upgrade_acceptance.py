@@ -77,6 +77,17 @@ def exercise(out, cache, fetch):
             launch = [*cli, "gui", "--self-test"]
             verify = [*py, dest / "manage.py", "verify"]
             remove = [*py, dest / "manage.py", "uninstall"]
+        if version == CURRENT:
+            # Windows installs the examples. Linux ships them alongside install.py.
+            sample = (dest if WIN else installer.parent) / "examples/nest.features.json"
+            require(sample.read_text("utf8") == (ROOT / "examples/nest.features.json").read_text("utf8"),
+                    "Fixture missing or stale")
+            result = out / "centered.zip"
+            build = run("installed center fixture", *cli, "features", "build", sample,
+                        "--center-hole", "lift", "-o", result)
+            axes = json.loads(build)["receipt"]["centered"]
+            require([axes["lift_" + a]["mm"] for a in "xy"] == [37, 40], "Fixture center")
+            run("installed verify fixture", *cli, "features", "check", result)
         run("verify " + version, *verify)
         require(run("version " + version, *cli, "--version").strip() == ("Forge " + version).encode(), "Version")
         run("launch " + version, *launch)

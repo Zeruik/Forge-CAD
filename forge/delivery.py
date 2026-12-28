@@ -80,19 +80,22 @@ def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, 
             if features_only:
                 from . import features
                 timeline = features.loads(document)
-                canonical = features.dumps(timeline)
+                spec = features.compile_design(timeline)
+                canonical = encode(spec["design"])
                 # A short-lived development build wrote symmetric fields as v1.
                 # Authenticate that original canonical form before migration.
                 if timeline["format"] == features.V2 and decode(document).get("format") == features.FORMAT:
                     canonical = encode({**timeline, "format": features.FORMAT})
                 identity = sha(canonical)
-                provenance = {"recipe": "forge.features.plate/1"}
+                provenance = {"recipe": spec["recipe"], **features.center_bindings(spec)}
             else:
                 timeline = Timeline.unpack(document)
                 identity = timeline.fingerprint
                 provenance = _provenance(timeline)
             info = decode(archive.read("receipt.json"))
             hashes = {name: sha(archive.read(name)) for name in expected if name != "receipt.json"}
+            if ("centered" in info) != ("centered" in provenance):
+                raise ValueError("Unexpected or missing center bindings")
             if (info.get("format") != "forge.receipt/1" or info.get("sha256") != hashes
                     or any(info.get(k) != v for k, v in provenance.items())
                     or info.get("design_sha256") != identity):
