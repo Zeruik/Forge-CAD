@@ -80,7 +80,12 @@ def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, 
             if features_only:
                 from . import features
                 timeline = features.loads(document)
-                identity = sha(features.dumps(timeline))
+                canonical = features.dumps(timeline)
+                # A short-lived development build wrote symmetric fields as v1.
+                # Authenticate that original canonical form before migration.
+                if timeline["format"] == features.V2 and decode(document).get("format") == features.FORMAT:
+                    canonical = encode({**timeline, "format": features.FORMAT})
+                identity = sha(canonical)
                 provenance = {"recipe": "forge.features.plate/1"}
             else:
                 timeline = Timeline.unpack(document)

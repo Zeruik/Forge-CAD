@@ -46,6 +46,7 @@ class Editor(QDialog):
             ("case", "Case", "壳体", lambda: self.new(history.derived_case())),
             ("load", "Open", "打开", self.load),
             ("save", "Save as", "另存为", self.save),
+            ("rc2", "RC2 copy", "RC2 副本", self.export_rc2),
             ("undo", "Undo", "撤销", lambda: self.start(self.timeline.move(-1), "move")),
             ("redo", "Redo", "重做", lambda: self.start(self.timeline.move(1), "move")),
             ("zip", "Export ZIP", "导出 ZIP", lambda: self.save(True)),
@@ -499,7 +500,17 @@ class Editor(QDialog):
             except (ValueError, OSError) as exc:
                 self.error(exc)
 
-    def save(self, archive=False):
+    def export_rc2(self):
+        answer = QMessageBox.question(
+            self, self.t("Export RC2 copy", "导出 RC2 副本"),
+            self.t("Only the current revision will be copied. Equal margins become fixed pitches. "
+                   "Undo history is omitted. Save the original separately. Continue?",
+                   "只复制当前修订。两端等边距将变为固定孔距，副本不含撤销历史。请单独保存原工程。继续吗？"),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            self.save(compat=True)
+
+    def save(self, archive=False, *, compat=False):
         ext = "zip" if archive else "json"
         name, _ = QFileDialog.getSaveFileName(
             self, self.t("Save a new file", "另存新文件"), "features." + ext, f"Forge (*.{ext})",
@@ -511,7 +522,9 @@ class Editor(QDialog):
             if path.suffix.lower() != "." + ext:
                 raise ValueError()
             doc = self.timeline.current
-            if archive:
+            if compat:
+                data = self.timeline.rc2_copy()
+            elif archive:
                 info = features.receipt(doc, self.product)
                 data = archive_data(features.dumps(doc), self.product, info)
                 check_bundle(data, features_only=True)
@@ -520,8 +533,9 @@ class Editor(QDialog):
                 if history.History.unpack(data) != self.timeline:
                     raise ValueError()
             atomic_write(path, data)
-            if not archive:
+            if not archive and not compat:
                 self.saved = self.timeline
-            self.notice.setText(self.t("Saved", "已保存") + "   ·   " + path.name)
+            title = self.t("RC2 copy only · no history", "仅已导出 RC2 副本 · 无历史") if compat else self.t("Saved", "已保存")
+            self.notice.setText(title + "   ·   " + path.name)
         except (ValueError, OSError) as exc:
             self.error(exc)

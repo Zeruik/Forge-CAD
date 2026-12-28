@@ -41,9 +41,10 @@ def main(argv=None):
     from . import graph_cli
     graph_cli.register(commands)
     features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
-    features.add_argument("action", choices=["plan", "build", "check"])
+    features.add_argument("action", choices=["plan", "build", "check", "rc2-copy"],
+                          help="rc2-copy freezes equal margins and omits history in a separate JSON")
     features.add_argument("file", type=Path)
-    features.add_argument("-o", "--out", type=Path, help="new verified ZIP for build")
+    features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for rc2-copy")
     args = parser.parse_args(argv)
     try:
         if args.command in (None, "gui"):

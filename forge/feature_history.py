@@ -6,6 +6,7 @@ from .projects import atomic_write, decode, encode, read_limited, sha
 LIMIT = 320 * 1024
 COUNT = 32
 FORMAT = "forge.feature-history/1"
+V2 = "forge.feature-history/2"
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y")
 
@@ -171,23 +172,45 @@ class History:
         revisions = (self.revisions[:self.cursor+1] + (data,))[-COUNT:]
         return History(revisions, len(revisions)-1)
 
+    def rc2_copy(self):
+        """Freeze only layout bindings. Recompile and compare before publishing."""
+        spec = features.compile_design(self.current)
+        snapshot = self.current
+        snapshot["format"] = features.FORMAT
+        for key, field in snapshot["fields"].items():
+            if "layout" in field:
+                snapshot["fields"][key] = {"mm": spec["solved"][key]["mm"], "source": "manual"}
+        data = features.dumps(snapshot)
+        frozen = features.compile_design(features.loads(data))
+        if (frozen["design"]["format"] != features.FORMAT or frozen["plan"] != spec["plan"]
+                or frozen["reference"] != spec["reference"]):
+            reject("Cannot preserve the geometry.", "无法保留几何，已取消导出。")
+        return data
+
     def pack(self):
-        data = {"format": FORMAT, "cursor": self.cursor,
-                "revisions": [decode(raw) for raw in self.revisions]}
+        rows = [decode(raw) for raw in self.revisions]
+        version = V2 if any(row["format"] == features.V2 for row in rows) else FORMAT
+        data = {"format": version, "cursor": self.cursor, "revisions": rows}
         return encode({**data, "sha256": sha(encode(data))})
 
     @classmethod
     def unpack(cls, data):
         obj = decode(data, LIMIT)
-        if obj.get("format") == features.FORMAT:
+        if isinstance(obj.get("format"), str) and obj["format"].startswith("forge.features/"):
             return cls.first(features.loads(data))
+        if obj.get("format") not in (FORMAT, V2):
+            reject("Unsupported history version. Export a copy from its original editor.",
+                   "不支持该历史版本，请使用原编辑器导出兼容副本。")
         digest = obj.pop("sha256", None)
         rows, index = obj.get("revisions"), obj.get("cursor")
-        if (obj.keys() != {"format", "cursor", "revisions"} or obj["format"] != FORMAT
+        if (obj.keys() != {"format", "cursor", "revisions"}
                 or type(rows) is not list or not 1 <= len(rows) <= COUNT
                 or type(index) is not int or not 0 <= index < len(rows)
                 or sha(encode(obj)) != digest):
             reject("Invalid feature history or checksum.", "特征历史或校验值无效。")
+        has_v2 = any(isinstance(row, dict) and row.get("format") == features.V2 for row in rows)
+        if (obj["format"] == V2) != has_v2:
+            reject("History and revision versions disagree.", "历史与修订版本不符。")
         return cls(tuple(features.dumps(row) for row in rows), index)
 
 
@@ -195,8 +218,8 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        self.latest = root / "features.current.json"
-        self.previous = root / "features.previous.json"
+        self.latest = root / "features.v2.current.json"
+        self.previous = root / "features.v2.previous.json"
 
     def read(self):
         damaged = False
@@ -212,6 +235,24 @@ class Checkpoints:
         return None, damaged
 
     def update(self, current):
+        # A newer installation may own either slot. Never rotate over it.
+        for path in (self.latest, self.previous):
+            if path.is_symlink():
+                raise ValueError("Unsafe checkpoint")
+            if path.exists():
+                raw = read_limited(path, LIMIT)
+                try:
+                    obj = decode(raw, LIMIT)
+                except ValueError:
+                    continue  # Existing damaged-slot fallback policy.
+                if obj.get("format") not in (FORMAT, V2):
+                    reject("Unrecognized checkpoint. Save to a new file.",
+                           "无法识别恢复版本，请另存新文件。")
+                rows = obj.get("revisions")
+                if isinstance(rows, list) and any(isinstance(row, dict)
+                        and row.get("format") not in (features.FORMAT, features.V2) for row in rows):
+                    reject("Unsupported checkpoint revision. Save to a new file.",
+                           "不支持该恢复修订版本，请另存新文件。")
         data = current.pack()
         if History.unpack(data) != current:
             reject("History validation failed.", "历史校验失败。")

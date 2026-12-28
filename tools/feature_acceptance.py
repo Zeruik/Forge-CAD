@@ -144,7 +144,17 @@ def file_action(key, name):
         QTimer.singleShot(30000, abort)
         respond()
 
-    QTimer.singleShot(220, drive)
+    if key == "rc2":
+        def confirm():
+            from PySide6.QtWidgets import QMessageBox
+            warning = app.activeModalWidget()
+            assert isinstance(warning, QMessageBox)
+            assert warning.defaultButton() == warning.button(QMessageBox.No)
+            warning.button(QMessageBox.Yes).click()
+            QTimer.singleShot(220, drive)
+        QTimer.singleShot(120, confirm)
+    else:
+        QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
 
@@ -159,7 +169,7 @@ try:
     assert isinstance(editor, Editor)
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
-    state_file = out / "state/features.current.json"
+    state_file = out / "state/features.v2.current.json"
     if args.interrupt:
         assert not state_file.exists()
         select(4)
@@ -276,6 +286,12 @@ try:
     click(editor.margin_buttons["pitch_x"])
     preview(False)
     assert editor.timeline == resized
+    original = (out / "case.json").read_bytes()
+    checkpoint = state_file.read_bytes()
+    file_action("rc2", "fixed.json")
+    assert editor.timeline == resized and editor.saved != resized
+    assert state_file.read_bytes() == checkpoint and (out / "case.json").read_bytes() == original
+    assert (out / "fixed.json").read_bytes() == resized.rc2_copy()
     file_action("save", "linked.json")
     command(editor.tools["plate"])
     file_action("load", "linked.json")
@@ -285,6 +301,11 @@ try:
     assert doc == resized.current and data == receipt(doc, editor.product)
     assert doc["fields"]["pitch_x"] == {"layout": "symmetric"}
     print("PASS equal margins, undo, redo, reopen and ZIP", flush=True)
+    file_action("load", "fixed.json")
+    assert editor.timeline.cursor == 0
+    assert editor.timeline.current["fields"]["pitch_x"] == {"mm": 72, "source": "manual"}
+    assert History.unpack((out / "linked.json").read_bytes()) == resized
+    print("PASS explicit fixed copy and preserved history", flush=True)
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

@@ -71,6 +71,52 @@ class Recovery(TestCase):
         s.clear()
         self.assertEqual(s.read(), (None, False))
 
+    def test_mixed_history_and_rc2_snapshot(self):
+        linked = h.edit(self.a.current, {"pitch_x": "=symmetric"})
+        current = self.a.change(linked)
+        previous = current.move(-1)
+        self.assertEqual(decode(self.a.pack())["format"], h.FORMAT)
+        self.assertEqual(decode(previous.pack())["format"], h.V2)
+        self.assertEqual(h.History.unpack(previous.pack()).move(1), current)
+        frozen = features.loads(current.rc2_copy())
+        self.assertEqual(frozen["format"], features.FORMAT)
+        self.assertEqual(frozen["fields"]["pitch_x"]["mm"], 92)
+        self.assertEqual(current.current["format"], features.V2)
+        self.assertEqual(current.current["fields"]["pitch_x"], {"layout": "symmetric"})
+        self.assertEqual(features.loads(features.dumps(linked))["format"], features.V2)
+        self.assertEqual(h.History.unpack(encode({**linked, "format": features.FORMAT})).current, linked)
+        forged = decode(current.pack())
+        forged.pop("sha256")
+        forged["format"] = h.FORMAT
+        with self.assertRaisesRegex(catalog.DesignError, "versions disagree"):
+            h.History.unpack(encode({**forged, "sha256": sha(encode(forged))}))
+        for version in ("forge.features/99", "forge.feature-history/99"):
+            with self.assertRaisesRegex(catalog.DesignError, "Unsupported"):
+                h.History.unpack(encode({"format": version}))
+
+    def test_width_boundary_preserves_checkpoint_and_legacy(self):
+        old = self.store.latest.with_name("features.current.json")
+        old.write_bytes(self.a.pack())
+        linked = self.a.change(h.edit(self.a.current, {"pitch_y": "=symmetric"}))
+        self.store.update(linked)
+        for width in ("0 mm", "-4 cm", "4 kg", "2 cm", "1e999 mm"):
+            with self.assertRaises(catalog.DesignError):
+                h.edit(linked.current, {"width": width})
+        valid = h.edit(linked.current, {"width": "7 cm"})
+        self.assertEqual(features.compile_design(valid)["solved"]["pitch_y"]["mm"], 42)
+        self.assertEqual(self.store.read(), (linked, False))
+        self.store.clear()
+        self.assertEqual(old.read_bytes(), self.a.pack())
+
+    def test_future_checkpoint_is_not_overwritten(self):
+        self.store.update(self.a)
+        future = encode({"format": "forge.feature-history/99"})
+        self.store.previous.write_bytes(future)
+        with self.assertRaises(catalog.DesignError):
+            self.store.update(self.b)
+        self.assertEqual(self.store.previous.read_bytes(), future)
+        self.assertEqual(self.store.latest.read_bytes(), self.a.pack())
+
     def test_storage_failure(self):
         s = self.store
         s.update(self.a)

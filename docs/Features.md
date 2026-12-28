@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc2. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc2，0.1.0 安装包不包含此编辑器。
+Development branch after RC2. The 0.1.0 installer does not include this editor.
+RC2 之后的开发分支。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -128,3 +128,18 @@ Development branch after RC2. Keep a separate file. RC2 cannot read the new cons
 For a dedicated local pitch, `{"layout":"symmetric"}` uses (host span − twice the first centre offset from the host edge) / (count − 1). Each axis is independent. A single row or column removes that axis's pitch. Shared dimensions and formula drivers keep their original bindings. Other edge and collision checks still apply.
 
 独立局部孔距按（宿主跨度 − 2 × 首孔中心距宿主起边的距离）÷（该轴孔数 − 1）求解。两轴独立。某轴减为一个孔时移除该轴孔距。共享尺寸和公式驱动保留原绑定，仍检查边界和碰撞。
+
+## Reopening a design in RC2 · 在 RC2 中回退
+
+**Save as** first to keep the complete history. Choose **RC2 copy**, review the warning and select a new JSON filename. The copy contains one revision. Equal margins become fixed pitches at the current dimensions. Other formulas remain editable. Resizing the copy will no longer recenter those holes. The editor keeps the original open. Exporting the copy does not mark it saved.
+
+先用**另存为**保存完整历史。点击 **RC2 副本**，确认提示并指定新 JSON 文件名。副本只有当前修订，等边距冻结为当前孔距，其他公式仍可编辑。以后修改副本外形，孔位不会自动重新居中。导出不切换工程，也不将原工程标为已保存。
+
+```sh
+python -m forge features rc2-copy examples/symmetric.features.json -o fixed.json
+```
+
+- Version 1 designs from RC2 remain readable. Equal margins use `forge.features/2`. A history containing any v2 revision, including redo, uses `forge.feature-history/2`. Freezing a field inside the original leaves its prior revisions intact. Older experimental v1 layouts migrate in memory after validation.
+- RC2 can report “Invalid feature history or checksum” for v2. Open the **copy** in RC2. Never overwrite the original. The new editor rejects unknown versions. Its recovery files use the separate `features.v2.*` names. To transfer an RC2 session, save it from RC2 and open that file here.
+- RC2 的版本 1 工程仍可读。等边距采用版本 2，只要历史里含有版本 2 修订（包括可重做的修订），历史就使用版本 2。冻结原件中的单个字段仍会保留旧修订。早期开发版误标版本 1 的等边距工程经校验后在内存中迁移。
+- RC2 打开新版时可能提示“特征历史或校验值无效”，请改用兼容副本。新编辑器拒绝未知版本，恢复文件单独使用 `features.v2.*`。若要迁移旧会话，请先在 RC2 中另存，再从这里打开。

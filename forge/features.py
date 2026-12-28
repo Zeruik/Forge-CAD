@@ -15,11 +15,14 @@ from forge.projects import DESIGN_LIMIT, decode, encode, sha
 
 
 FORMAT = "forge.features/1"
+V2 = "forge.features/2"
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
 _LOCAL = ("manual", "rules", "import")
 _FAULTS = {
-    "schema": ("Expected an exact version 1 feature document in mm.", "需要字段完整的第 1 版毫米特征文档。"),
+    "schema": ("Expected a feature document in mm (v1 or v2).", "需要完整的毫米特征文档（版本 1 或 2）。"),
+    "version": ("Unsupported feature version. Open with the originating version and export a compatible copy.",
+                "不支持该特征版本。请用原版本打开并导出兼容副本。"),
     "limit": ("Feature document or count exceeds its limit.", "文档大小或特征数量超限。"),
     "id": ("Use unique short identifiers without double underscores.", "使用唯一短标识，不能含连续下划线。"),
     "source": ("Invalid source or driver binding.", "来源或驱动字段绑定无效。"),
@@ -274,13 +277,17 @@ def _plan(features, solved):
 
 def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
+    if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
+        _check(doc["format"] in (FORMAT, V2), "version", "format")
     _check(type(doc) is dict and doc.keys() - {"driver"} == {"format", "unit", "fields", "features"}
-           and doc["format"] == FORMAT and doc["unit"] == "mm", "schema", "document")
+           and doc["format"] in (FORMAT, V2) and doc["unit"] == "mm", "schema", "document")
     features = doc["features"]
     _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
     fields, solved, driver = _fields(doc)
     plan, reference = _plan(features, solved)
-    design = {"format": FORMAT, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
+    # The pre-release prototype wrote symmetric fields under v1. Upgrade in memory.
+    version = V2 if any("layout" in value for value in fields.values()) else doc["format"]
+    design = {"format": version, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
     if driver:
         design["driver"] = driver
     data = encode(design)
@@ -370,6 +377,13 @@ def execute(action, path, out):
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
+    if action == "rc2-copy":
+        from .feature_history import History, LIMIT
+        if out is None or out.suffix.lower() != ".json":
+            raise catalog.DesignError("Choose a new JSON path.", "请选择新 JSON 路径。")
+        snapshot = History.unpack(read_limited(path, LIMIT)).rc2_copy()
+        atomic_write(out, snapshot)
+        return {"sha256": sha(snapshot), "scope": "Current revision only. Equal margins frozen. No history."}
     if action != "build" and out is not None:
         raise ValueError("Output is only valid for build")
     if action == "check":

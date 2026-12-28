@@ -198,7 +198,7 @@ class PlanningTests(unittest.TestCase):
             ft.loads(b" " * 9000)
 
     def test_limits_and_version(self):
-        for k, v in (("format", "forge.features/2"), ("unit", "inch"), ("code", "ignored")):
+        for k, v in (("unit", "inch"), ("code", "ignored")):
             self.rejected(ft.plate() | {k: v}, "schema")
         for n in (0, True, 1, 7, 1.5, 2**50):
             doc = support()
