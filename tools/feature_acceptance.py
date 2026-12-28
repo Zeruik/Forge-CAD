@@ -170,6 +170,8 @@ try:
             type_into(pitch, value)
             command(editor.build)
             assert not editor.preview and not state_file.exists()
+            assert "5–50 mm" in editor.notice.text(), editor.notice.text()
+            assert pitch.hasFocus() and pitch.selectedText() == value
             print("REJECT", editor.notice.text(), flush=True)
         type_into(pitch, "4 cm")
         preview(True)

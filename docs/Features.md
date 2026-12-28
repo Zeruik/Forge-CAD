@@ -106,3 +106,9 @@ No load, fit or hardware safety tests. 独立进程回读，两种 STEP 读取�
 | --- | ---: | ---: | ---: |
 | Plate / 夹具板 | 58577.522204 | 58578.401110 | 2408 |
 | Case / 壳体 | 71717.203553 | 71717.344094 | 1388 |
+
+## Array conflicts · 阵列冲突
+
+In the example case, change the mounting array to three columns. The original 92 mm pitch places the third column outside the pocket. With the first centre at 14 mm, the pocket ending at 117 mm and a 4 mm hole, the X pitch must be 5–50 mm. Enter **4 cm**, rebuild, check the six bores and keep the revision. These limits cover spacing and edges only. Other cuts can still conflict.
+
+把样例壳体的安装孔改成三列，原孔距 92 mm 会让第三列越过腔壁。首孔中心为 14 mm，凹腔止于 117 mm，孔径为 4 mm。按 1 mm 几何余量，X 孔距下限为 5 mm，上限为 (117 − 14 − 2 − 1) ÷ 2 = 50 mm。输入 **4 cm**，重建预览并核对六个孔后再保留。其他切口仍须单独检查。若没有可用孔距，请调整首孔、孔径或列数。

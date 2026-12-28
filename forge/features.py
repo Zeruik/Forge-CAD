@@ -42,9 +42,19 @@ _FAULTS = {
 
 
 class Conflict(catalog.DesignError):
-    def __init__(self, code, field, *ids):
+    def __init__(self, code, field, *ids, pitch=None):
+        self.pitch = pitch
         self.code, self.conflicts = code, ids
         en, zh = _FAULTS[code]
+        if pitch:
+            axis, value, low, high = pitch
+            if high + _EPS < low:
+                en = f"{axis} pitch cannot fit. Reduce count or diameter, or move the first hole."
+                zh = f"{axis} 方向无可用孔距。请减少孔数、减小孔径或移动首孔。"
+            else:
+                limits = f"{low:.12g}–{high:.12g} mm"
+                en = f"{axis} pitch {value:.12g} mm · spacing and edge limits {limits}."
+                zh = f"{axis} 孔距 {value:.12g} mm · 按孔间距和边界限制为 {limits}。"
         location = field + (" [" + ", ".join(ids) + "]" if ids else "")
         super().__init__(f"{location} · {en}", f"{location} · {zh}", field)
 
@@ -201,13 +211,25 @@ def _plan(features, solved):
             _check(1 <= d <= 40, "bounds", path + ".diameter", key)
             dx = read("pitch_x") if cols > 1 else 0
             dy = read("pitch_y") if rows > 1 else 0
-            for axis, count, pitch in (("x", cols, dx), ("y", rows, dy)):
-                _check(count == 1 or pitch - d >= WEB - _EPS, "pitch", path + ".pitch_" + axis, key)
+            # Hold origin, diameter and host fixed. Other cuts are checked separately.
+            limits = {}
+            for axis, count, pitch, origin, start, span in (
+                    ("x", cols, dx, x0, host.x, host.length),
+                    ("y", rows, dy, y0, host.y, host.width)):
+                if count == 1:
+                    continue
+                maximum = (start + span - origin - d/2 - WEB) / (count - 1)
+                if host.margin(x0, y0) - d/2 >= WEB - _EPS:
+                    limits[axis] = (axis.upper(), pitch, d + WEB, maximum)
+                if pitch - d < WEB - _EPS:
+                    raise Conflict("pitch", path + ".pitch_" + axis, key, pitch=limits.get(axis))
             for row in range(rows):
                 for col in range(cols):
                     tag = key if op == "hole" else f"{key}__r{row+1}c{col+1}"
                     x, y, radius = x0 + col*dx, y0 + row*dy, d/2
-                    _check(host.margin(x, y) - radius >= WEB - _EPS, "edge", path, tag, target)
+                    if host.margin(x, y) - radius < WEB - _EPS:
+                        axis = "x" if x + radius + WEB > host.x + host.length + _EPS else "y"
+                        raise Conflict("edge", path, tag, target, pitch=limits.get(axis))
                     if target == body:
                         for other, region in pockets.items():
                             _check(region.distance(x, y) - radius >= WEB - _EPS,

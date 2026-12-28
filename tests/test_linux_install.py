@@ -139,6 +139,12 @@ class LinuxLifecycle(unittest.TestCase):
         return self.invoke(sys.executable, "-I", "-B", "-S", script or self.program,
                            *args, **kwargs)
 
+    def test_empty_cache_lists_all_dependencies_before_install(self):
+        message = self.command("install", "--wheelhouse", self.cache / "empty", expected=1)
+        self.assertIn("--wheelhouse", message)
+        self.assertEqual(message.count(".whl"), 4)
+        self.assertFalse(self.default.exists())
+
     def test_offline_preflight_and_real_cli(self):
         self.assertIn("No sudo", self.command("--help"))
         self.assertIn("--autostart", self.command("install", "--help"))

@@ -456,6 +456,15 @@ class Editor(QDialog):
             self.start(self.timeline.change(result), "preview", focus)
         except catalog.DesignError as exc:
             self.error(exc)
+            if isinstance(exc, features.Conflict) and exc.pitch:
+                prop = "pitch_" + exc.pitch[0].lower()
+                item = self.selected()
+                if self.mode == "array" or (not self.mode and item["id"] == exc.conflicts[0].split("__")[0]):
+                    key = prop if self.mode else item.get(prop)
+                    field = self.inputs[key][0] if key in self.inputs else self.new_pitches.get(prop)
+                    if field is not None and field.isEnabled():
+                        field.setFocus()
+                        field.selectAll()
 
     def delete(self):
         try:

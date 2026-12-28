@@ -125,3 +125,9 @@ From a source checkout, run the following lightweight regression. It uses the ac
 ```sh
 python3.12 -I -B -S tests/test_linux_install.py -v
 ```
+
+### Empty cache · 空缓存
+
+If offline preflight reports missing wheels, copy all listed filenames from the locked Linux wheelhouse and repeat the check. The installer does not fetch packages or run a global installation.
+
+离线预检列出缺失文件时，请从按锁文件准备的 Linux 缓存中补齐全部所列文件，再执行检查。安装器不会联网补包或全局安装。

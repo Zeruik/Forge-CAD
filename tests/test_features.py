@@ -89,6 +89,27 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(doc, before)
         return failure.exception
 
+    def test_pitch_limits_use_pocket_origin_and_whole_array(self):
+        doc = shell()
+        grid = doc["features"][-1]
+        grid["columns"] = 3
+        error = self.rejected(doc, "edge")
+        self.assertEqual(error.pitch, ("X", 92, 5, 50))
+        self.assertIn("5–50 mm", error.zh)
+        sizes(doc, pitch_x=3)
+        self.assertEqual(self.rejected(doc, "pitch").pitch, ("X", 3, 5, 50))
+        sizes(doc, pitch_x=50)
+        ft.compile_design(doc)
+        grid["rows"] = 3
+        self.assertEqual(self.rejected(doc, "edge").pitch, ("Y", 52, 5, 30))
+        sizes(doc, pitch_y=30)
+        ft.compile_design(doc)
+        sizes(doc, start_x=110)
+        grid["x"] = "start_x"
+        self.assertIn("cannot fit", self.rejected(doc, "edge").en)
+        sizes(doc, start_x=1)
+        self.assertIsNone(self.rejected(doc, "edge").pitch)
+
     def test_plain_plate_and_exact_shape_of_plan(self):
         doc = ft.plate()
         work = ft.compile_design(doc)

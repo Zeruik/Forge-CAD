@@ -74,3 +74,9 @@ $job.ExitCode
 |≥1000|Installation stage × 1000 plus the last three digits of the OS status / 阶段号乘 1000 加系统状态末三位|
 
 Use `--verify <target>` on the matching setup for a read-only file check. `--remove <target>` uninstalls without a dialog and retains data. `Forge.exe --self-test` privately builds and paints a sample then exits. / 同版本安装器参数 `--verify <目标>` 仅核验安装清单。`--remove <目标>` 会直接卸载并保留用户数据。运行 `Forge.exe --self-test` 可在隐私会话中建模、绘制并退出。
+
+### Cache recovery · 缓存恢复
+
+Run the cache helper with **--verify** to list missing and mismatched files without downloading. Move damaged files aside yourself. On a connected machine, run the same command without **--verify**. It reuses checked files. A short transfer can resume within the same run. After a restart only fully verified archives are reused. The helper installs nothing globally.
+
+使用 **--verify** 可离线列出所有缺失或不匹配的文件。先移走损坏文件，再在联网电脑上去掉 **--verify** 重试。同一次运行可尝试续传，重启后仅复用已完整校验的归档。工具不会全局安装软件。

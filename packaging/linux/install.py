@@ -199,6 +199,9 @@ def payload(wheelhouse):
     for key, (version, hashes) in dependencies(lock).items():
         filename = f"{key.replace('-', '_')}-{version}-{TAGS[key]}.whl"
         wheels.append((wheelhouse / filename, hashes))
+    missing = [path.name for path, _ in wheels[1:] if not path.exists()]
+    require(not missing, "Missing offline wheels · 缺少离线依赖 " + ", ".join(missing)
+            + ". Fill --wheelhouse and retry. 请补齐后重试。")
     with ExitStack() as stack:
         archives, seen, total = [], set(), 0
         for path, hashes in wheels:
