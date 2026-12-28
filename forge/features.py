@@ -333,22 +333,75 @@ def plate(length=120, width=80, height=8):
     })["design"]
 
 
-def _verify(spec, product):
+def _check_measurements(spec, m):
+    """Compare claimed measurements with the analytic solid. No CAD imports here."""
     ref, plan = spec["reference"], spec["plan"]
-    m, mesh = product.metrics, product.mesh
-    _check(m["solids"] == 1 and len(mesh["triangles"]) == m["stl_facets"]
-           and all(m[k] is True for k in ("closed", "valid", "step_valid", "stl_valid", "probes_valid")),
+
+    def number(n):
+        return type(n) in (int, float) and math.isfinite(n)
+
+    def vector(name, expected, tolerance):
+        values = m[name]
+        _check(type(values) is list and len(values) == len(expected) and all(map(number, values))
+               and math.dist(values, expected) <= tolerance, "mismatch", name)
+
+    def count(name, expected):
+        _check(type(m[name]) is int and m[name] == expected, "mismatch", name)
+
+    count("solids", 1)
+    _check(all(m[k] is True for k in ("closed", "valid", "step_valid", "stl_valid", "probes_valid")),
            "mismatch", "metrics")
     for prefix in ("", "step_"):
         for name, expected in (("area", ref["area"]), ("volume", plan["volume"])):
-            _check(math.isclose(m[prefix + name], expected, rel_tol=1e-8, abs_tol=1e-6),
+            value = m[prefix + name]
+            _check(number(value) and value > 0 and math.isclose(value, expected, rel_tol=1e-8, abs_tol=1e-6),
                    "mismatch", prefix + name)
-        for name, expected in (("centroid", ref["centroid"]), ("bounds", plan["bounds"])):
-            _check(math.dist(m[prefix + name], expected) <= 1e-5, "mismatch", prefix + name)
-        _check(m[prefix + "bore_count"] == len(ref["bores"]), "mismatch", prefix + "bore_count")
-    _check(abs(m["stl_volume"] / plan["volume"] - 1) <= 5e-4 and all(
-        abs(a - b) <= 0.0101 for a, b in zip(m["stl_bounds"], plan["bounds"], strict=True)),
-        "mismatch", "stl")
+        vector(prefix + "centroid", ref["centroid"], 1e-5)
+        vector(prefix + "bounds", plan["bounds"], 1e-5)
+        count(prefix + "bore_count", len(ref["bores"]))
+        # A through bore has three axial probes plus eight radial samples.
+        count(prefix + "probe_count", 11 * len(ref["bores"]))
+    bounds = m["stl_bounds"]
+    _check(type(bounds) is list and len(bounds) == 6 and all(map(number, bounds))
+           and all(number(m[k]) for k in ("stl_volume", "stl_relative_error", "stl_max_error_mm")),
+           "mismatch", "stl")
+    error = max(abs(a - b) for a, b in zip(bounds, m["bounds"]))
+    relative = abs(m["stl_volume"] - m["volume"]) / m["volume"]
+    _check(error <= 0.0101 and relative <= 5e-4
+           and max(abs(a - b) for a, b in zip(bounds, plan["bounds"])) <= 0.0101
+           and abs(m["stl_volume"] / plan["volume"] - 1) <= 5e-4
+           and math.isclose(m["stl_relative_error"], relative, abs_tol=1e-14)
+           and math.isclose(m["stl_max_error_mm"], error, abs_tol=1e-14)
+           and type(m["mesh_quality"]) is int and 1 <= m["mesh_quality"] <= 4
+           and type(m["stl_facets"]) is int and 0 < m["stl_facets"] <= 60_000,
+           "mismatch", "stl")
+
+
+def check_claims(spec, info, stl):
+    """Check the declared feature plan and binary facet count, without loading STEP."""
+    plan = spec["plan"]
+    try:
+        _check(info["unit"] == "mm" and info["kernel"] == spec["kernel"]
+               and info["constraints"] == plan["checks"]
+               and info["operations"] == [op["id"] for op in plan["ops"]]
+               and type(info["reference_volume"]) in (int, float)
+               and math.isclose(info["reference_volume"], plan["volume"], rel_tol=1e-12),
+               "mismatch", "receipt")
+        _check_measurements(spec, info["metrics"])
+        facets = info["metrics"]["stl_facets"]
+        _check(len(stl) == 84 + 50 * facets and int.from_bytes(stl[80:84], "little") == facets,
+               "mismatch", "stl_facets")
+    except Conflict:
+        raise
+    except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
+        raise Conflict("mismatch", "receipt") from None
+
+
+def _verify(spec, product):
+    ref = spec["reference"]
+    m, mesh = product.metrics, product.mesh
+    _check_measurements(spec, m)
+    _check(len(mesh["triangles"]) == m["stl_facets"], "mismatch", "metrics")
     faces = [f for f in mesh["faces"] if f["type"] == "cylinder"]
     _check(len(faces) == len(ref["bores"]) and {f["op"] for f in faces} == ref["bores"].keys(),
            "mismatch", "bores")
@@ -382,8 +435,7 @@ def receipt(doc, product):
     plan = spec["plan"]
     return {
         "format": "forge.receipt/1",
-        "application": ("Forge · F14 development · schema 3" if spec["design"]["format"] == V3
-                        else f"Forge {__version__} · F14 prototype"),
+        "application": f"Forge {__version__} · F14 prototype",
         "unit": "mm", "design_sha256": spec["fingerprint"], "recipe": spec["recipe"],
         "kernel": spec["kernel"], "operations": [op["id"] for op in plan["ops"]],
         "reference_volume": plan["volume"], "constraints": plan["checks"],

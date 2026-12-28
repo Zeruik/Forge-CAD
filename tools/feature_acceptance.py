@@ -1,5 +1,6 @@
 """Native controls, synthetic files and a single serial CAD worker."""
 import argparse
+from copy import deepcopy
 import os
 from pathlib import Path
 import sys
@@ -371,14 +372,25 @@ try:
         doc, proof = check_bundle((out / name).read_bytes(), features_only=True)
         assert proof == receipt(doc, editor.product)
         assert tuple(proof["centered"]["lift_" + a]["mm"] for a in ("x", "y")) == xy
-    # Modify only a receipt coordinate, keeping the actual STEP/STL and design untouched.
-    proof["centered"]["lift_x"]["mm"] -= 1
-    try:
-        check_bundle(archive_data(dumps(doc), editor.product, proof), features_only=True)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Accepted an incorrect center coordinate")
+    # Change a single claim at a time on a real export. Keep all payloads intact.
+    for path, value in (("centered.lift_x.mm", 56), ("centered.lift_y.target", "base"),
+                        ("unit", "inch"), ("operations", []), ("constraints", []),
+                        ("reference_volume", 1), ("kernel", "other"), ("metrics.solids", True),
+                        ("metrics.step_bore_count", 9), ("metrics.probe_count", 0),
+                        ("metrics.step_volume", 0), ("metrics.step_bounds", None),
+                        ("metrics.valid", False), ("metrics.stl_facets", 1),
+                        ("metrics.stl_relative_error", 0.5), ("metrics.step_centroid", [0]*3)):
+        changed = deepcopy(proof)
+        node = changed
+        for part in path.split(".")[:-1]:
+            node = node[part]
+        node[path.split(".")[-1]] = value
+        altered = archive_data(dumps(doc), editor.product, changed)
+        try:
+            check_bundle(altered, features_only=True)
+        except ValueError:
+            continue
+        raise AssertionError("Accepted a changed claim " + path)
     latest = editor.timeline
     command(editor.tools["undo"])
     assert editor.timeline.current["fields"]["seat_length"]["mm"] == 70
@@ -391,6 +403,30 @@ try:
     command(editor.tools["plate"])
     file_action("load", "center.json")
     assert editor.timeline == latest and (out / "nest.json").read_bytes() == nest
+    select(4)
+    QTest.keyClick(editor.counts[0], Qt.Key_Up)
+    preview(True)
+    expanded = editor.timeline
+    assert editor.product.metrics["step_bore_count"] == 8
+    file_action("zip", "nest-eight.zip")
+    select(4)
+    QTest.keyClick(editor.counts[1], Qt.Key_Up)
+    command(editor.build)
+    assert "mount__r2c2" in editor.notice.text() and "lift" in editor.notice.text()
+    assert editor.timeline == expanded and not editor.preview
+    assert History.unpack(state_file.read_bytes()) == expanded
+    click(editor.cancel)
+    command(editor.tools["undo"])
+    assert editor.timeline.current == latest.current and editor.product.metrics["bore_count"] == 6
+    file_action("save", "nest-redo.json")
+    command(editor.tools["plate"])
+    file_action("load", "nest-redo.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == expanded and editor.product.metrics["bore_count"] == 8
+    select(5)
+    assert editor.grab().save(str(out / "nest-eight.png"))
+    command(editor.tools["undo"])
+    print("PASS six to eight bores, 3x3 conflict, persisted redo and receipt checks", flush=True)
     select(5)
     click(editor.margin_buttons["x"])
     preview(True)

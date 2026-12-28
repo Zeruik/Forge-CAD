@@ -93,7 +93,11 @@ def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, 
                 identity = timeline.fingerprint
                 provenance = _provenance(timeline)
             info = decode(archive.read("receipt.json"))
-            hashes = {name: sha(archive.read(name)) for name in expected if name != "receipt.json"}
+            stl = archive.read("model.stl")
+            hashes = {"design.forge": sha(document), "model.stl": sha(stl),
+                      "model.step": sha(archive.read("model.step"))}
+            if features_only:
+                features.check_claims(spec, info, stl)
             if ("centered" in info) != ("centered" in provenance):
                 raise ValueError("Unexpected or missing center bindings")
             if (info.get("format") != "forge.receipt/1" or info.get("sha256") != hashes

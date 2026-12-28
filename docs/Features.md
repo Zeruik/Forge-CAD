@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Release baseline 0.2.0rc3. The last two sections require the development branch. The 0.1.0 installer does not include this editor.
-基线版本为 0.2.0rc3。最后两节操作需要开发分支。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc4. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc4。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -115,7 +115,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc3. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc4. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
@@ -146,13 +146,13 @@ python -m forge features rc2-copy examples/symmetric.features.json -o fixed.json
 
 ## Move a fixture pocket with its holes · 凹腔与孔一起平移
 
-**Development branch only, after RC3.** Open [the locating fixture](../examples/nest.features.json).
+**New in RC4.** Open [the locating fixture](../examples/nest.features.json).
 Select sketch `outline_seat`, check **Move holes with pocket**, and set X to **6 cm** and Y to **30 mm**.
 Rebuild, inspect the preview, then cancel or keep. The central lift hole moves from (37, 40) to
 (85, 50) mm with the four mounting holes. The plate datum stays at (130, 40) mm.
 Save the history to a fresh JSON file to retain undo and redo.
 
-**仅 RC3 之后的开发分支提供此操作。** 打开上方定位夹具示例，选中草图 `outline_seat`，
+**RC4 新功能。** 打开上方定位夹具示例，选中草图 `outline_seat`，
 勾选 **随凹腔移动孔**，将 X 改成 **6 cm**，Y 改成 **30 mm**。重建预览后取消或保留。
 中央顶出孔从 (37, 40) 移到 (85, 50) mm，四个安装孔一起平移。基体定位孔仍在 (130, 40) mm。
 请另存 JSON 历史以保留撤销与重做。
@@ -184,13 +184,13 @@ build 重建后写入新 ZIP，输入文件不变。check 仅验证归档完整�
 
 ## Keep a hole centered as a pocket changes size · 调整凹腔尺寸时保持孔居中
 
-**Development branch only.** Open [the fixture](../examples/nest.features.json) in the feature editor.
+**New in RC4.** Open [the fixture](../examples/nest.features.json) in the feature editor.
 Select hole `lift`. Choose **Center in host** for X and Y, rebuild and keep. The geometry initially looks
 identical. Select sketch `outline_seat` and change length and width. Rebuild, inspect the preview and
 keep the edit. **Freeze** on one axis retains that coordinate as a number while the other axis can
 continue tracking the pocket. Use **Save as** to preserve the full history in a new JSON file.
 
-**仅开发分支。** 在组合特征编辑器中打开[定位夹具](../examples/nest.features.json)，选择单孔
+**RC4 新功能。** 在组合特征编辑器中打开[定位夹具](../examples/nest.features.json)，选择单孔
 `lift`，分别点击 X、Y 下的 **在宿主内居中**，重建并保留。初始形状相同，但约束已改变。
 选草图 `outline_seat`，改长宽并重建，检查预览后再保留。点击某轴的**冻结**可以固定该坐标，
 另一轴仍可随凹腔变化。用**另存为**将完整历史保存到新 JSON 文件。
@@ -227,13 +227,33 @@ you saved your history as `center-history.json`. Use unused output names.
 
 **Compatibility.** V1 and v2 inputs keep their original semantics. Centering requires
 `forge.features/3`. Any v3 revision, even in redo, requires `forge.feature-history/3`.
-RC3 rejects v3. The development editor keeps recovery in `features.v3.*` and leaves earlier slots
+RC3 rejects v3. RC4 keeps recovery in `features.v3.*` and leaves earlier slots
 untouched. Save previous sessions from their original version before switching. On a v3 revision
 **RC3 copy** exports just the current design, freezes centering and retains equal-margin arrays.
 The CLI command `rc2-copy` also freezes array pitches. Neither copy contains undo or redo history
 or marks your original as saved.
 
 **兼容与回退。** 旧 v1、v2 文件保持原语义。居中使用 v3，即使只有可重做的修订包含 v3，也会保存
-为 v3 历史。RC3 拒绝读取 v3。开发版单独使用 `features.v3.*` 恢复文件，不改旧恢复槽。换版本前请
+为 v3 历史。RC3 拒绝读取 v3。RC4 单独使用 `features.v3.*` 恢复文件，不改旧恢复槽。换版本前请
 先在原版另存会话。当前修订为 v3 时，**RC3 副本**只复制当前设计，冻结居中坐标并保留等边距。
 命令行 `rc2-copy` 还会冻结孔距。两种副本均无撤销和重做历史，也不会把原件标为已保存。
+
+### Test the pattern · 检查阵列
+
+![Eight-hole fixture with the center selected in offscreen Qt / Qt 离屏实测，八孔夹具已选中顶出孔](images/nest-eight.png)
+
+With the 90 × 60 mm pocket and `lift` centered on both axes, select `mount`. Keep two rows,
+set three columns, rebuild and keep. Six mounting holes, the lift hole and the datum make eight.
+Try three rows. The middle hole would overlap `lift`. Cancel, undo, save under a new name,
+reopen and redo to recover eight holes.
+
+在 90 × 60 mm 凹腔中，确认 `lift` 两轴均居中，再选 `mount`。保留两行，改为三列，重建并保留。
+六个安装孔、顶出孔和定位孔合计八孔。再试三行，阵列中间孔会与顶出孔重合。取消修改，撤销上一步，
+另存新文件，重开并重做，可恢复八孔。
+
+Feature ZIP checks compare declared operations, constraints and measurements with the solved design,
+including the bore count and binary STL record count. They do not establish who created a file or
+prove the geometry of a substituted STEP file. Rebuild from a trusted design to verify geometry.
+
+组合特征 ZIP 会按求解结果核对操作序列、约束、尺寸、孔数，并比对 STL 文件的面数。
+这些检查不能认证文件来源，也不能证明被替换的 STEP 几何正确。验证几何请从可信设计重建。

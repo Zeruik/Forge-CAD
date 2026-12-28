@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc4 · Release candidate / 候选版
+
+- Move a fixture pocket with its holes and keep individual holes centered after resizing. / 夹具凹腔可与所属孔一起平移，单孔可在调整尺寸后保持居中。
+- New center constraints use v3. Keep your full history. RC3 copies freeze centered coordinates and retain linked array pitches. / 居中约束使用 v3。请保留完整历史，RC3 副本冻结居中坐标，保留联动孔距。
+- Feature archives now check declared operations, constraints, dimensions, bore counts and binary STL facet counts against the design or payload. / 组合特征归档新增操作序列、约束、尺寸、孔数与二进制 STL 面数核对。
+
 ## 0.2.0rc3 · Release candidate / 候选版
 
 - Keep array margins equal as a case changes size. / 壳体改尺寸后，阵列可保持两端等边距。
