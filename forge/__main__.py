@@ -48,6 +48,8 @@ def main(argv=None):
     binding.add_argument("--center-hole", metavar="ID", help="plan/build: bind both axes to host center")
     binding.add_argument("--move-pocket", nargs=3, metavar=("ID", "X", "Y"),
                          help="plan/build only: move pocket and its holes to absolute X Y")
+    binding.add_argument("--fit-pocket", nargs=5, metavar=("ID", "X", "Y", "L", "W"),
+                         help="plan/build: move and resize a pocket with its holes in one edit")
     binding.add_argument("--release-pocket", metavar="ID",
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
@@ -63,7 +65,7 @@ def main(argv=None):
         if args.command == "features":
             from .features import execute
             _print(execute(args.action, args.file, args.out, move=args.move_pocket, center=args.center_hole,
-                           release=args.release_pocket, adopt=args.adopt_pocket))
+                           release=args.release_pocket, adopt=args.adopt_pocket, fit=args.fit_pocket))
         elif args.command == "graph":
             _print(graph_cli.run(args))
         elif args.command == "plugins":

@@ -436,6 +436,62 @@ try:
     assert editor.timeline.current == latest.current
     file_action("save", "center-undo.json")
     print("PASS centered axes, resize conflicts, copies, freeze and undo", flush=True)
+    # The old move-first pose intersects datum. Resizing first exceeds the plate.
+    prior = (out / "nest-redo.json").read_bytes()
+    file_action("load", "nest-redo.json")
+    command(editor.tools["redo"])
+    start_fit = editor.timeline
+
+    def fit_preview(x, y, length, width):
+        select(2)
+        assert not editor.follow.isChecked()
+        for name, value in dict(x=x, y=y, length=length, width=width).items():
+            field = editor.inputs["seat_" + name][0]
+            editor.scroll.ensureWidgetVisible(field)
+            type_into(field, value)
+        editor.scroll.ensureWidgetVisible(editor.follow)
+        QTest.mouseClick(editor.follow, Qt.LeftButton, pos=QPoint(8, editor.follow.height() // 2))
+        assert editor.follow.isChecked()
+        started = time.perf_counter()
+        command(editor.build)
+        print("FIT", round(time.perf_counter() - started, 3), editor.notice.text(), flush=True)
+        assert editor.timeline == History.unpack(state_file.read_bytes())
+
+    fit_preview("52.001", "8", "74", "72")
+    assert "datum" in editor.notice.text() and not editor.preview
+    assert editor.timeline == start_fit
+    click(editor.cancel)
+    for keep in (False, True):
+        fit_preview("4.8 cm", "8", "74", "72")
+        assert editor.preview and "(48, 8)" in editor.notice.text(), editor.notice.text()
+        assert editor.timeline == start_fit and not editor.tools["zip"].isEnabled()
+        if keep:
+            assert editor.grab().save(str(out / "fit.png"))
+        click(editor.commit if keep else editor.cancel)
+        if not keep:
+            assert editor.timeline == start_fit
+    fitted = editor.timeline
+    assert fitted.cursor == start_fit.cursor + 1 and editor.product.metrics["step_bore_count"] == 8
+    file_action("zip", "fit.zip")
+    fit_preview("42", "12", "80", "60")
+    assert editor.preview, editor.notice.text()
+    click(editor.commit)
+    refit = editor.timeline
+    file_action("zip", "refit.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == fitted.current
+    command(editor.tools["undo"])
+    assert editor.timeline.current == start_fit.current
+    file_action("save", "fit-redo.json")
+    command(editor.tools["plate"])
+    file_action("load", "fit-redo.json")
+    command(editor.tools["redo"])
+    assert editor.timeline.current == fitted.current
+    command(editor.tools["redo"])
+    assert editor.timeline == refit == History.unpack(state_file.read_bytes())
+    assert (out / "nest-redo.json").read_bytes() == prior
+    file_action("save", "refit.json")
+    print("PASS atomic pocket fitting, conflict, cancel and saved two-step redo", flush=True)
     # Replace the seat under the same eight-hole drill pattern.
     prior = (out / "nest-redo.json").read_bytes()
     file_action("load", "nest-redo.json")

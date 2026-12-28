@@ -223,6 +223,23 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if self.follow is not None and self.follow.isChecked():
+            profile = self.selected()["id"]
+            target = next(f["id"] for f in previous["features"] if f.get("profile") == profile)
+
+            def pose(spec):
+                cut = next(op for op in spec["plan"]["ops"] if op["id"] == target)
+                x, y, _ = cut["origin"]
+                length, width, _ = cut["size"]
+                return f"({editable(x)}, {editable(y)})  {editable(length)} × {editable(width)}"
+
+            old, new = features.compile_design(previous), features.compile_design(candidate)
+            bores = old["reference"]["bores"]
+            shifted = {k for k, b in new["reference"]["bores"].items()
+                       if b["center"] != bores[k]["center"]}
+            self.viewer.select_ops(shifted | {target})
+            summary = f"{target} · {pose(old)} → {pose(new)} mm"
+            return summary + self.t(f" · {len(shifted)} holes moved", f" · {len(shifted)} 个孔移位")
         hosts = {f["id"]: f["target"] for f in previous["features"] if "target" in f}
         moved = [f for f in candidate["features"] if f["id"] in hosts and f.get("target") != hosts[f["id"]]]
         if not moved:
@@ -383,8 +400,10 @@ class Editor(QDialog):
                 self.follow = QCheckBox(self.t("Move holes with pocket", "随凹腔移动孔"))
                 self.follow.setObjectName("move_pocket")
                 self.form.addWidget(self.follow)
-                self.form.addWidget(label(self.t("X/Y translation only", "仅限 X/Y 平移") +
-                                          " · " + ", ".join(ids), "hint", wrap=True))
+                self.form.addWidget(label(self.t(
+                    "Edit position and size together. Center and equal margins follow the new pocket.",
+                    "可同时调整位置与长宽，居中和等边距按新凹腔重算。") +
+                    " · " + ", ".join(ids), "hint", wrap=True))
         for prop in history.DIMENSIONS:
             if prop not in item or item[prop] in self.inputs:
                 continue
@@ -542,11 +561,12 @@ class Editor(QDialog):
                         resize = (self.tree.currentRow(), *counts, pitches)
                 if self.follow is not None and self.follow.isChecked():
                     sketch = self.selected()
-                    if changes.keys() - {sketch["x"], sketch["y"]}:
-                        history.reject("Resize separately from translation.", "请将尺寸修改和平移分开操作。")
+                    props = ("x", "y", "length", "width")
+                    if changes.keys() - {sketch[k] for k in props}:
+                        history.reject("Edit formula inputs separately.", "请单独修改公式输入。")
                     target = doc["features"][self.tree.currentRow() + 1]["id"]
-                    coords = {a: changes[sketch[a]] for a in ("x", "y") if sketch[a] in changes}
-                    result = history.move_pocket(doc, target, coords)
+                    values = {k: changes[sketch[k]] for k in props if sketch[k] in changes}
+                    result = history.fit_pocket(doc, target, values)
                 else:
                     result = history.edit(doc, changes, resize=resize)
                 focus = self.selected()["id"]

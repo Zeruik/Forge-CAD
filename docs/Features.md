@@ -159,13 +159,13 @@ Save the history to a fresh JSON file to retain undo and redo.
 
 Each move is one edit. Only origins of holes and arrays targeting this pocket shift by the sketch
 displacement. No permanent constraint is added. Check the box again for another move.
-Unchecked edits retain absolute bore coordinates. Resize separately. Inset sketches, shared or
+Unchecked edits keep independent coordinates fixed. RC4 requires separate resizing. Inset sketches, shared or
 driver-bound coordinates on the moving axis cannot be translated together. At Y = 30 mm,
 X = 76 mm leaves the minimum geometric gap of 1 mm to the datum bore. X = 77 mm fails.
 These checks do not establish mechanical safety.
 
 每次平移只生成一条修订。按凹腔标识查找所属孔和阵列，给孔心和阵列起点加上相同位移。
-操作不添加永久约束，下次平移需重新勾选。不勾选时孔心仍用原绝对坐标。修改长宽请单独操作。
+操作不添加永久约束，下次平移需重新勾选。不勾选时独立孔坐标保持不变。RC4 需单独修改长宽。
 不支持等距内缩草图，平移轴的坐标必须为独立局部尺寸。Y 为 30 mm 时，X 为 76 mm
 恰好距定位孔边缘 1 mm，X 为 77 mm 时拒绝。几何间隙检查不能证明机械安全。
 
@@ -257,6 +257,54 @@ prove the geometry of a substituted STEP file. Rebuild from a trusted design to 
 
 组合特征 ZIP 会按求解结果核对操作序列、约束、尺寸、孔数，并比对 STL 文件的面数。
 这些检查不能认证文件来源，也不能证明被替换的 STEP 几何正确。验证几何请从可信设计重建。
+
+## Move and resize in one revision · 一次调整凹腔位置与长宽
+
+**Development branch after RC4 · RC4 后的开发分支**
+
+![Seven bores follow the pocket while the datum stays fixed, Qt offscreen / Qt 离屏预览，七孔随腔移动，定位孔不变](images/pocket-fit.png)
+
+Start with the eight-hole pattern above and select the `outline_seat` sketch.
+Check **Move holes with pocket**. Set X to `4.8 cm`, Y to `8`, length to `74` and width
+to `72` mm. Rebuild once. Moving the old pocket there first would cut into the datum.
+Changing both dimensions at the old origin first would cross the plate boundary.
+The editor validates the final sketch and its holes together.
+
+从上面的八孔夹具开始，选择 `outline_seat` 草图，勾选 **随凹腔移动孔**。X 输入 `4.8 cm`，
+Y 输入 `8`，长 `74`、宽 `72` mm。只需重建一次。按旧尺寸先平移会碰到定位孔，
+在原位先改长宽又会越过板边。编辑器将最终草图和依赖孔作为一个整体检查。
+
+- The six Ø4 holes now use X = 56, 85, 114 and Y = 16, 72 mm. The centered Ø8 lift hole moves
+  to (85, 44). The Ø6 datum stays at (130, 40). Try X = 52.001 mm. The datum conflict
+  blocks the preview without changing the confirmed history.
+- Keep the revision, then try (42, 12) with size 80 × 60 mm. The lift follows to (82, 42).
+  Undo twice, save the history under a new name, reopen and redo twice.
+- 六个 Ø4 孔采用 X = 56、85、114 和 Y = 16、72 mm。居中的 Ø8 顶出孔移动到 (85, 44)，
+  Ø6 定位孔仍在 (130, 40)。试将 X 改为 52.001 mm，定位孔冲突会阻止预览，已确认历史保持不变。
+- 保留修改后，再试起点 (42, 12)、长宽 80 × 60 mm。顶出孔随之移到 (82, 42)。
+  撤销两次，将历史另存为新文件，重新打开后重做两次。
+
+Independent coordinates move by the change in origin. Existing center and equal-margin bindings
+solve against the new rectangle. Fixed pitches stay fixed. Shared and driver-bound dimensions
+cannot be overwritten by this operation. Undo restores the entire prior sketch and all its holes.
+
+独立坐标随原点平移，已有居中和等边距约束按新矩形重算，固定孔距保持不变。
+联动编辑不会覆盖共享或公式驱动尺寸。撤销可恢复整个草图及相关孔位。
+
+Save the original eight-hole ZIP’s `design.forge` as `eight.json`. Use the pocket ID in the CLI.
+将原八孔夹具 ZIP 中的 `design.forge` 另存为 `eight.json`，命令行使用凹腔标识。
+
+```text
+python -m forge features build eight.json --fit-pocket seat 48 8 74 72 -o fit.zip
+```
+
+Windows Qt offscreen and CLI exports matched the three-edit route (shorten, move, widen).
+Gmsh 5.0.0 in a separate process read one STEP solid of 111246.601837 mm³ and a closed
+2748-triangle STL of 111247.334047 mm³ from each. Both STEP readers use OCCT.
+
+Windows Qt 离屏与命令行导出结果均与分三次修改（缩短、平移、加宽）一致。独立进程 Gmsh 5.0.0
+分别回读出单个 STEP 实体 111246.601837 mm³ 和含 2748 个三角面的闭合 STL 111247.334047 mm³。
+两个 STEP 读取器均使用 OCCT。
 
 ## Replace a fixture pocket and keep the holes · 更换凹腔并保留孔位
 

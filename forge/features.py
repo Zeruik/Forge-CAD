@@ -450,13 +450,13 @@ def receipt(doc, product):
     }
 
 
-def execute(action, path, out, *, move=None, center=None, release=None, adopt=None):
+def execute(action, path, out, *, move=None, center=None, release=None, adopt=None, fit=None):
     """Use the regular isolated worker, then verify feature-specific invariants."""
     from .delivery import archive_data, check_bundle
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
-    edits = sum(v is not None for v in (move, center, release, adopt))
+    edits = sum(v is not None for v in (move, center, release, adopt, fit))
     if edits > 1 or (edits and action not in ("plan", "build")):
         raise catalog.DesignError("Use geometry edits with plan or build.", "几何修改仅适用于 plan 或 build。")
     if action in ("rc2-copy", "rc3-copy"):
@@ -481,6 +481,9 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
     if move:
         from .feature_history import move_pocket
         doc = move_pocket(doc, move[0], {"x": move[1], "y": move[2]})
+    if fit is not None:
+        from .feature_history import fit_pocket
+        doc = fit_pocket(doc, fit[0], dict(zip(("x", "y", "length", "width"), fit[1:], strict=True)))
     if release is not None:
         from .feature_history import release_pocket
         doc = release_pocket(doc, release)
