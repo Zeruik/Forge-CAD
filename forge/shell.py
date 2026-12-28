@@ -109,6 +109,9 @@ class Shell:
                        color=self.c["mid"], check=True)
             self.part_buttons[kind] = b
             stack.addWidget(b)
+        self.feature_button = button("editFeatures", self.t("Feature editor", "组合特征"),
+                                     callback=self.edit_features, role="line", height=32)
+        stack.addWidget(self.feature_button)
         stack.addSpacing(9)
         stack.addWidget(line())
         stack.addSpacing(10)

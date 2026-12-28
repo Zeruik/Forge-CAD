@@ -1,0 +1,164 @@
+"""Transactions for the feature editor. History contains data, never meshes."""
+from dataclasses import dataclass
+from . import catalog, features, graph
+from .projects import decode, encode, sha
+
+LIMIT = 320 * 1024
+COUNT = 32
+FORMAT = "forge.feature-history/1"
+DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
+              "diameter", "pitch_x", "pitch_y")
+
+
+def reject(en, zh):
+    raise catalog.DesignError(en, zh)
+
+
+def derived_case():
+    driver = graph.upgrade(catalog.design("enclosure"), source="default")
+    driver = graph.edit(driver, {"offset": "=thickness*2+8mm", "height": "=thickness*10+10mm"})
+    doc = features.plate()
+    doc["driver"] = driver
+    doc["fields"] = {k: {"driver": k} for k in ("length", "width", "height", "thickness", "offset", "hole")}
+    for key, value in (("pitch_x", 92), ("pitch_y", 52)):
+        doc["fields"][key] = {"mm": value, "source": "manual"}
+    doc["features"].extend([
+        dict(id="inside", type="rectangle", source="rules", inset="thickness"),
+        dict(id="well", type="pocket", source="rules", profile="inside", floor="thickness"),
+        dict(id="mount", type="array", source="rules", target="well", diameter="hole",
+             x="offset", y="offset", rows=2, columns=2, pitch_x="pitch_x", pitch_y="pitch_y"),
+    ])
+    return features.compile_design(doc)["design"]
+
+
+def edit(doc, values):
+    result = features.compile_design(doc)["design"]
+    changes = {}
+    for key, value in values.items():
+        if key not in result["fields"]:
+            reject("Unknown dimension.", "未知尺寸。")
+        field = result["fields"][key]
+        if "driver" in field:
+            name = field["driver"]
+            if name in changes and changes[name] != value:
+                reject("Conflicting edits to a shared dimension.", "共用尺寸的修改互相矛盾。")
+            changes[name] = value
+        else:
+            field.update(mm=catalog.length_mm(value, key), source="manual")
+    if changes:
+        result["driver"] = graph.edit(result["driver"], changes)
+    return features.compile_design(result)["design"]
+
+
+def suggested_cut(doc, target, array):
+    """Start inside the selected region in absolute sketch coordinates."""
+    for op in features.compile_design(doc)["plan"]["ops"]:
+        if op["id"] == target and op["shape"] == "box":
+            x, y, _ = op["origin"]
+            w, h, _ = op["size"]
+            if array:
+                return dict(x=x+w/4, y=y+h/4, diameter=6, pitch_x=w/2, pitch_y=h/2)
+            return dict(x=x+w/2, y=y+h/2, diameter=4)
+    reject("Choose a base or pocket.", "请选择基体或凹腔。")
+
+
+def append(doc, kind, target, values, columns=2, rows=2):
+    result = features.compile_design(doc)["design"]
+    items, fields = result["features"], result["fields"]
+    if kind not in ("pocket", "hole", "array"):
+        reject("Unsupported feature.", "暂不支持此特征。")
+    ids = {item["id"] for item in items}
+    n = 1
+    while any(name in ids for name in (f"cut{n}", f"sketch{n}")) or any(
+            key.startswith(f"cut{n}_") for key in fields):
+        n += 1
+    tag = f"cut{n}"
+
+    def dimension(prop):
+        if prop not in values:
+            reject("Missing dimension.", "缺少尺寸。")
+        name = tag + "_" + prop
+        fields[name] = {"mm": catalog.length_mm(values[prop], prop), "source": "manual"}
+        return name
+
+    op = dict(id=tag, type=kind, source="manual")
+    if kind == "pocket":
+        index = next((i for i, f in enumerate(items) if f["type"] in ("hole", "array")), len(items))
+        sketch = dict(id=f"sketch{n}", type="rectangle", source="manual",
+                      **{key: dimension(key) for key in ("x", "y", "length", "width")})
+        op.update(profile=sketch["id"], depth=dimension("depth"))
+        items[index:index] = [sketch, op]
+    else:
+        op.update(target=target, x=dimension("x"), y=dimension("y"), diameter=dimension("diameter"))
+        if kind == "array":
+            op.update(columns=columns, rows=rows)
+            if columns > 1:
+                op["pitch_x"] = dimension("pitch_x")
+            if rows > 1:
+                op["pitch_y"] = dimension("pitch_y")
+        items.append(op)
+    return features.compile_design(result)["design"], tag
+
+
+def remove(doc, index):
+    result = features.compile_design(doc)["design"]
+    items = result["features"]
+    item = items[index]
+    if item["type"] not in ("pocket", "hole", "array"):
+        reject("Keep the base and its profiles. Remove the cut instead.", "请保留基体和草图，可移除对应切除特征。")
+    if any(f.get("target") == item["id"] for f in items):
+        reject("Remove dependent holes first.", "请先移除依赖此凹腔的孔。")
+    del items[index]
+    if item["type"] == "pocket":
+        del items[index - 1]
+    used = {f[k] for f in items for k in DIMENSIONS if k in f}
+    result["fields"] = {k: v for k, v in result["fields"].items() if k in used}
+    if not any("driver" in v for v in result["fields"].values()):
+        result.pop("driver", None)
+    return features.compile_design(result)["design"]
+
+
+@dataclass(frozen=True)
+class History:
+    revisions: tuple[bytes, ...]
+    cursor: int
+
+    @classmethod
+    def first(cls, doc):
+        return cls((features.dumps(doc),), 0)
+
+    @property
+    def current(self):
+        return features.loads(self.revisions[self.cursor])
+
+    def move(self, offset):
+        index = self.cursor + offset
+        if not 0 <= index < len(self.revisions):
+            raise IndexError(index)
+        return History(self.revisions, index)
+
+    def change(self, doc):
+        data = features.dumps(doc)
+        if data == self.revisions[self.cursor]:
+            return self
+        revisions = (self.revisions[:self.cursor+1] + (data,))[-COUNT:]
+        return History(revisions, len(revisions)-1)
+
+    def pack(self):
+        data = {"format": FORMAT, "cursor": self.cursor,
+                "revisions": [decode(raw) for raw in self.revisions]}
+        return encode({**data, "sha256": sha(encode(data))})
+
+    @classmethod
+    def unpack(cls, data):
+        obj = decode(data, LIMIT)
+        if obj.get("format") == features.FORMAT:
+            return cls.first(features.loads(data))
+        digest = obj.pop("sha256", None)
+        rows, index = obj.get("revisions"), obj.get("cursor")
+        if (obj.keys() != {"format", "cursor", "revisions"} or obj["format"] != FORMAT
+                or type(rows) is not list or not 1 <= len(rows) <= COUNT
+                or type(index) is not int or not 0 <= index < len(rows)
+                or sha(encode(obj)) != digest):
+            reject("Invalid feature history or checksum.", "特征历史或校验值无效。")
+        return cls(tuple(features.dumps(row) for row in rows), index)

@@ -122,6 +122,7 @@ class Workbench(QMainWindow, Shell, Dialogs):
         self.inspector.set_busy(busy or not valid)
         for widget in [*self.part_buttons.values(), self.history, self.send, self.examples, self.prompt]:
             widget.setEnabled(not busy)
+        self.feature_button.setEnabled(not busy and valid)
         self.language.setEnabled(not busy)
         self.theme_button.setEnabled(not busy)
         self.history.setCurrentRow(self.timeline.cursor)
@@ -160,6 +161,12 @@ class Workbench(QMainWindow, Shell, Dialogs):
         else:
             self.view.select_face(-1)
             self.pick_face(-1)
+
+    def edit_features(self):
+        if not self.runner.busy and self.product and self.ensure_clean():
+            from .feature_editor import Editor
+            editor = Editor(self)
+            editor.open()
 
     def template(self, kind):
         if self.runner.busy or not self.ensure_clean():

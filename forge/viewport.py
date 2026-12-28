@@ -737,10 +737,13 @@ class Viewport(QWidget):
         self.update()
 
     def select_op(self, op_id: str):
+        self.select_ops({op_id} if op_id else set())
+
+    def select_ops(self, ids):
         self._selection.clear()
-        if self._mesh and op_id:
+        if self._mesh and ids:
             for index, face in enumerate(self._mesh.faces):
-                if face.get("op") == op_id or op_id in face.get("ops", ()):
+                if face.get("op") in ids or ids.intersection(face.get("ops", ())):
                     self._selection.add(index)
         self.update()
 

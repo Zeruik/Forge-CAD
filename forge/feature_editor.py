@@ -1,0 +1,433 @@
+"""Interactive, verified feature revisions. Shares the workbench's serial worker."""
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (
+    QComboBox, QDialog, QFileDialog, QHBoxLayout, QLineEdit, QListWidget,
+    QMessageBox, QSpinBox, QVBoxLayout,
+)
+
+from . import catalog, features, feature_history as history
+from .delivery import archive_data, check_bundle
+from .jobs import JobError
+from .projects import atomic_write, read_limited
+from .viewport import Viewport
+from .widgets import button, clear, editable, label, panel, scroll
+
+NAMES = {"rectangle": ("Sketch", "草图"), "extrude": ("Extrude", "拉伸"),
+         "pocket": ("Pocket", "凹腔"), "hole": ("Hole", "孔"), "array": ("Array", "孔阵列")}
+FIELDS = {"length": "长度", "width": "宽度", "height": "高度", "inset": "内缩", "floor": "底厚",
+          "depth": "深度", "x": "X", "y": "Y", "diameter": "直径", "pitch_x": "X 孔距", "pitch_y": "Y 孔距"}
+
+
+class Editor(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.t, self.runner = parent.t, parent.runner
+        self.setWindowTitle(self.t("Feature editor · Forge", "组合特征 · Forge"))
+        self.setObjectName("featureEditor")
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.resize(1080, 680)
+        self.setMinimumSize(930, 560)
+        self.timeline = self.saved = self.product = self.pending = self.preview = None
+        self.inputs = {}
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+        top = QHBoxLayout()
+        layout.addLayout(top)
+        top.addWidget(label(self.t("Feature editor", "组合特征"), "title"))
+        top.addStretch()
+        self.tools = {}
+        for key, en, zh, fn in (
+            ("plate", "Plate", "平板", lambda: self.new(features.plate())),
+            ("case", "Case", "壳体", lambda: self.new(history.derived_case())),
+            ("load", "Open", "打开", self.load),
+            ("save", "Save as", "另存为", self.save),
+            ("undo", "Undo", "撤销", lambda: self.start(self.timeline.move(-1), "move")),
+            ("redo", "Redo", "重做", lambda: self.start(self.timeline.move(1), "move")),
+            ("zip", "Export ZIP", "导出 ZIP", lambda: self.save(True)),
+        ):
+            self.tools[key] = button("feature_" + key, self.t(en, zh), callback=fn, role="line")
+            top.addWidget(self.tools[key])
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+        left, column = panel("surface", margin=(10, 12, 10, 12), gap=8)
+        left.setFixedWidth(205)
+        body.addWidget(left)
+        self.revision = label("", "section")
+        column.addWidget(self.revision)
+        self.tree = QListWidget()
+        self.tree.setObjectName("featureTree")
+        self.tree.currentRowChanged.connect(self.select)
+        column.addWidget(self.tree, 1)
+        self.adds = []
+        for kind in ("pocket", "hole", "array"):
+            b = button("add_" + kind, "+  " + self.t(*NAMES[kind]), role="line",
+                       callback=lambda key=kind: self.add(key))
+            column.addWidget(b)
+            self.adds.append(b)
+        self.remove = button("removeCut", self.t("Remove cut", "移除切除特征"), role="quiet",
+                             callback=self.delete)
+        column.addWidget(self.remove)
+        self.viewer = Viewport()
+        self.viewer.set_dark(parent.dark)
+        self.viewer.set_language(parent.lang)
+        self.viewer.faceSelected.connect(self.pick)
+        center = QVBoxLayout()
+        angles = QHBoxLayout()
+        self.views = {}
+        for key, en, zh in (("iso", "Isometric", "等轴测"), ("interior", "Interior", "内视图"),
+                            ("top", "Top", "俯视图")):
+            self.views[key] = button("view_" + key, self.t(en, zh), role="line", height=29,
+                                     callback=lambda k=key: self.viewer.set_view(k))
+            angles.addWidget(self.views[key])
+        angles.addStretch()
+        center.addLayout(angles)
+        center.addWidget(self.viewer, 1)
+        body.addLayout(center, 1)
+        right, side = panel("surface", margin=(12, 12, 12, 12), gap=10)
+        right.setFixedWidth(268)
+        body.addWidget(right)
+        self.title = label("", "section", wrap=True)
+        side.addWidget(self.title)
+        form, self.form = panel("fields", gap=7)
+        self.scroll = scroll(form)
+        side.addWidget(self.scroll, 1)
+        self.build = button("featurePreview", self.t("Rebuild preview", "重建预览"),
+                            callback=self.submit, role="action")
+        side.addWidget(self.build)
+        self.commit = button("keepFeature", self.t("Keep revision", "保留此版本"),
+                             callback=self.accept_preview, role="action")
+        side.addWidget(self.commit)
+        self.cancel = button("cancelFeature", self.t("Cancel", "取消"), callback=self.reset, role="line")
+        side.addWidget(self.cancel)
+        self.metrics = label("", "mono", wrap=True)
+        self.notice = label("", "hint", wrap=True)
+        layout.addWidget(self.metrics)
+        layout.addWidget(self.notice)
+        self.mode = ""
+        self.start(history.History.first(history.derived_case()), "new")
+
+    def dirty(self):
+        return bool(self.mode or any(e.text().strip() != initial for e, initial in self.inputs.values()))
+
+    def sync(self, *_):
+        busy = self.pending is not None
+        clean = not busy and not self.preview and not self.dirty()
+        valid = self.timeline is not None
+        for key, tool in self.tools.items():
+            enabled = clean and (valid or key in ("load", "plate", "case"))
+            if enabled and key == "undo":
+                enabled = self.timeline.cursor > 0
+            if enabled and key == "redo":
+                enabled = self.timeline.cursor + 1 < len(self.timeline.revisions)
+            tool.setEnabled(enabled)
+        for control in [self.tree, *self.adds]:
+            control.setEnabled(bool(valid and clean))
+        self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
+                                    and self.selected()["type"] in ("pocket", "hole", "array")))
+        self.scroll.setEnabled(not busy and not self.preview)
+        self.build.setVisible(not self.preview)
+        self.build.setEnabled(bool(valid and self.dirty() and not busy))
+        self.cancel.setEnabled(not clean)
+        self.commit.setVisible(bool(self.preview))
+        if not busy and not self.preview and self.dirty():
+            self.notice.setText(self.t("Draft · rebuild or cancel before changing selection.",
+                                       "草稿 · 请重建或取消，再切换特征。"))
+
+    def discard_ok(self):
+        if not self.timeline or (self.saved == self.timeline and not self.dirty() and not self.preview):
+            return True
+        return QMessageBox.question(self, self.windowTitle(),
+                                    self.t("Discard unsaved feature work?", "放弃尚未保存的特征修改？"),
+                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+    def reject(self):
+        if self.pending or self.preview or self.dirty():
+            self.reset()
+        elif self.discard_ok():
+            super().reject()
+
+    def new(self, doc):
+        if self.discard_ok():
+            self.start(history.History.first(doc), "new")
+
+    def start(self, timeline, action, focus=None):
+        if self.pending or self.runner.busy:
+            return
+        if action == "preview" and timeline == self.timeline:
+            self.reset()
+            return
+        try:
+            self.runner.start(timeline.current)
+        except (catalog.DesignError, JobError) as exc:
+            self.error(exc)
+            return
+        self.pending = (timeline, action, focus)
+        self.notice.setText(self.t("Building and reading STEP and STL…", "正在建模并回读 STEP 和 STL…"))
+        self.sync()
+        self.timer.start(45)
+
+    def poll(self):
+        try:
+            product = self.runner.poll()
+            if product is None:
+                return
+            timeline, action, focus = self.pending
+            features.receipt(timeline.current, product)
+        except (catalog.DesignError, JobError) as exc:
+            self.timer.stop()
+            self.pending = None
+            self.sync()
+            self.error(exc)
+            return
+        self.timer.stop()
+        self.pending = None
+        if action == "preview":
+            self.preview = (timeline, product, focus)
+            self.viewer.set_mesh(product.mesh, reset=False)
+            self.highlight(timeline.current, focus)
+            self.measure(product)
+            self.notice.setText(self.t("Verified preview · keep or cancel", "已核验预览 · 保留或取消"))
+            self.sync()
+        else:
+            if action in ("new", "open"):
+                self.saved = timeline
+            self.show_revision(timeline, product, focus)
+
+    def error(self, exc):
+        if isinstance(exc, catalog.DesignError):
+            message = self.t(exc.en, exc.zh)
+        elif isinstance(exc, JobError):
+            message = self.t("Build failed · ", "重建失败 · ") + exc.code
+        elif isinstance(exc, FileExistsError):
+            message = self.t("Choose a new file name.", "请选择未使用的文件名。")
+        else:
+            message = self.t("Check file format, integrity and permissions.", "请检查文件格式、完整性与权限。")
+        self.notice.setText(message)
+
+    def measure(self, product):
+        m = product.metrics
+        prefix = f"{self.product.metrics['volume']:,.3f} → " if self.preview else ""
+        self.metrics.setText(f"mm³   ·   B-rep   {prefix}{m['volume']:,.3f}      "
+                             f"STEP   {m['step_volume']:,.3f}      STL   {m['stl_volume']:,.3f}")
+
+    def accept_preview(self):
+        args = self.preview
+        self.preview = None
+        self.show_revision(*args)
+
+    def show_revision(self, timeline, product, focus):
+        refit = self.timeline is None or timeline == self.saved and len(timeline.revisions) == 1
+        self.timeline, self.product = timeline, product
+        self.viewer.set_mesh(product.mesh, reset=refit)
+        if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
+            self.viewer.set_view("interior")
+        self.measure(product)
+        self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        index = 0
+        for i, f in enumerate(timeline.current["features"]):
+            self.tree.addItem(f"{self.t(*NAMES[f['type']])}   ·   {f['id']}")
+            if f["id"] == focus:
+                index = i
+        self.tree.setCurrentRow(index)
+        self.tree.blockSignals(False)
+        self.select(index)
+
+    def reset(self):
+        if self.pending:
+            self.timer.stop()
+            self.runner.cancel()
+            self.pending = None
+        self.preview = None
+        if self.timeline:
+            self.show_revision(self.timeline, self.product, self.selected()["id"])
+        else:
+            self.sync()
+            self.notice.setText(self.t("Cancelled. Choose a part or open a file.", "已取消。请选择零件或打开文件。"))
+
+    def selected(self):
+        return self.timeline.current["features"][self.tree.currentRow()]
+
+    def highlight(self, doc, key):
+        items = doc["features"]
+        for i, f in enumerate(items):
+            if f["id"] == key and f["type"] == "rectangle":
+                key = items[i+1]["id"]
+                break
+        owners = features.compile_design(doc)["reference"]["owners"]
+        self.viewer.select_ops({op for op, owner in owners.items() if owner == key})
+
+    def pick(self, face):
+        if face < 0 or not self.tree.isEnabled():
+            return
+        op = self.product.mesh["faces"][face].get("op")
+        doc = self.timeline.current
+        key = features.compile_design(doc)["reference"]["owners"].get(op)
+        for i, item in enumerate(doc["features"]):
+            if item["id"] == key:
+                self.tree.setCurrentRow(i)
+                self.highlight(doc, key)
+                break
+
+    def empty(self):
+        self.inputs = {}
+        self.mode = ""
+        clear(self.form)
+        self.scroll.verticalScrollBar().setValue(0)
+
+    def field(self, prop, key, text, shared=()):
+        caption = " / ".join(self.t(p.replace("_", " ").title(), FIELDS[p]) for p in shared or (prop,))
+        self.form.addWidget(label(f"{caption}  ·  {key}", "small", wrap=True))
+        edit = QLineEdit(text)
+        edit.setObjectName("dim_" + key)
+        edit.setMaxLength(512)
+        edit.setMinimumHeight(30)
+        self.inputs[key] = (edit, text)
+        self.form.addWidget(edit)
+        edit.textChanged.connect(self.sync)
+
+    def select(self, index):
+        if index < 0:
+            return
+        self.empty()
+        doc = self.timeline.current
+        item = doc["features"][index]
+        key = item["id"]
+        self.title.setText(self.t(*NAMES[item["type"]]) + "   ·   " + key)
+        self.highlight(doc, key)
+        solved = features.compile_design(doc)["solved"]
+        for attr in ("profile", "target"):
+            if attr in item:
+                self.form.addWidget(label(self.t("Reference", "引用") + "   " + item[attr], "hint"))
+        if item["type"] == "array":
+            self.form.addWidget(label(f"{item['columns']} × {item['rows']}", "section"))
+        for prop in history.DIMENSIONS:
+            if prop not in item or item[prop] in self.inputs:
+                continue
+            name = item[prop]
+            value = solved[name]
+            numeric = editable(float(value["mm"]))
+            driver = value.get("driver")
+            expr = doc.get("driver", {}).get("relations", {}).get(driver)
+            shared = [p for p in history.DIMENSIONS if item.get(p) == name]
+            self.field(prop, name, "=" + expr if expr else numeric, shared)
+            if driver:
+                self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+        self.form.addWidget(label(self.t("Lengths in mm · units such as 2 cm accepted. ƒ fields accept formulas. Clear a formula to freeze.",
+                                          "默认毫米，可输入 2 cm。ƒ 字段可用公式，清空公式冻结尺寸。"), "small", wrap=True))
+        self.form.addStretch()
+        self.notice.setText(self.t("Select a feature or click a face.", "选择特征或点选模型表面。"))
+        self.sync()
+
+    def add(self, kind):
+        self.empty()
+        self.mode = kind
+        self.title.setText("+   " + self.t(*NAMES[kind]))
+        if kind == "pocket":
+            fields = dict(x=24, y=16, length=72, width=48, depth=5)
+        else:
+            self.target = QComboBox()
+            self.target.setObjectName("cutTarget")
+            for f in self.timeline.current["features"]:
+                if f["type"] in ("extrude", "pocket"):
+                    self.target.addItem(f["id"])
+            self.form.addWidget(label(self.t("Through target", "贯穿目标"), "small"))
+            self.form.addWidget(self.target)
+            selected = self.selected()
+            self.target.setCurrentText(selected.get("target", selected["id"]))
+            fields = history.suggested_cut(self.timeline.current, self.target.currentText(), kind == "array")
+            self.target.currentTextChanged.connect(self.retarget)
+            if kind == "array":
+                self.counts = []
+                row = QHBoxLayout()
+                for axis in ("X", "Y"):
+                    row.addWidget(label(axis, "small"))
+                    count = QSpinBox()
+                    count.setRange(1, 6)
+                    count.setValue(2)
+                    count.setObjectName("count" + axis)
+                    self.counts.append(count)
+                    row.addWidget(count)
+                self.form.addLayout(row)
+        for key, value in fields.items():
+            self.field(key, key, str(value))
+        self.form.addStretch()
+        self.sync()
+
+    def retarget(self, target):
+        defaults = history.suggested_cut(self.timeline.current, target, self.mode == "array")
+        for key, value in defaults.items():
+            field, original = self.inputs[key]
+            if field.text() == original:
+                self.inputs[key] = (field, str(value))
+                field.setText(str(value))
+
+    def submit(self):
+        doc = self.timeline.current
+        try:
+            if self.mode:
+                params = {k: e.text().strip() for k, (e, _) in self.inputs.items()}
+                target = None if self.mode == "pocket" else self.target.currentText()
+                counts = [spin.value() for spin in self.counts] if self.mode == "array" else []
+                result, focus = history.append(doc, self.mode, target, params, *counts)
+            else:
+                changes = {}
+                for key, (e, old) in self.inputs.items():
+                    text = e.text().strip()
+                    if text != old:
+                        changes[key] = None if not text and old.startswith("=") else text
+                result = history.edit(doc, changes)
+                focus = self.selected()["id"]
+            self.start(self.timeline.change(result), "preview", focus)
+        except catalog.DesignError as exc:
+            self.error(exc)
+
+    def delete(self):
+        try:
+            result = history.remove(self.timeline.current, self.tree.currentRow())
+            self.start(self.timeline.change(result), "preview")
+        except catalog.DesignError as exc:
+            self.error(exc)
+
+    def load(self):
+        if not self.discard_ok():
+            return
+        name, _ = QFileDialog.getOpenFileName(self, self.t("Open features", "打开特征"), "", "JSON (*.json)")
+        if name:
+            try:
+                self.start(history.History.unpack(read_limited(Path(name), history.LIMIT)), "open")
+            except (ValueError, OSError) as exc:
+                self.error(exc)
+
+    def save(self, archive=False):
+        ext = "zip" if archive else "json"
+        name, _ = QFileDialog.getSaveFileName(
+            self, self.t("Save a new file", "另存新文件"), "features." + ext, f"Forge (*.{ext})",
+            options=QFileDialog.DontConfirmOverwrite)
+        if not name:
+            return
+        path = Path(name)
+        try:
+            if path.suffix.lower() != "." + ext:
+                raise ValueError()
+            doc = self.timeline.current
+            if archive:
+                info = features.receipt(doc, self.product)
+                data = archive_data(features.dumps(doc), self.product, info)
+                check_bundle(data, features_only=True)
+            else:
+                data = self.timeline.pack()
+                if history.History.unpack(data) != self.timeline:
+                    raise ValueError()
+            atomic_write(path, data)
+            if not archive:
+                self.saved = self.timeline
+            self.notice.setText(self.t("Saved", "已保存") + "   ·   " + path.name)
+        except (ValueError, OSError) as exc:
+            self.error(exc)

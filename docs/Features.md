@@ -1,11 +1,56 @@
-# Feature documents · 特征文档
+# Feature editor · 组合特征
 
-Experimental source CLI on the development branch. These two feature documents
-use a separate format. Open them in a JSON editor. The template GUI and the
-0.1.0 release cannot open them.
+Source preview on `next/engineering-ir`. The 0.1.0 installer does not include this editor.
+开发分支源码预览，0.1.0 安装包不包含此编辑器。
 
-开发分支源码命令行实验功能。以下特征文档使用独立格式，可用 JSON 编辑器修改。
-模板界面与 0.1.0 发行版无法直接打开它们。
+![Feature editor with a linked four-hole array and an extra hole / 四孔阵列与独立孔](images/feature-editor.png)
+
+Run `python -m forge gui` and choose **Feature editor** below the part library.
+The editor uses a separate document. The workbench part stays open. Use **Open**
+inside this editor for a feature JSON file or a saved feature history.
+
+运行 `python -m forge gui`，在零件库下选择 **组合特征**。特征编辑器使用独立文档，
+原工作台零件保持打开。请从编辑器内 **打开** 特征 JSON 或保存过的特征历史。
+
+1. Choose **Case**. Click the inner sketch (`inside`) and set `thickness` to `0.4 cm`.
+   Rebuild and compare the volume and the STEP/STL readbacks. Cancel restores the last
+   confirmed solid. Repeat and keep the revision. Height becomes 50 mm and the shared
+   X/Y offset becomes 16 mm. Select the array to see its driving formula.
+2. Select `well`, add a hole and keep the centered 4 mm diameter. Repeating the
+   same cut is rejected. Select **Top** to inspect the layout or click a face to
+   select its operation. Undo and redo rebuild the requested revision.
+3. **Save as** writes up to 32 revisions to a new JSON file. **Export ZIP** contains
+   only the active feature document, STEP, STL and receipt. Use a new filename.
+   This editor has no automatic recovery. Save before closing.
+
+1. 选择 **壳体**，点选内侧草图 `inside`，把 `thickness` 改为 `0.4 cm`。重建后
+   比较前后体积和 STEP/STL 回读。取消会恢复最后确认的实体。再次修改并保留版本，
+   高度变为 50 mm，X/Y 共用偏移变为 16 mm。选中孔阵列可查看驱动公式。
+2. 选中 `well`，增加一个直径 4 mm 的中心孔并保留版本。重复添加同位置的孔会被拒绝。
+   俯视图便于检查孔位，点选模型表面可反查特征。撤销和重做都会重新建模。
+3. **另存为** 将最多 32 个版本写入新的 JSON 文件。**导出 ZIP** 只保存当前特征文档、
+   STEP、STL 和收据。使用新文件名。特征编辑器没有自动恢复，请在关闭前保存。
+
+Only ƒ fields accept driver formulas. Clear a formula to freeze its value. Hole
+coordinates are absolute from the lower-left corner of the stock. Initial positions
+use the selected target. Existing cuts or thin walls can still prevent a new cut.
+Array counts are set during creation. Remove and recreate the array to change counts.
+
+仅 ƒ 字段支持驱动公式。清空公式可冻结已求解值。孔位从基体左下角计算绝对坐标，
+初始值按所选目标区域生成。已有切除或薄壁仍可能导致冲突。阵列数量在创建时指定，
+若需改变数量，请移除后重新创建阵列。
+
+## Reproduce · 复现
+
+`python -I -B tools/feature_acceptance.py --out out/features --lang zh` exercises
+native Qt widgets offscreen with a fresh folder. On Windows, the five-hole case
+above measured 108804.672588 mm³ in STEP and 108804.906854 mm³ in STL (1728 facets)
+using Gmsh 5.0.0. The CLI commands below use the original four-hole example.
+
+上述命令使用全新目录进行 Qt 原生控件离屏交互。Windows 上的五孔壳体用 Gmsh 5.0.0
+回读得到 STEP 体积 108804.672588 mm³、STL 体积 108804.906854 mm³，网格共 1728 面。
+下方命令行示例使用原始四孔壳体。
+
 
 ```sh
 python -m forge features plan examples/plate.features.json
