@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forge 0.2.0rc2 offline Linux installer and per-prefix maintenance tool.
+"""Forge 0.2.0rc3 offline Linux installer and per-prefix maintenance tool.
 
 Original implementation by TechABJ. This module handles the five specific
 wheel layouts in the release, without invoking pip, build backends or hooks.
@@ -26,7 +26,7 @@ import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
 
-VERSION = "0.2.0rc2"
+VERSION = "0.2.0rc3"
 APP = f"forge_cad-{VERSION}-py3-none-any.whl"
 MANIFEST = ".forge-install.json"
 HERE = Path(__file__).resolve()

@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc3 · Release candidate / 候选版
+
+- Keep array margins equal as a case changes size. / 壳体改尺寸后，阵列可保持两端等边距。
+- New constraints and histories use version 2. Save the original first. **RC2 copy** creates a separate file with fixed pitches and no undo history. / 新约束与历史使用版本 2。请先保存原件。**RC2 副本**单独写入，冻结等边距孔距且不保留撤销历史。
+- Separate recovery slots protect older sessions. Install in a new directory. / 恢复槽独立，保护旧会话。请安装至新目录。
+
 ## 0.2.0rc2 · Release candidate / 候选版
 
 - Array conflicts show the pitch range and focus the input. / 阵列冲突显示孔距范围并定位输入框。

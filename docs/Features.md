@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Development branch after RC2. The 0.1.0 installer does not include this editor.
-RC2 之后的开发分支。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc3. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc3。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -115,13 +115,13 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Development branch after RC2. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc3. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
 3. Undo or redo the edit. Save and reopen. **Freeze** replaces the constraint with its current numeric pitch after confirmation. The original 100 × 80 × 40 mm result is in [the example](../examples/symmetric.features.json).
 
-开发分支功能。请另存新文件，RC2 无法读取新约束或含该约束的历史。
+RC3 新功能。请另存新文件，RC2 无法读取新约束或含该约束的历史。
 
 打开**壳体**，选择安装孔阵列，在 X 孔距下点击**两端等边距**，重建并保留。选择轮廓，将长度改为 **10 cm**。重建后，X 孔中心从 14、106 mm 变为 14、86 mm，Y 保持 14、66 mm。可撤销、重做和保存重开。点击**冻结**并确认后，孔距固定为当前数值。可打开上方示例核对。
 

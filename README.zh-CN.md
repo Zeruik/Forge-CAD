@@ -1,10 +1,10 @@
 # Forge
 
-**离线参数化机械设计工作台** · 0.2.0rc2 · [English](README.md)
+**离线参数化机械设计工作台** · 0.2.0rc3 · [English](README.md)
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**[0.2.0rc2 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc2)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+**[0.2.0rc3 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc3)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
 
 ![Forge 中已核验的 L 形支架、尺寸标签、特征树和参数栏](docs/images/bracket-zh.png)
 

@@ -1,4 +1,4 @@
-# Build and check a part in Forge 0.2.0rc2
+# Build and check a part in Forge 0.2.0rc3
 
 [中文](Guide.zh-CN.md) · [Windows](Windows.md) · [Linux](Linux.md) · [Project home](../README.md)
 
