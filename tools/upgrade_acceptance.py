@@ -106,6 +106,14 @@ def exercise(out, cache, fetch):
                      ROOT / "tools" / (test + "_acceptance.py"), "--installed", packages,
                      "--out", out / test)
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
+    bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    tray = bundle / "examples/tray.features.json"
+    require(tray.read_text("utf8") == (ROOT / "examples/tray.features.json").read_text("utf8"),
+            "Tray missing or stale")
+    output = run("installed GUI tray", python, "-I", "-B", "-X", "utf8",
+                 ROOT / "tools/feature_acceptance.py", "--installed", packages,
+                 "--tray", tray, "--out", out / "tray")
+    require(b"PASS tray edit" in output, "Tray session")
     if WIN:
         run("refuse foreign uninstall", uninstall[0], "--remove", old, expected=4)
         run("refuse newer uninstall", remove[0], "--remove", current, expected=4)

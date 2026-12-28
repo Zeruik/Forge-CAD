@@ -1,5 +1,12 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc5 · Release candidate / 候选版
+
+- Replace a pocket without losing its drilling pattern. Only complete groups transfer. / 换腔保留钻孔图，阵列只允许整组转移。
+- Move and resize a rectangular pocket in one revision. / 凹腔位置和长宽可一次联动修改。
+- Edit indirect formula inputs after removing the original feature. / 移除原特征后仍可编辑间接公式输入。
+- Try the seven-hole tray in [the fixture guide](docs/Features.md). Save separately before switching between RC4 and RC5, which share the v3 recovery slot. / 新增七孔托盘夹具。RC4 与 RC5 共用 v3 恢复槽，换版本前请另存完整工程。
+
 ## 0.2.0rc4 · Release candidate / 候选版
 
 - Move a fixture pocket with its holes and keep individual holes centered after resizing. / 夹具凹腔可与所属孔一起平移，单孔可在调整尺寸后保持居中。

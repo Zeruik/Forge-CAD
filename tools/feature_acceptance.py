@@ -14,6 +14,8 @@ parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
+parser.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
+parser.add_argument("--tray-action", choices=["save", "edit", "redo"], default="edit")
 args = parser.parse_args()
 base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base))
@@ -22,7 +24,10 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if not args.interrupt:
+if args.tray:
+    out.mkdir(parents=True)
+    (out / "tray.json").write_bytes(args.tray.read_bytes())
+elif not args.interrupt:
     out.mkdir(parents=True)
     child = subprocess.run([sys.executable, "-I", "-B", Path(__file__).resolve(), "--out", out,
                             "--lang", args.lang, "--interrupt",
@@ -160,6 +165,96 @@ def file_action(key, name):
     assert (out / name).is_file(), editor.notice.text()
 
 
+def tray_session():
+    """Use the installed editor in each direction, including RC4 for save and redo."""
+    original = (out / "tray.json").read_bytes()
+    file_action("load", "tray.json")
+    initial = editor.timeline
+    assert initial == History.unpack(original)
+    assert editor.product.metrics["step_bore_count"] == 7
+    if args.tray_action == "save":
+        file_action("save", "origin.json")
+        file_action("zip", "origin.zip")
+    elif args.tray_action == "redo":
+        command(editor.tools["redo"])
+        assert editor.timeline == initial.move(1)
+        file_action("zip", "rollback.zip")
+        file_action("save", "rollback.json")
+    else:
+        def enter(key, value):
+            field = editor.inputs[key][0]
+            editor.scroll.ensureWidgetVisible(field)
+            type_into(field, value)
+
+        def enable(control):
+            assert not control.isChecked()
+            editor.scroll.ensureWidgetVisible(control)
+            QTest.mouseClick(control, Qt.LeftButton, pos=QPoint(8, control.height() // 2))
+            assert control.isChecked()
+
+        state_file = out / "state/features.v3.current.json"
+        select(3)
+        command(editor.release)
+        assert editor.preview and "3 → 16 mm" in editor.notice.text()
+        click(editor.commit)
+        select(1)
+        enter("driver.thickness", "0.4 cm")
+        preview(True)
+        flat = editor.timeline
+        assert flat.current["driver"]["params"]["height"] == 18
+        file_action("zip", "flat.zip")
+        click(editor.adds[0])
+        enable(editor.adopt)
+        for field, value in dict(x="10", y="9", length="70", width="62", depth="8").items():
+            enter(field, value)
+        command(editor.build)
+        assert not editor.preview and "4/6" in editor.notice.text(), editor.notice.text()
+        assert flat == editor.timeline == History.unpack(state_file.read_bytes())
+        print("PARTIAL", editor.notice.text(), flush=True)
+        enter("length", "100")
+        preview(True)
+        file_action("zip", "recut.zip")
+        for index, axes in ((4, ("pitch_x", "pitch_y")), (5, ("x", "y"))):
+            select(index)
+            for axis in axes:
+                control = editor.margin_buttons[axis]
+                editor.scroll.ensureWidgetVisible(control)
+                click(control)
+            preview(True)
+        linked = editor.timeline
+        for keep in (False, True):
+            select(2)
+            enable(editor.follow)
+            for key, value in dict(x="14", y="7", length="102", width="64").items():
+                enter("cut1_" + key, value)
+            command(editor.build)
+            assert editor.preview and "(14, 7)" in editor.notice.text(), editor.notice.text()
+            assert linked == editor.timeline == History.unpack(state_file.read_bytes())
+            print("TRAY", editor.notice.text(), flush=True)
+            click(editor.commit if keep else editor.cancel)
+            if not keep:
+                assert editor.timeline == linked
+        final = editor.timeline
+        assert final.cursor == initial.cursor + 6
+        assert editor.product.metrics["step_bore_count"] == 7
+        select(5)
+        assert editor.grab().save(str(out / "tray.png"))
+        file_action("zip", "final.zip")
+        doc, proof = check_bundle((out / "final.zip").read_bytes(), features_only=True)
+        assert doc == final.current and proof == receipt(doc, editor.product)
+        assert [proof["centered"]["lift_" + a]["mm"] for a in "xy"] == [65, 39]
+        command(editor.tools["undo"])
+        assert editor.timeline.current == linked.current
+        file_action("save", "redo.json")
+        command(editor.tools["plate"])
+        file_action("load", "redo.json")
+        command(editor.tools["redo"])
+        assert final == editor.timeline == History.unpack(state_file.read_bytes())
+        file_action("save", "final.json")
+    assert (out / "tray.json").read_bytes() == original
+    print("PASS tray", args.tray_action, flush=True)
+
+
 window = Workbench(args.lang, state=out / "state")
 window.show()
 try:
@@ -171,6 +266,11 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = out / "state/features.v3.current.json"
+    if args.tray:
+        tray_session()
+        editor.reject()
+        assert window.timeline == before and not window.runner.busy
+        sys.exit(0)
     if args.interrupt:
         assert not state_file.exists()
         select(4)

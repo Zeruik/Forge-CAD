@@ -1,10 +1,12 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc4 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc5 · [简体中文](README.zh-CN.md)
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**[0.2.0rc4 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc4).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+**[0.2.0rc5 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc5).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+
+RC5 lets you replace a pocket, keep the drill pattern and resize with constraints. Try the [seven-hole tray](examples/tray.features.json). Save the full history before switching to RC4. Both use the same v3 recovery files.
 
 ![Forge displaying a verified L bracket with editable dimensions and the construction tree](docs/images/bracket-en.png)
 

@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc4. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc4。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc5. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc5。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -43,6 +43,41 @@ each array requires two or more holes and the whole part allows up to 16 holes.
 仅 ƒ 字段支持驱动公式。清空公式可冻结已求解值。孔位从基体左下角计算绝对坐标，
 初始值按所选目标区域生成。已有切除或薄壁仍可能导致冲突。可以直接修改 X 与 Y 数量。
 单排方向无需孔距，再扩展时需输入新孔距。每轴 1 至 6 个位置，每组至少两个孔，全件最多 16 孔。
+
+## Seven-hole tray fixture · 七孔托盘夹具
+
+![Tray after six confirmed edits in Qt offscreen / Qt 离屏实测，六次确认后的托盘夹具](images/tray.png)
+
+RC5 uses the same v3 format and recovery filenames as RC4. Save your full history under a new name
+before switching. Run only one editor against the same profile. RC4 can rebuild the results but lacks
+the new editing controls. The example is synthetic and carries no strength or manufacturing rating.
+
+RC5 沿用 RC4 的 v3 格式及恢复文件名。切换前请将完整历史另存为新文件，同一配置下只打开一个编辑器。
+RC4 可重建结果，未提供新增编辑控件。示例为合成模型，未验证强度或加工适用性。
+
+1. Open [tray.features.json](../examples/tray.features.json) in **Feature editor**. Select
+   `well` and **Remove pocket, keep holes**. The seven holes now pass through 16 mm.
+2. Select the extrusion. Set `driver.thickness` to `0.4 cm`. The formula still drives the
+   plate height to 18 mm even though the original wall is gone.
+3. Add a pocket at (10, 9) mm with length 70, width 62 and depth 8 mm. Check **Keep enclosed holes**.
+   Only four mounting holes fit. Change length to 100 mm and keep the new pocket. The seven bores
+   now pass through a 10 mm floor. Their previous host-relative constraints are frozen.
+4. On `mount`, select equal margins for both pitches and keep. On `lift`, center both axes and keep.
+   These two edits restore constraints explicitly, with no immediate movement.
+5. Select `sketch1`, enable **Move holes with pocket** and set (X, Y, length, width) to (14, 7, 102, 64) mm.
+   Cancel once, repeat and keep. Check the center at (65, 39) mm. Undo, save as a new JSON, reopen
+   and redo. **Export ZIP** saves only the active revision and its geometry.
+
+1. 在 **组合特征** 打开 [tray.features.json](../examples/tray.features.json)。选 `well`，
+   点 **移除凹腔，保留孔位**，保留预览。七孔现在贯穿 16 mm 基板。
+2. 选中拉伸，将 `driver.thickness` 改成 `0.4 cm`。旧腔壁已移除，原公式仍会把板高调整至 18 mm。
+3. 添加凹腔，起点 (10, 9) mm，长 70、宽 62、深 8 mm，勾选 **保留腔内已有孔**。
+   只有四个安装孔符合条件。将长度改为 100 mm 再保留，七个孔贯穿 10 mm 腔底，旧宿主上的相对约束已冻结。
+4. 选 `mount`，两轴孔距均选 **两端等边距**，保留。选 `lift`，两轴均选 **在宿主内居中**，保留。
+   这两次修改显式恢复约束，此时孔位不动。
+5. 选 `sketch1`，勾选 **随凹腔移动孔**，将 X、Y、长、宽改为 14、7、102、64 mm。
+   先取消，再重复并保留。核对中心为 (65, 39) mm。撤销、另存 JSON、重开并重做。
+   **导出 ZIP** 只保存当前修订与几何。
 
 ## Recovery · 恢复
 
@@ -115,7 +150,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc4. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc5. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
@@ -260,7 +295,7 @@ prove the geometry of a substituted STEP file. Rebuild from a trusted design to 
 
 ## Move and resize in one revision · 一次调整凹腔位置与长宽
 
-**Development branch after RC4 · RC4 后的开发分支**
+**New in RC5 · RC5 新功能**
 
 ![Seven bores follow the pocket while the datum stays fixed, Qt offscreen / Qt 离屏预览，七孔随腔移动，定位孔不变](images/pocket-fit.png)
 
@@ -308,10 +343,10 @@ Windows Qt 离屏与命令行导出结果均与分三次修改（缩短、平移
 
 ## Replace a fixture pocket and keep the holes · 更换凹腔并保留孔位
 
-**Development branch after RC4.** RC4 can open the resulting designs and histories.
-The released installer lacks these editing controls. Save a separate history before switching builds.
+**New in RC5.** RC4 can open the resulting designs and histories.
+RC4 lacks these editing controls. Save a separate history before switching builds.
 
-**RC4 后的开发分支。** RC4 能读取下列操作生成的设计与历史，已发布安装包尚无这些编辑按钮。
+**RC5 新功能。** RC4 能读取下列操作生成的设计与历史，RC4 尚无这些编辑按钮。
 切换程序前请另存一份完整历史。
 
 ![Seven highlighted bores in the removal preview, Qt offscreen / Qt 离屏实测，移除凹腔预览中的七个高亮孔](images/pocket-transfer.png)

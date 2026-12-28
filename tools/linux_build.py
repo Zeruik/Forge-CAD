@@ -23,7 +23,7 @@ DOCS = (
     "docs/viewport-benchmark.json", "docs/verification.json",
     "docs/Graph.md", "docs/Features.md", "examples/relations.json",
     "examples/plate.features.json", "examples/case.features.json", "examples/symmetric.features.json",
-    "examples/nest.features.json",
+    "examples/nest.features.json", "examples/tray.features.json",
     "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json",
 )
 

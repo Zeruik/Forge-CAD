@@ -1,0 +1,125 @@
+{
+  "driver": {
+    "kind": "enclosure",
+    "params": {
+      "boss": 12.0,
+      "boss_height": 10.0,
+      "height": 16.0,
+      "hole": 4.0,
+      "length": 120.0,
+      "offset": 14.0,
+      "thickness": 3.0,
+      "width": 80.0
+    },
+    "relations": {
+      "height": "thickness * 2 + 10 mm",
+      "offset": "thickness * 2 + 8 mm"
+    },
+    "schema": 2,
+    "sources": {
+      "boss": "default",
+      "boss_height": "default",
+      "height": "derived",
+      "hole": "default",
+      "length": "default",
+      "offset": "derived",
+      "thickness": "default",
+      "width": "default"
+    },
+    "unit": "mm"
+  },
+  "features": [
+    {
+      "id": "outline",
+      "length": "length",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "width"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "id": "inside",
+      "inset": "thickness",
+      "source": "rules",
+      "type": "rectangle"
+    },
+    {
+      "floor": "thickness",
+      "id": "well",
+      "profile": "inside",
+      "source": "rules",
+      "type": "pocket"
+    },
+    {
+      "columns": 3,
+      "diameter": "hole",
+      "id": "mount",
+      "pitch_x": "pitch_x",
+      "pitch_y": "pitch_y",
+      "rows": 2,
+      "source": "rules",
+      "target": "well",
+      "type": "array",
+      "x": "start_x",
+      "y": "start_y"
+    },
+    {
+      "diameter": "lift_diameter",
+      "id": "lift",
+      "source": "manual",
+      "target": "well",
+      "type": "hole",
+      "x": "lift_x",
+      "y": "lift_y"
+    }
+  ],
+  "fields": {
+    "lift_diameter": {
+      "mm": 6.0,
+      "source": "manual"
+    },
+    "lift_x": {
+      "layout": "center"
+    },
+    "lift_y": {
+      "layout": "center"
+    },
+    "height": {
+      "driver": "height"
+    },
+    "hole": {
+      "driver": "hole"
+    },
+    "length": {
+      "driver": "length"
+    },
+    "pitch_x": {
+      "layout": "symmetric"
+    },
+    "pitch_y": {
+      "layout": "symmetric"
+    },
+    "start_x": {
+      "mm": 19.0,
+      "source": "manual"
+    },
+    "start_y": {
+      "mm": 16.0,
+      "source": "manual"
+    },
+    "thickness": {
+      "driver": "thickness"
+    },
+    "width": {
+      "driver": "width"
+    }
+  },
+  "format": "forge.features/3",
+  "unit": "mm"
+}
