@@ -220,6 +220,12 @@ class Workbench(QMainWindow, Shell, Dialogs):
         timeline, action = self.pending
         self.pending = self.attempt = None
         self.notice.hide()
+        if action in ("edit", "prompt") and timeline.document["schema"] == 2 and self.product:
+            self.preview_graph(timeline, action, product)
+            return
+        self.commit_product(timeline, action, product)
+
+    def commit_product(self, timeline, action, product):
         prior = self.timeline.current
         reset = (not self.product or prior["kind"] != timeline.current["kind"]
                  or action in ("open", "template", "recover"))

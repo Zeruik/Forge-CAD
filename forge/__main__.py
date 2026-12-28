@@ -40,6 +40,10 @@ def main(argv=None):
     check.add_argument("file", type=Path)
     from . import graph_cli
     graph_cli.register(commands)
+    features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
+    features.add_argument("action", choices=["plan", "build", "check"])
+    features.add_argument("file", type=Path)
+    features.add_argument("-o", "--out", type=Path, help="new verified ZIP for build")
     args = parser.parse_args(argv)
     try:
         if args.command in (None, "gui"):
@@ -47,7 +51,10 @@ def main(argv=None):
             return launch(getattr(args, "language", None), getattr(args, "file", None),
                           getattr(args, "private", False), getattr(args, "portable", False),
                           self_test=getattr(args, "self_test", False))
-        if args.command == "graph":
+        if args.command == "features":
+            from .features import execute
+            _print(execute(args.action, args.file, args.out))
+        elif args.command == "graph":
             _print(graph_cli.run(args))
         elif args.command == "plugins":
             _print({"plugins": manifest()})

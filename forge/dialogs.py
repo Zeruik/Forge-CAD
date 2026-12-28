@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem, QMessageBox, QVBoxLayout,
 )
 
-from . import AUTHOR, CONTACT, __version__, catalog, intent
+from . import graph, AUTHOR, CONTACT, __version__, catalog, intent
 from .delivery import export
 from .plugins import compile_design
 from .projects import Timeline
@@ -41,12 +41,15 @@ class Dialogs:
         self.notice.hide()
         current = self.timeline.current if self.product else None
         try:
-            proposal = intent.parse(self.prompt.text(), current)
+            doc = self.timeline.document
+            candidate = intent.parse(self.prompt.text(), current,
+                                     linked=doc if current and doc["schema"] == 2 else None)
+            proposal = graph.flatten(candidate) if candidate["schema"] == 2 else candidate
             spec = compile_design(proposal)
         except catalog.DesignError as exc:
             self.message(self.t("Check the request", "请核对指令"), getattr(exc, self.lang))
             return
-        if current == proposal:
+        if current == proposal and doc == candidate:
             self.message(self.t("No change", "尺寸没有变化"), self.t(
                 "This request matches the current design.", "指令与当前设计一致，可直接查看或导出。"))
             return
@@ -81,7 +84,63 @@ class Dialogs:
         approve.setDefault(True)
         row.addWidget(approve)
         stack.addLayout(row)
-        view.accepted.connect(lambda: self.apply_design(proposal, "prompt"))
+        view.accepted.connect(lambda: self.apply_design(candidate, "prompt"))
+        view.open()
+
+    def preview_graph(self, timeline, action, product):
+        from .viewport import Viewport
+
+        base = self.timeline
+        view, stack = dialog(self, "graphPreview", self.t("Review rebuilt solid", "核对重建结果"), 650)
+        views = QHBoxLayout()
+        for title, item in ((self.t("Current", "当前"), self.product),
+                            (self.t("Proposed", "候选"), product)):
+            column = QVBoxLayout()
+            column.addWidget(label(f"{title}    {item.metrics['volume']:,.3f} mm³", "section"))
+            viewport = Viewport()
+            viewport.setMinimumSize(260, 222)
+            viewport.set_language(self.lang)
+            viewport.set_dark(self.dark)
+            viewport.set_mesh(item.mesh)
+            pose = viewport.camera_state()
+            viewport.restore_camera((*pose[:3], 1.45, pose[-1]))
+            column.addWidget(viewport)
+            views.addLayout(column)
+        stack.addLayout(views)
+        stack.addWidget(label(self.t("STEP and STL read back · independent fit per view",
+                                     "STEP 与 STL 已回读 · 两侧视图分别适配比例"), "ok"))
+        details, rows = panel(gap=7)
+        for change in graph.diff(base.document, timeline.document):
+            key = change["field"]
+            name = catalog.PARTS[timeline.current["kind"]]["fields"][key]["name"][self.lang]
+            pair(rows, f"{name}  ·  {key}",
+                 f"{pretty(change['before'])}  →  {pretty(change['after'])} mm")
+            formula = change["relation"]
+            previous = change["before_relation"]
+            if previous or formula:
+                text = formula if previous == formula else f"{previous or '—'}  →  {formula or '—'}"
+                rows.addWidget(label(text, "hint", wrap=True))
+        area = scroll(details)
+        area.setMinimumHeight(130)
+        stack.addWidget(area)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(button("discardGraph", self.t("Back to draft", "返回草稿"),
+                                 callback=view.reject, role="line"))
+        buttons.addWidget(button("commitGraph", self.t("Keep revision", "保留此版本"),
+                                 callback=view.accept, role="action"))
+        stack.addLayout(buttons)
+
+        def finish(result):
+            if self.closing or self.timeline != base or self.runner.busy:
+                return
+            if result:
+                self.commit_product(timeline, action, product)
+            else:
+                self.sync_controls()
+                self.feedback(self.t("Draft retained. Model unchanged.", "已保留草稿，模型未更改。"), "hint")
+
+        view.finished.connect(finish)
         view.open()
 
     def export_menu(self):

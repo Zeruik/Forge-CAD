@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLineEdit, QSizePolicy, QStackedWidget, QVBoxLayout,
 )
 
-from . import catalog
+from . import catalog, graph
 from .widgets import button, clear, editable, glyph, label, line, pair, panel, pretty, refresh, scroll
 
 
@@ -49,7 +49,11 @@ class Inspector(QFrame):
             tab.setChecked(i == index)
         self.pages.setCurrentIndex(index)
 
-    def bind(self, design, product):
+    def bind(self, design, product, document=None):
+        self.document = document or design
+        links = self.document.get("relations", {})
+        self.original = {k: "=" + links[k] if k in links else editable(v)
+                         for k, v in design["params"].items()}
         self.design, self.product = design, product
         self.fields.clear()
         clear(self.controls)
@@ -69,13 +73,17 @@ class Inspector(QFrame):
             title = label(name, "label")
             title.setMinimumWidth(75)
             field.addWidget(title, 1)
-            edit = QLineEdit(editable(design["params"][key]))
+            edit = QLineEdit(self.original[key])
             edit.setObjectName("field_" + key)
             edit.setAccessibleName(name + " (mm)")
-            edit.setToolTip(f"{name}    {info['min']} – {info['max']} mm")
             edit.setAlignment(Qt.AlignRight)
             edit.setFixedSize(94, 32)
-            edit.setMaxLength(64)
+            edit.setMaxLength(512)
+            origin = self.document.get("sources", {}).get(key, "import")
+            edit.setToolTip(f"{name} · {key} · {origin} · {info['min']} – {info['max']} mm")
+            if key in links:
+                title.setText(f"{name}  ƒ")
+                title.setToolTip(self.original[key])
             edit.textChanged.connect(self._changed)
             edit.returnPressed.connect(self.submit)
             title.setBuddy(edit)
@@ -83,6 +91,11 @@ class Inspector(QFrame):
             field.addWidget(label("mm", "small"))
             self.controls.addLayout(field)
             self.fields[key] = edit
+            if key in links:
+                self.controls.addWidget(label(f"{key} = {editable(design['params'][key])} mm", "hint"))
+        self.controls.addWidget(label(self.t(
+            "Use =length/2 for a formula. Clear a formula to freeze its value. Hover for field names.",
+            "输入 =length/2 建立关系。清空公式可冻结当前值。悬停查看变量名。"), "small", wrap=True))
         self.failure = label("", "error", name="fieldError", wrap=True)
         self.failure.hide()
         self.controls.addWidget(self.failure)
@@ -180,13 +193,13 @@ class Inspector(QFrame):
     @property
     def dirty(self):
         return bool(self.design) and any(
-            e.text().strip() != editable(self.design["params"][key]) for key, e in self.fields.items()
+            e.text().strip() != self.original[key] for key, e in self.fields.items()
         )
 
     def _changed(self, *_):
         dirty = self.dirty
         for key, edit in self.fields.items():
-            edit.setProperty("changed", edit.text().strip() != editable(self.design["params"][key]))
+            edit.setProperty("changed", edit.text().strip() != self.original[key])
             edit.setProperty("invalid", False)
             refresh(edit)
         self.failure.hide()
@@ -205,18 +218,22 @@ class Inspector(QFrame):
 
     def reset_fields(self):
         for key, edit in self.fields.items():
-            edit.setText(editable(self.design["params"][key]))
+            edit.setText(self.original[key])
         self._changed()
 
     def submit(self):
         if self.busy or not self.dirty:
             return
-        values = self.design["params"].copy()
+        values = {}
         for key, edit in self.fields.items():
-            if edit.text().strip() != editable(values[key]):
-                values[key] = edit.text().strip()
+            text = edit.text().strip()
+            if text != self.original[key]:
+                values[key] = None if not text and self.original[key].startswith("=") else text
         try:
-            proposal = catalog.design(self.design["kind"], values)
+            if self.document["schema"] == 2 or any(str(v).startswith("=") for v in values.values()):
+                proposal = graph.edit(self.document, values)
+            else:
+                proposal = catalog.design(self.design["kind"], {**self.design["params"], **values})
         except catalog.DesignError as exc:
             self.failure.setText(getattr(exc, self.lang))
             self.failure.show()
@@ -228,7 +245,7 @@ class Inspector(QFrame):
                 edit.selectAll()
             self.pages.widget(0).ensureWidgetVisible(self.failure)
             return
-        if proposal == self.design:
+        if proposal == self.document:
             self.reset_fields()
         else:
             self.apply.emit(proposal)

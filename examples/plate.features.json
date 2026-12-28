@@ -1,0 +1,124 @@
+{
+  "features": [
+    {
+      "id": "outline",
+      "length": "length",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "width"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "id": "inside",
+      "length": "lx",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "ly",
+      "x": "u",
+      "y": "v"
+    },
+    {
+      "depth": "depth",
+      "id": "well",
+      "profile": "inside",
+      "source": "rules",
+      "type": "pocket"
+    },
+    {
+      "columns": 2,
+      "diameter": "bore",
+      "id": "mount",
+      "pitch_x": "step_x",
+      "pitch_y": "step_y",
+      "rows": 2,
+      "source": "rules",
+      "target": "base",
+      "type": "array",
+      "x": "x",
+      "y": "y"
+    },
+    {
+      "diameter": "pilot",
+      "id": "drain",
+      "source": "rules",
+      "target": "well",
+      "type": "hole",
+      "x": "cx",
+      "y": "cy"
+    }
+  ],
+  "fields": {
+    "bore": {
+      "mm": 6.0,
+      "source": "manual"
+    },
+    "cx": {
+      "mm": 60.0,
+      "source": "manual"
+    },
+    "cy": {
+      "mm": 40.0,
+      "source": "manual"
+    },
+    "depth": {
+      "mm": 5.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "length": {
+      "mm": 120.0,
+      "source": "manual"
+    },
+    "lx": {
+      "mm": 72.0,
+      "source": "manual"
+    },
+    "ly": {
+      "mm": 48.0,
+      "source": "manual"
+    },
+    "pilot": {
+      "mm": 4.0,
+      "source": "manual"
+    },
+    "step_x": {
+      "mm": 100.0,
+      "source": "manual"
+    },
+    "step_y": {
+      "mm": 64.0,
+      "source": "manual"
+    },
+    "u": {
+      "mm": 24.0,
+      "source": "manual"
+    },
+    "v": {
+      "mm": 16.0,
+      "source": "manual"
+    },
+    "width": {
+      "mm": 80.0,
+      "source": "manual"
+    },
+    "x": {
+      "mm": 10.0,
+      "source": "manual"
+    },
+    "y": {
+      "mm": 8.0,
+      "source": "manual"
+    }
+  },
+  "format": "forge.features/1",
+  "unit": "mm"
+}

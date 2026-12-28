@@ -18,6 +18,7 @@ class Tool:
 TOOLS = (
     Tool("forge.intent.rules", __version__, ("propose",)),
     *(Tool(f"forge.part.{kind}", __version__, ("constraints", "csg")) for kind in catalog.PARTS),
+    Tool("forge.features.plate/1", "1", ("constraints", "csg")),
     Tool("forge.solid.occt", __version__, ("brep", "tessellate", "step", "stl", "readback")),
     Tool("forge.export", __version__, ("project", "step", "stl", "bundle")),
 )
@@ -31,6 +32,9 @@ def manifest() -> list[dict]:
 
 
 def compile_design(design: dict) -> dict:
+    if isinstance(design, dict) and design.get("format") == "forge.features/1":
+        from . import features
+        return features.compile_design(design)
     design = normalized(design)
     plan = catalog.plan(design)
     part_id = "forge.part." + design["kind"]

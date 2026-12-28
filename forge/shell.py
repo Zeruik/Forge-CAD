@@ -316,7 +316,9 @@ class Shell:
             title = kind["name"][self.lang]
             if prior and prior["kind"] == d["kind"]:
                 changed = [key for key, v in d["params"].items() if prior["params"][key] != v]
-                if len(changed) == 1:
+                if not changed:
+                    title = self.t("Parameter bindings", "参数关系与来源")
+                elif len(changed) == 1:
                     key = changed[0]
                     title = f"{kind['fields'][key]['name'][self.lang]}  {pretty(d['params'][key])}"
                 else:
@@ -328,7 +330,7 @@ class Shell:
             prior = d
         self.history.setCurrentRow(self.timeline.cursor)
         self.history.scrollToItem(self.history.currentItem())
-        self.inspector.bind(current, self.product)
+        self.inspector.bind(current, self.product, self.timeline.document)
         self.view.set_mesh(self.product.mesh if self.product else None, reset=reset)
         if reset and current["kind"] == "enclosure":
             self.view.set_view("interior")

@@ -1,0 +1,360 @@
+"""F14 prototype: compile a bounded, data-only feature sequence for the existing kernel.
+
+No code, paths, raw tool calls, files or expression evaluation in the feature language.
+A trusted host separately loads the F12 graph adapter and executes the approved result.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import NamedTuple
+
+from forge import catalog, __version__
+from forge.projects import DESIGN_LIMIT, decode, encode, sha
+
+
+FORMAT = "forge.features/1"
+WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
+_EPS = 1e-9
+_LOCAL = ("manual", "rules", "import")
+_FAULTS = {
+    "schema": ("Expected an exact version 1 feature document in mm.", "需要字段完整的第 1 版毫米特征文档。"),
+    "limit": ("Feature document or count exceeds its limit.", "文档大小或特征数量超限。"),
+    "id": ("Use unique short identifiers without double underscores.", "使用唯一短标识，不能含连续下划线。"),
+    "source": ("Invalid source or driver binding.", "来源或驱动字段绑定无效。"),
+    "length": ("Use finite, solved numeric lengths in mm.", "只接受已求解的有限毫米数值。"),
+    "ref": ("Unknown or missing static field reference.", "固定字段引用不存在或缺失。"),
+    "unused": ("Unused length or driver.", "存在未使用的尺寸或驱动图。"),
+    "unsupported": ("Unsupported feature or feature arguments.", "特征类型或参数不受支持。"),
+    "order": ("Check sketch consumption, feature order and target.", "检查草图消耗、特征顺序和宿主引用。"),
+    "bounds": ("Rectangle or depth is outside the allowed range.", "矩形或深度超出允许范围。"),
+    "wall": ("Leave at least 1 mm of floor and perimeter wall.", "底厚和外围壁厚至少 1 mm。"),
+    "pocket": ("Separate rectangular pockets by at least 1 mm.", "凹腔间至少留 1 mm。"),
+    "count": ("Use 1–6 rows and columns, 2–16 holes per array, 16 holes in total.", "每轴 1 至 6 个，阵列 2 至 16 孔，整件最多 16 孔。"),
+    "pitch": ("Pitch must exceed diameter by at least 1 mm.", "孔距须比孔径至少大 1 mm。"),
+    "edge": ("Keep the bore at least 1 mm inside its target.", "孔边距宿主边界至少 1 mm。"),
+    "cross": ("The bore crosses or approaches a cavity wall.", "孔越过或过于靠近腔壁。"),
+    "collision": ("Leave at least 1 mm between bore edges.", "孔边之间至少留 1 mm。"),
+    "stale": ("Rebuild the current feature revision.", "请重建当前特征版本。"),
+    "mismatch": ("Geometry or file checks disagree with the plan.", "几何或文件检查与特征计划不符。"),
+}
+
+
+class Conflict(catalog.DesignError):
+    def __init__(self, code, field, *ids):
+        self.code, self.conflicts = code, ids
+        en, zh = _FAULTS[code]
+        location = field + (" [" + ", ".join(ids) + "]" if ids else "")
+        super().__init__(f"{location} · {en}", f"{location} · {zh}", field)
+
+
+def _check(ok, code, field, *ids):
+    if not ok:
+        raise Conflict(code, field, *ids)
+
+
+def _identifier(key):
+    return type(key) is str and re.fullmatch("[a-z][a-z0-9_]{0,23}", key) and "__" not in key
+
+
+def _fields(doc):
+    raw = doc["fields"]
+    _check(type(raw) is dict and 1 <= len(raw) <= 48, "limit", "fields")
+    driver = None
+    if "driver" in doc:
+        from . import graph
+        driver = graph.validate(doc["driver"])
+    local, solved = {}, {}
+    has_binding = False
+    for field, value in raw.items():
+        _check(_identifier(field), "id", "fields")
+        path = "fields." + field
+        _check(type(value) is dict, "length", path)
+        if value.keys() == {"driver"}:
+            key = value["driver"]
+            _check(driver and _identifier(key) and key in driver["params"], "source", path)
+            solved[field] = {"mm": driver["params"][key], "source": driver["sources"][key],
+                             "driver": key}
+            local[field] = {"driver": key}
+            has_binding = True
+        else:
+            _check(value.keys() == {"mm", "source"} and value["source"] in _LOCAL, "source", path)
+            n = value["mm"]
+            _check(type(n) in (int, float) and 0 <= n <= 600, "length", path)
+            local[field] = {"mm": float(n), "source": value["source"]}
+            solved[field] = local[field].copy()
+    _check(driver is None or has_binding, "unused", "driver")
+    return local, solved, driver
+
+
+class Region(NamedTuple):
+    x: float
+    y: float
+    length: float
+    width: float
+    height: float  # Z level where a through-hole enters the material.
+
+    def margin(self, x, y):
+        return min(x - self.x, y - self.y, self.x + self.length - x, self.y + self.width - y)
+
+    def distance(self, x, y, length=0.0, width=0.0):
+        dx = max(self.x - x - length, x - self.x - self.length, 0)
+        dy = max(self.y - y - width, y - self.y - self.width, 0)
+        return math.hypot(dx, dy)
+
+
+def _plan(features, solved):
+    ids, used = set(), set()
+    operations, checks, terms = [], [], []
+    pockets, bores, owners = {}, {}, {}
+    body = stock = sketch = None
+    area = 0.0
+
+    for index, f in enumerate(features):
+        path = f"features[{index}]"
+        _check(type(f) is dict and len(f) <= 11, "schema", path)
+        key, op = f.get("id"), f.get("type")
+        _check(_identifier(key) and key not in ids, "id", path + ".id")
+        ids.add(key)
+        _check(f.get("source") in _LOCAL, "source", path + ".source", key)
+        fields = f.keys() - {"id", "type", "source"}
+
+        def read(prop):
+            ref = f.get(prop)
+            _check(_identifier(ref) and ref in solved, "ref", path + "." + prop, key)
+            used.add(ref)
+            return solved[ref]["mm"]
+
+        def exact(*props):
+            _check(fields == set(props), "unsupported", path, key)
+
+        def emit(operation):
+            operations.append(operation)
+            owners[operation["id"]] = key
+
+        if op == "rectangle":
+            _check(not sketch and not bores, "order", path, key)
+            if not stock:
+                exact("length", "width")
+                sketch = (key, 0.0, 0.0, read("length"), read("width"))
+            elif fields == {"inset"}:
+                t = read("inset")
+                sketch = (key, t, t, stock.length - 2*t, stock.width - 2*t)
+            else:
+                exact("x", "y", "length", "width")
+                sketch = (key, read("x"), read("y"), read("length"), read("width"))
+            _check(min(sketch[3:]) >= WEB, "bounds", path, key)
+
+        elif op in ("extrude", "pocket"):
+            _check(sketch and f.get("profile") == sketch[0] and (op == "extrude") == (not stock),
+                   "order", path + ".profile", key)
+            _, x, y, length, width = sketch
+            sketch = None
+            if op == "extrude":
+                exact("profile", "height")
+                height = read("height")
+                _check(min(length, width) >= 8 and 1 <= height <= 120, "bounds", path, key)
+                body = key
+                stock = Region(x, y, length, width, height)
+                terms.append((length * width * height, (length/2, width/2, height/2)))
+                area = 2 * (length * width + (length + width) * height)
+                emit(catalog._box(key, "Extrusion", "拉伸", (0, 0, 0), (length, width, height)))
+                checks.append({"en": "One rectangular extrusion", "zh": "单一矩形拉伸"})
+                continue
+            _check(len(pockets) < 3, "limit", path, key)
+            dim = "depth" if "depth" in fields else "floor"
+            exact("profile", dim)
+            floor = stock.height - read(dim) if dim == "depth" else read(dim)
+            depth = stock.height - floor
+            wall = min(stock.margin(x, y), stock.margin(x + length, y + width))
+            _check(min(wall, floor, depth) >= WEB - _EPS, "wall", path, key, body)
+            for other, region in pockets.items():
+                _check(region.distance(x, y, length, width) >= WEB - _EPS, "pocket", path, key, other)
+            pockets[key] = Region(x, y, length, width, floor)
+            terms.append((-length * width * depth, (x + length/2, y + width/2, floor + depth/2)))
+            area += 2 * (length + width) * depth
+            emit(catalog._box(key, "Top pocket", "顶面凹腔", (x, y, floor),
+                              (length, width, depth + 1), "cut"))
+            checks.append({"en": f"{key} · wall {wall:g}, floor {floor:g} mm",
+                           "zh": f"{key} · 壁厚 {wall:g}，底厚 {floor:g} mm"})
+
+        elif op in ("hole", "array"):
+            target = f.get("target")
+            _check(stock and not sketch and _identifier(target)
+                   and (target == body or target in pockets), "order", path + ".target", key)
+            host = stock if target == body else pockets[target]
+            args = ["target", "x", "y", "diameter"]
+            rows = cols = 1
+            if op == "array":
+                rows, cols = f.get("rows"), f.get("columns")
+                _check(all(type(n) is int and 1 <= n <= 6 for n in (rows, cols))
+                       and rows * cols >= 2, "count", path, key)
+                args.extend(["rows", "columns"])
+                if cols > 1:
+                    args.append("pitch_x")
+                if rows > 1:
+                    args.append("pitch_y")
+            exact(*args)
+            _check(len(bores) + rows * cols <= 16, "count", path, key)
+            x0, y0, d = read("x"), read("y"), read("diameter")
+            _check(1 <= d <= 40, "bounds", path + ".diameter", key)
+            dx = read("pitch_x") if cols > 1 else 0
+            dy = read("pitch_y") if rows > 1 else 0
+            for axis, count, pitch in (("x", cols, dx), ("y", rows, dy)):
+                _check(count == 1 or pitch - d >= WEB - _EPS, "pitch", path + ".pitch_" + axis, key)
+            for row in range(rows):
+                for col in range(cols):
+                    tag = key if op == "hole" else f"{key}__r{row+1}c{col+1}"
+                    x, y, radius = x0 + col*dx, y0 + row*dy, d/2
+                    _check(host.margin(x, y) - radius >= WEB - _EPS, "edge", path, tag, target)
+                    if target == body:
+                        for other, region in pockets.items():
+                            _check(region.distance(x, y) - radius >= WEB - _EPS,
+                                   "cross", path, tag, other)
+                    for other, bore in bores.items():
+                        gap = math.dist((x, y), bore["center"][:2]) - radius - bore["radius"]
+                        _check(gap >= WEB - _EPS, "collision", path, tag, other)
+                    h = host.height
+                    center = [x, y, h/2]
+                    bores[tag] = {"center": center, "radius": radius, "depth": h, "target": target}
+                    terms.append((-math.pi * radius**2 * h, center))
+                    area += math.tau * radius * (h - radius)
+                    emit(catalog._round(tag, f"Through bore · {tag}", f"通孔 · {tag}",
+                                        (x, y, -1), d, h + 2))
+            checks.append({"en": f"{key} · {rows*cols} bore(s), web ≥ 1 mm",
+                           "zh": f"{key} · {rows*cols} 孔，最小余量 ≥ 1 mm"})
+        else:
+            raise Conflict("unsupported", path + ".type", key)
+
+    _check(stock and not sketch, "order", "features")
+    _check(used == solved.keys(), "unused", "fields")
+    volume = math.fsum(v for v, _ in terms)
+    _check(volume > 0, "bounds", "features")
+    centroid = [math.fsum(v * c[i] for v, c in terms) / volume for i in range(3)]
+    plan = {"ops": operations, "checks": checks, "volume": volume,
+            "bounds": [0, 0, 0, stock.length, stock.width, stock.height]}
+    reference = {"area": area, "centroid": centroid, "bores": bores, "owners": owners}
+    return plan, reference
+
+
+def compile_design(doc):
+    """Rebuild a detached plan, including optional v2 driver validation on every call."""
+    _check(type(doc) is dict and doc.keys() - {"driver"} == {"format", "unit", "fields", "features"}
+           and doc["format"] == FORMAT and doc["unit"] == "mm", "schema", "document")
+    features = doc["features"]
+    _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
+    fields, solved, driver = _fields(doc)
+    plan, reference = _plan(features, solved)
+    design = {"format": FORMAT, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
+    if driver:
+        design["driver"] = driver
+    data = encode(design)
+    _check(len(data) <= DESIGN_LIMIT - 256, "limit", "document")
+    return {"design": design, "fingerprint": sha(data), "recipe": "forge.features.plate/1",
+            "kernel": "forge.solid.occt", "plan": plan, "solved": solved, "reference": reference}
+
+
+def dumps(doc):
+    return encode(compile_design(doc)["design"])
+
+
+def loads(raw):
+    return compile_design(decode(raw, DESIGN_LIMIT))["design"]
+
+
+def plate(length=120, width=80, height=8):
+    """A starting document for edits. Coordinates are absolute from the lower left."""
+    return compile_design({
+        "format": FORMAT, "unit": "mm",
+        "fields": {name: {"mm": value, "source": "manual"}
+                   for name, value in (("length", length), ("width", width), ("height", height))},
+        "features": [
+            {"id": "outline", "type": "rectangle", "source": "rules",
+             "length": "length", "width": "width"},
+            {"id": "base", "type": "extrude", "source": "rules",
+             "profile": "outline", "height": "height"},
+        ],
+    })["design"]
+
+
+def _verify(spec, product):
+    ref, plan = spec["reference"], spec["plan"]
+    m, mesh = product.metrics, product.mesh
+    _check(m["solids"] == 1 and len(mesh["triangles"]) == m["stl_facets"]
+           and all(m[k] is True for k in ("closed", "valid", "step_valid", "stl_valid", "probes_valid")),
+           "mismatch", "metrics")
+    for prefix in ("", "step_"):
+        for name, expected in (("area", ref["area"]), ("volume", plan["volume"])):
+            _check(math.isclose(m[prefix + name], expected, rel_tol=1e-8, abs_tol=1e-6),
+                   "mismatch", prefix + name)
+        for name, expected in (("centroid", ref["centroid"]), ("bounds", plan["bounds"])):
+            _check(math.dist(m[prefix + name], expected) <= 1e-5, "mismatch", prefix + name)
+        _check(m[prefix + "bore_count"] == len(ref["bores"]), "mismatch", prefix + "bore_count")
+    _check(abs(m["stl_volume"] / plan["volume"] - 1) <= 5e-4 and all(
+        abs(a - b) <= 0.0101 for a, b in zip(m["stl_bounds"], plan["bounds"], strict=True)),
+        "mismatch", "stl")
+    faces = [f for f in mesh["faces"] if f["type"] == "cylinder"]
+    _check(len(faces) == len(ref["bores"]) and {f["op"] for f in faces} == ref["bores"].keys(),
+           "mismatch", "bores")
+    for face in faces:
+        target = ref["bores"][face["op"]]
+        _check(face["inward"] and face["through"] and abs(face["axis"][2]) >= 1 - 1e-9
+               and math.dist(face["center"], target["center"]) <= 1e-5
+               and abs(face["depth"] - target["depth"]) <= 1e-5
+               and abs(face["radius"] - target["radius"]) <= 1e-5,
+               "mismatch", "bores", face["op"])
+
+
+def receipt(doc, product):
+    """Accept only the trusted worker's Product for this revision, never a stored run report."""
+    spec = compile_design(doc)
+    _check(product.fingerprint == spec["fingerprint"], "stale", "fingerprint")
+    _check(product.step and product.stl, "mismatch", "files")
+    try:
+        _verify(spec, product)
+    except Conflict:
+        raise
+    except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
+        raise Conflict("mismatch", "metrics") from None
+    plan = spec["plan"]
+    return {
+        "format": "forge.receipt/1", "application": f"Forge {__version__} · F14 prototype",
+        "unit": "mm", "design_sha256": spec["fingerprint"], "recipe": spec["recipe"],
+        "kernel": spec["kernel"], "operations": [op["id"] for op in plan["ops"]],
+        "reference_volume": plan["volume"], "constraints": plan["checks"],
+        "metrics": decode(encode(product.metrics)),
+        "sha256": {"design.forge": sha(encode(spec["design"])),
+                   "model.step": sha(product.step), "model.stl": sha(product.stl)},
+        "scope": "Prototype geometry and export readback. No load, manufacturing or hardware tests.",
+    }
+
+
+def execute(action, path, out):
+    """Use the regular isolated worker, then verify feature-specific invariants."""
+    from .delivery import archive_data, check_bundle
+    from .jobs import Runner
+    from .projects import atomic_write, read_limited
+
+    if action != "build" and out is not None:
+        raise ValueError("Output is only valid for build")
+    if action == "check":
+        _, info = check_bundle(read_limited(path, 32 << 20), features_only=True)
+        return {"digests_match": True, "design_sha256": info["design_sha256"],
+                "scope": "Archive integrity only. No new rebuild."}
+    doc = loads(read_limited(path, DESIGN_LIMIT))
+    if action == "plan":
+        spec = compile_design(doc)
+        return {"stage": "analytical_only", "fields": spec["solved"],
+                "reference": spec["reference"], "operations": spec["plan"]["ops"]}
+    if action != "build" or out is None or out.suffix.lower() != ".zip":
+        raise catalog.DesignError("Choose a new ZIP file.", "请选择新的 ZIP 文件。")
+    if out.exists() or out.is_symlink():
+        raise FileExistsError()
+    with Runner() as runner:
+        product = runner.build(doc)
+    info = receipt(doc, product)
+    data = archive_data(dumps(doc), product, info)
+    check_bundle(data, features_only=True)
+    atomic_write(out, data)
+    return {"sha256": sha(data), "receipt": info}

@@ -283,7 +283,7 @@ class _Request:
         else:
             self._field_change()
 
-    def parse(self, current):
+    def parse(self, current, linked=None):
         self._take("please")
         self.create = bool(self._take("create"))
         self.edit = bool(self._take("edit"))
@@ -317,7 +317,8 @@ class _Request:
         # A named part starts from defaults. Field-only and explicit edits
         # preserve the current design and may not silently change its type.
         params = {}
-        if not self.kind or relative or self.edit:
+        editing = not self.kind or relative or self.edit
+        if editing:
             if current is None:
                 raise DesignError(
                     "Choose a part before editing dimensions.", "修改尺寸前请先选择零件。",
@@ -360,9 +361,12 @@ class _Request:
             elif sign:
                 value = float(Decimal(str(params[key])) + sign * Decimal(str(value)))
             params[key] = value
+        if linked is not None and editing:
+            from . import graph
+            return graph.edit(linked, {key: params[key] for key in self.changes}, source="rules")
         return design(self.kind, params)
 
 
-def parse(text: str, current: dict | None = None) -> dict:
+def parse(text: str, current: dict | None = None, *, linked=None) -> dict:
     """Translate a complete supported request to a validated proposal without mutating current."""
-    return _Request(text).parse(current)
+    return _Request(text).parse(current, linked)

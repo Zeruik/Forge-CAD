@@ -6,10 +6,19 @@ import io
 import zipfile
 from pathlib import Path
 
-from . import __version__
+from . import __version__, graph
 from .jobs import Product
 from .plugins import compile_design
-from .projects import Timeline, atomic_write, decode, encode, sha
+from .projects import GRAPH_PROJECT_LIMIT, Timeline, atomic_write, decode, encode, sha
+
+
+def _provenance(timeline):
+    if not timeline.has_graph:
+        return {}
+    index = timeline.cursor
+    return {"graph_sha256": graph.fingerprint(timeline.document),
+            "previous_revision_sha256": graph.fingerprint(decode(timeline.revisions[index - 1]))
+            if index else None, "revision": index + 1}
 
 
 def receipt(timeline: Timeline, product: Product) -> dict:
@@ -17,6 +26,7 @@ def receipt(timeline: Timeline, product: Product) -> dict:
         raise ValueError("The model is stale. Rebuild this revision before export.")
     spec = compile_design(timeline.current)
     return {
+        **_provenance(timeline),
         "format": "forge.receipt/1",
         "application": "Forge " + __version__,
         "unit": "mm",
@@ -34,11 +44,14 @@ def receipt(timeline: Timeline, product: Product) -> dict:
 
 
 def bundle(timeline: Timeline, product: Product) -> bytes:
-    info = receipt(timeline, product)
+    return archive_data(timeline.pack(), product, receipt(timeline, product))
+
+
+def archive_data(document, product, info):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
         for filename, contents in (
-            ("design.forge", timeline.pack()), ("model.step", product.step),
+            ("design.forge", document), ("model.step", product.step),
             ("model.stl", product.stl), ("receipt.json", encode(info, pretty=True)),
         ):
             # Fixed ZIP metadata excludes local time, OS paths and usernames.
@@ -49,11 +62,11 @@ def bundle(timeline: Timeline, product: Product) -> bytes:
     return out.getvalue()
 
 
-def check_bundle(data: bytes) -> tuple[Timeline, dict]:
+def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, dict]:
     """Verify layout and digests without extraction. This is an integrity check only."""
     if not 0 < len(data) <= 32 << 20:
         raise ValueError("Unexpected archive size")
-    expected = {"design.forge": 128 << 10, "receipt.json": 128 << 10,
+    expected = {"design.forge": GRAPH_PROJECT_LIMIT, "receipt.json": 128 << 10,
                 "model.step": 16 << 20, "model.stl": 16 << 20}
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -63,11 +76,21 @@ def check_bundle(data: bytes) -> tuple[Timeline, dict]:
                 if (entry.file_size > expected[entry.filename] or entry.flag_bits & 1
                         or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
                     raise ValueError("Unexpected bundle encoding")
-            timeline = Timeline.unpack(archive.read("design.forge"))
+            document = archive.read("design.forge")
+            if features_only:
+                from . import features
+                timeline = features.loads(document)
+                identity = sha(features.dumps(timeline))
+                provenance = {"recipe": "forge.features.plate/1"}
+            else:
+                timeline = Timeline.unpack(document)
+                identity = timeline.fingerprint
+                provenance = _provenance(timeline)
             info = decode(archive.read("receipt.json"))
             hashes = {name: sha(archive.read(name)) for name in expected if name != "receipt.json"}
             if (info.get("format") != "forge.receipt/1" or info.get("sha256") != hashes
-                    or info.get("design_sha256") != timeline.fingerprint):
+                    or any(info.get(k) != v for k, v in provenance.items())
+                    or info.get("design_sha256") != identity):
                 raise ValueError("Bundle integrity failure")
             return timeline, info
     except (zipfile.BadZipFile, NotImplementedError, EOFError) as exc:

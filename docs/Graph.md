@@ -39,3 +39,25 @@ receipt. The check command validates archive integrity only. No strength or safe
 输入独立的 v1 或 v2 设计 JSON。v1 导入时标为 import。每次另存为新文件。
 请同时保留 new.json 和 edit.json 以便撤销。ZIP 内含 v1 数值快照、STEP、STL 和几何收据，
 不含联动公式。check 只验证归档完整性。未开展强度或安全测试。
+
+## Desktop preview · 桌面预览
+
+![Verified before and after solids / 重建前后实体](images/graph-preview.png)
+
+Run `python -m forge gui --private` on this branch. Set bracket pitch to
+`=length-4*hole`. Rebuild, then keep the revision. Change length to `11 cm`
+and rebuild. The pitch changes from 64 to 78 mm. Each view fits independently.
+Back to draft keeps the previous solid. Clearing a formula freezes its last value.
+The checks use a real worker before approval. The GUI saves linked history in
+forge.project/2, including in GUI ZIPs. Use this branch to reopen those projects.
+The graph export command above remains a numeric snapshot.
+
+本分支运行 `python -m forge gui --private`。支架孔距输入 `=length-4*hole`，
+重建后保留该版本。长度改为 `11 cm` 并再次重建，孔距由 64 变为 78 毫米。
+两侧视图分别缩放，返回草稿保留原实体。清空公式则冻结最近的求解值。
+确认前已经由真实内核重建并回读。GUI 工程及其 ZIP 使用 forge.project/2 保留关系历史，
+请用开发分支重新打开。上文 graph export 命令仍导出数值快照。
+
+Run `python -B tools/graph_acceptance.py --out out/graph --lang zh` for isolated Qt
+offscreen interaction and recovery. Use a fresh directory. 使用全新目录运行此命令可复核
+离屏界面交互及恢复。 [Feature examples / 组合特征样例](Features.md)

@@ -11,11 +11,12 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import catalog
+from . import catalog, graph
 from .catalog import DesignError
 
 HISTORY_LIMIT = 64
 PROJECT_LIMIT = 128 * 1024
+GRAPH_PROJECT_LIMIT = 512 * 1024
 DESIGN_LIMIT = 8 * 1024
 
 
@@ -104,6 +105,8 @@ def atomic_write(path: Path, data: bytes, *, replace=False, durable=True):
 
 
 def normalized(raw: dict) -> dict:
+    if isinstance(raw, dict) and raw.get("schema") == 2:
+        return graph.validate(raw)
     catalog.plan(raw)
     return catalog.design(raw["kind"], raw["params"])
 
@@ -124,13 +127,22 @@ class Timeline:
         return self.at(self.cursor)
 
     @property
+    def document(self):
+        return decode(self.revisions[self.cursor], DESIGN_LIMIT)
+
+    @property
+    def has_graph(self):
+        return any(decode(row, DESIGN_LIMIT)["schema"] == 2 for row in self.revisions)
+
+    @property
     def fingerprint(self) -> str:
-        return sha(self.revisions[self.cursor])
+        return sha(encode(self.current))
 
     def at(self, index: int) -> dict:
         if type(index) is not int or not 0 <= index < len(self.revisions):
             raise IndexError("Revision outside the active timeline")
-        return decode(self.revisions[index], DESIGN_LIMIT)
+        doc = decode(self.revisions[index], DESIGN_LIMIT)
+        return graph.flatten(doc) if doc["schema"] == 2 else doc
 
     def move(self, index: int) -> Timeline:
         self.at(index)
@@ -144,34 +156,40 @@ class Timeline:
         return Timeline(items, len(items) - 1)
 
     def pack(self) -> bytes:
+        linked = self.has_graph
         payload = {
-            "format": "forge.project/1",
+            "format": "forge.project/2" if linked else "forge.project/1",
             "cursor": self.cursor,
             "revisions": [decode(row, DESIGN_LIMIT) for row in self.revisions],
         }
-        return encode({**payload, "sha256": sha(encode(payload))}, pretty=True)
+        return encode({**payload, "sha256": sha(encode(payload))}, pretty=not linked)
 
     @classmethod
     def unpack(cls, data: bytes) -> Timeline:
-        obj = decode(data)
+        obj = decode(data, GRAPH_PROJECT_LIMIT)
+        if len(data) > PROJECT_LIMIT and obj.get("format") != "forge.project/2":
+            raise _bad_document()
         if "format" not in obj:
             return cls.first(obj)  # A standalone versioned design is a one-step project.
         if set(obj) != {"format", "cursor", "revisions", "sha256"}:
             raise _bad_document()
         items, cursor, digest = obj["revisions"], obj["cursor"], obj.pop("sha256")
         if (
-            obj["format"] != "forge.project/1"
+            obj["format"] not in ("forge.project/1", "forge.project/2")
             or type(items) is not list or not 1 <= len(items) <= HISTORY_LIMIT
             or type(cursor) is not int or not 0 <= cursor < len(items)
             or type(digest) is not str or not digest.isascii()
             or not hmac.compare_digest(sha(encode(obj)), digest)
         ):
             raise _bad_document()
-        return cls(tuple(encode(normalized(row)) for row in items), cursor)
+        result = cls(tuple(encode(normalized(row)) for row in items), cursor)
+        if result.has_graph != (obj["format"] == "forge.project/2"):
+            raise _bad_document()
+        return result
 
     @classmethod
     def open(cls, path: Path) -> Timeline:
-        return cls.unpack(read_limited(path))
+        return cls.unpack(read_limited(path, GRAPH_PROJECT_LIMIT))
 
 
 class Recovery:
