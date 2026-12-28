@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "kind": "enclosure",
+  "unit": "mm",
+  "params": {
+    "length": 120.0,
+    "width": 80.0,
+    "height": 40.0,
+    "thickness": 3.0,
+    "hole": 4.0,
+    "offset": 14.0,
+    "boss": 12.0,
+    "boss_height": 10.0
+  }
+}

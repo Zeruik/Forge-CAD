@@ -1,0 +1,42 @@
+[
+  {
+    "name": "python-3.14.11-embed-amd64.zip",
+    "package": "CPython",
+    "version": "3.14.11",
+    "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+    "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+    "size": 12663205
+  },
+  {
+    "name": "cadquery_ocp_proxy-8.0.1.2.0-py3-none-any.whl",
+    "package": "cadquery-ocp-proxy",
+    "version": "8.0.1.2.0",
+    "sha256": "8b72d2a3c70d4da65e076dab6b526cce754a6f8a63c1c6881954ae034299be8c",
+    "size": 3259,
+    "url": "https://files.pythonhosted.org/packages/7c/1f/768382eec43bdf998f9759bec6250a5eacfb34bca65ea6d657b2ae77f0d0/cadquery_ocp_proxy-8.0.1.2.0-py3-none-any.whl"
+  },
+  {
+    "name": "shiboken6-6.12.1-cp310-abi3-win_amd64.whl",
+    "package": "shiboken6",
+    "version": "6.12.1",
+    "sha256": "2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff",
+    "size": 1284082,
+    "url": "https://files.pythonhosted.org/packages/d7/6e/afda9ab9c5a148af65ac154815b1a857407e35c3b9a629bf08bceb308ff2/shiboken6-6.12.1-cp310-abi3-win_amd64.whl"
+  },
+  {
+    "name": "pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl",
+    "package": "PySide6-Essentials",
+    "version": "6.12.1",
+    "sha256": "b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea",
+    "size": 81906382,
+    "url": "https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl"
+  },
+  {
+    "name": "cadquery_ocp_novtk-8.0.1.2.0-cp314-cp314-win_amd64.whl",
+    "package": "cadquery-ocp-novtk",
+    "version": "8.0.1.2.0",
+    "sha256": "e0f587049db51a90eab60ed52c1d6669a1f6c681cf81ac207bda7ded66900b6b",
+    "size": 49492584,
+    "url": "https://files.pythonhosted.org/packages/54/f2/b437095b9629b67d747225d955c52951d63d2a289a9fea65658ee0fc5089/cadquery_ocp_novtk-8.0.1.2.0-cp314-cp314-win_amd64.whl"
+  }
+]

@@ -1,0 +1,68 @@
+Forge 0.1.0
+Original project by TechABJ <zeruik@qq.com>, developed with AI assistance.
+Third-party material belongs to its respective authors.
+
+Forge loads separately installed, unmodified libraries. This repository and
+the official setup bootstrapper contain the original application, its
+documentation and dependency metadata. They do not redistribute the native
+third-party packages listed below.
+
+Runtime
+-------
+
+* CPython. Python Software Foundation License Version 2 and bundled notices.
+  The Windows installer retrieves the official CPython 3.14.11 embedded
+  runtime. License and notices reside in runtime/LICENSE.txt. Source and
+  official checksums: https://www.python.org/downloads/release/python-31411/
+  Source installs use local CPython 3.12. See https://docs.python.org/3/license.html
+
+* Qt for Python, PySide6-Essentials and shiboken6 6.12.1, The Qt Company and
+  contributors. LGPL-3.0-only option. Forge uses Qt Core, Gui, Widgets and
+  Svg. The acceptance suite also uses Qt Test. No GPL-only Qt module is
+  required. See https://doc.qt.io/qt-6/licensing.html and
+  https://doc.qt.io/qtforpython-6/ .
+  Source: https://download.qt.io/archive/qt/6.12/6.12.1/
+  Bindings: https://code.qt.io/cgit/pyside/pyside-setup.git/tag/?h=v6.12.1
+  Terms: https://www.gnu.org/licenses/lgpl-3.0.html and
+  https://www.gnu.org/licenses/gpl-3.0.html
+
+* OCP bindings, cadquery-ocp-novtk and cadquery-ocp-proxy 8.0.1.2.0, CadQuery
+  contributors. The binding code and proxy are under Apache-2.0.
+  Source: https://github.com/CadQuery/OCP/releases/tag/8.0.1.2
+  Terms: https://www.apache.org/licenses/LICENSE-2.0
+
+* This software uses Open CASCADE Technology (OCCT) 8.0.1.
+  Copyright (c) OPEN CASCADE SAS. Used under the GNU LGPL version 2.1 with
+  the Open CASCADE Exception 1.0 (LGPL-2.1-only WITH OCCT-exception-1.0).
+  Source: https://github.com/Open-Cascade-SAS/OCCT/tree/V8_0_1
+  Terms: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+  The OCP wheel carries OCCT license and exception texts in
+  cadquery_ocp_novtk/licenses/OpenCASCADE-OCCT/. See also that package's
+  LICENSE, NOTICE, BUILD-MANIFEST.txt, THIRD-PARTY-NOTICES.txt,
+  CORRESPONDING-SOURCE.txt and licenses/ for the precise bundled build,
+  distributors, patches, FreeImage, FreeType, codecs and other native
+  components. These documents and all corresponding rights remain intact.
+
+The Windows setup places the original wheel contents in packages/. A source
+installation uses the active virtual environment's site-packages directory.
+Libraries remain separate from the Forge source. For a compatible modified
+library, install it into a separate environment or replace the corresponding
+library in a copy of that directory. Preserve the distribution's notices.
+The setup hashes protect the initial download. No runtime signature check
+prevents use of modified libraries. Anyone redistributing dependencies must
+assess their own obligations, including notices and corresponding source.
+
+Independent verification
+------------------------
+
+Gmsh 5.0.0, C. Geuzaine and J.-F. Remacle, AGPL-3.0-or-later, was used in a
+separate test installation. It is neither shipped nor called by Forge.
+See https://gmsh.info/ . Gmsh also relies on OCCT for STEP import.
+
+Build-only tools
+----------------
+Microsoft.Net.Compilers.Toolset 4.14.0, Microsoft, MIT, is used to produce
+deterministic Windows builds. It is not shipped with the application.
+https://www.nuget.org/packages/Microsoft.Net.Compilers.Toolset/4.14.0
+GitHub Actions checkout and setup-python are MIT-licensed CI tools from
+https://github.com/actions/checkout and https://github.com/actions/setup-python.

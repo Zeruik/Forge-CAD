@@ -1,0 +1,76 @@
+# Windows · Forge 0.1.0
+
+[English](#english) · [中文指南](Guide.zh-CN.md) · [Linux](Linux.md)
+
+## 中文
+
+适用目标为 Windows x64 和 .NET Framework 4.8。已在 Windows 11 非管理员进程和非系统盘实测。Windows 10 与 ARM64 仍待单独核验。无需系统 Python，无需改注册表安全设置、全局 PATH 或安装显卡驱动。
+
+### 安装与卸载
+
+![简体中文安装向导，目录框已清空](images/setup-zh.png)
+
+1. 从[发行页](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0)下载 `Forge-0.1.0-Setup-x64.exe` 和 `SHA256SUMS`。在该目录执行 `Get-FileHash -Algorithm SHA256 .\Forge-0.1.0-Setup-x64.exe`，逐字核对完整摘要。**程序未签名**。摘要可发现文件变化，不能单独证明来源。不要关闭系统保护。如果组织策略要求签名，请停止安装。
+2. 启动安装器，选择尚不存在的本地目录。可以选非系统盘，支持中文和空格。此版将完整目标路径限制为 100 字符，避免运行库子目录超出系统限制。给程序和暂存留出至少 1 GiB。安装器把五个经过锁定的原始发行文件下载到本机并校验，合计约 145 MB。
+3. 便携模式将会话数据留在安装目录的 `user-data`，关闭 Windows 集成。普通模式的恢复数据位于当前用户的本机应用数据目录下 `TechABJ\ForgeCAD`。程序由 `app`、`packages` 和 `runtime` 分开保存。选择的工程保存位置与程序无关。请将正式工程另存到个人工程目录。
+4. 桌面、开始菜单、登录时启动和添加到 .forge 打开方式均为可选项，默认关闭。只作用于当前用户，不抢占默认打开程序。请保留这份安装器，可重新运行原安装器，在「管理已有版本或卸载」中选择原目录，核验安装、修改选项或卸载。
+5. 启动 `Forge.exe`。使用 `--zh` 或 `--en` 指定语言，`--private` 关闭恢复和任务记录。也可将一个受信任的绝对路径 `.forge` 文件传给启动器。
+6. 卸载前关闭该版本。默认仅删除清单登记且内容未改变的文件。工程、额外文件、改过的文件和恢复数据会保留。只有在维护界面明确勾选清理并确认后才会额外清除恢复快照和任务记录。普通安装之间可能共用记录。
+
+### 离线部署
+
+在一台联网机器上使用已核实的同版本源码和 Python 3.12，在仓库根运行以下命令。把整个 `packages` 目录和同版本安装器一起复制到离线电脑。离线安装无需预装 Python。
+
+```powershell
+python -I -B tools/cache_runtime.py dist/packages
+python -I -B tools/cache_runtime.py dist/packages --verify
+```
+
+勾选「离线安装」。目录必须包含锁文件 `packaging/windows/runtime.lock.json` 指定的五个原始文件，保留各自的许可和文件名。不要解压或混用 Linux wheel。仅在符合上游许可时再分发依赖。
+
+### 升级和故障处理
+
+当前采用手动校验、并行安装。升级前保存工程副本，保留旧版。将新版本装进新目录，用隐私模式打开副本。核验重建、导出和回读。失败时保留原版和原工程，关闭新版后再运行旧版。程序回退不会改写已保存的工程。只从[正式发行渠道](https://github.com/Zeruik/Forge-CAD/releases)手动检查新版本。当前没有后台更新服务或自动脚本。
+
+网络失败可重试或改用离线安装。校验失败请重新获取损坏的文件。如果显示等待 Windows 释放文件，请等安装完成或用「取消」。若最终失败，请核对权限和空间，换用新路径。强制断电可能留下独立暂存目录。不要依据名称批量删除任何目录。短暂文件占用可能影响卸载，关闭程序后再核验。详见[恢复与隐私](Privacy.md)。
+
+## English
+
+![Setup with the destination field cleared](images/setup-en.png)
+
+Target Windows x64 with .NET Framework 4.8. The recorded host ran Windows 11 as a standard user on a secondary volume. Windows 10 and ARM64 are unverified. No system Python or graphics driver installation is required.
+
+1. Download `Forge-0.1.0-Setup-x64.exe` and `SHA256SUMS` from the [release](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0). Compare the full SHA-256 using `Get-FileHash -Algorithm SHA256 .\Forge-0.1.0-Setup-x64.exe`. The program is **unsigned**. A digest detects changes, without establishing who published it. Respect system and organizational signing requirements.
+2. Choose a fresh local directory of up to 100 characters. Non-system drives, spaces and Chinese names work in the recorded test. Allow at least 1 GiB for staging and installation. Setup verifies five pinned upstream archives, about 145 MB.
+3. **Portable** stores recovery in `user-data` inside the chosen directory and disables desktop integration. Standard installs use `TechABJ\ForgeCAD` under the current user's local application data directory. Program, runtime and packages stay separate. Save your own projects in a separate folder.
+4. Desktop shortcut, Start menu, sign-in launch and **Open With** for `.forge` are all off by default. They apply to the current user. Open With leaves the default handler alone. Keep and reopen the exact setup file and choose **Manage or uninstall** to verify, change these options or uninstall.
+5. Launch `Forge.exe` with optional `--private`, `--en`, `--zh` or a trusted absolute `.forge` file name. The CLI lives in the installation under `runtime\python.exe -I -B -X utf8 -m forge`.
+6. Close the app before uninstalling. Only unchanged registered files are removed. Unknown files, modified files, projects and recovery data remain. Removing recovery and task data requires a separate checkbox and confirmation in the maintenance form. Non-portable versions may share the same data.
+
+**Offline** · On a connected computer with the matching source checkout and Python 3.12, run both PowerShell commands above. Copy the complete `packages` directory beside the matching setup executable and choose **Offline**. Use the five unchanged files in the Windows lock. The destination needs no Python installation. Keep upstream terms in mind before redistributing any dependency.
+
+**Upgrade and rollback** · Save separate project copies. Install into a fresh directory. Open the copies privately and test a rebuild and exchange before retiring the old version. To roll back, close the new app and launch the old executable with an original project. Keep a backup of recovery data if needed. This version uses manual [release checks](https://github.com/Zeruik/Forge-CAD/releases). No background updater runs.
+
+**Troubleshooting** · A missing or damaged archive needs a fresh download. Network errors can be retried offline. Temporary file holds may delay finalization. Wait for setup or use **Cancel**. If installation fails, check permissions and space, then retry with a fresh target. Abrupt power loss can leave a staging directory. Avoid wildcard cleanup.
+
+### Scripted checks / 脚本核对
+
+The following PowerShell example asks you to supply two absolute paths. Use an unused target. No system integration is applied in quiet mode. / 以下示例输入两个绝对路径，目标需为尚未使用的位置。静默模式不会创建系统集成。
+
+```powershell
+$target = Read-Host 'Fresh installation directory'
+$cache = Read-Host 'Offline packages directory'
+$setup = (Resolve-Path -LiteralPath .\Forge-0.1.0-Setup-x64.exe).Path
+$job = Start-Process -FilePath $setup -ArgumentList @('--quiet','--target',('"'+$target+'"'),'--offline',('"'+$cache+'"'),'--portable') -Wait -PassThru
+$job.ExitCode
+```
+
+|Exit / 返回|Meaning / 含义|
+|---|---|
+|0|Complete / 成功|
+|2, 3|Syntax error or unavailable destination / 参数错误或目标不合要求|
+|4, 5, 6, 7|Integrity failure, missing package, network error or runtime check failure / 校验失败、缺包、网络或运行库异常|
+|8, 11|Maintenance error or modified/missing registered files / 维护失败或发现改动和缺失|
+|≥1000|Installation stage × 1000 plus the last three digits of the OS status / 阶段号乘 1000 加系统状态末三位|
+
+Use `--verify <target>` on the matching setup for a read-only file check. `--remove <target>` uninstalls without a dialog and retains data. `Forge.exe --self-test` privately builds and paints a sample then exits. / 同版本安装器参数 `--verify <目标>` 仅核验安装清单。`--remove <目标>` 会直接卸载并保留用户数据。运行 `Forge.exe --self-test` 可在隐私会话中建模、绘制并退出。

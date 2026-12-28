@@ -1,0 +1,127 @@
+# Forge 0.1.0 · Linux
+
+TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com) · [English](#english)
+
+## 中文
+
+适用于 Linux x86-64、CPython 3.12、glibc 2.34 及以上。请用普通账号操作，安装器不调用 sudo，不改系统 Python、PATH 或文件关联。目标目录需要允许执行程序，建议为安装副本预留 1 GiB，另留约 160 MiB 存放依赖包。图形界面还需要可用的桌面会话和系统动态库，详见 [Qt 的 Linux 运行要求](https://doc.qt.io/qt-6/linux-requirements.html)。
+
+### 1. 核对发行包并准备依赖
+
+先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.1.0-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
+
+```sh
+sha256sum --check SHA256SUMS
+```
+
+**仅以下下载步骤需要联网。** 可以在另一台相同平台、装有 pip 的 Linux 电脑执行，再将整个 `wheelhouse` 目录复制到离线电脑。四个依赖均使用锁文件限定的版本与 SHA-256。命令只下载二进制 wheel，所有传递依赖都在锁内。参见 [pip download](https://pip.pypa.io/en/stable/cli/pip_download/) 和 [pip 配置隔离](https://pip.pypa.io/en/stable/topics/configuration/)。
+
+```sh
+PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-check --no-cache-dir \
+  download --index-url https://pypi.org/simple --require-hashes --only-binary=:all: \
+  --no-deps --dest ./wheelhouse --requirement requirements.lock
+```
+
+### 2. 离线安装并启动
+
+以下示例把程序装入尚不存在的自选目录。`check` 检查五个归档的摘要、包名、版本、平台和文件清单。`install` 再按 [wheel 的 RECORD 规范](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) 回读解包文件，通过后发布安装目录。离线电脑上的安装器只需要 Python 标准库。省略 `--wheelhouse` 时，它从脚本旁的 `wheelhouse` 读取。
+
+```sh
+prefix="$HOME/Apps/Forge 0.1.0"
+python3.12 -I -B install.py check --wheelhouse ./wheelhouse
+python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
+python3.12 -I -B "$prefix/manage.py" verify
+"$prefix/bin/forge-cad" --version
+"$prefix/bin/forge-cad" plan "支架 长度 110 mm"
+"$prefix/bin/forge-cad" gui --language zh
+```
+
+省略 `--prefix` 时，默认目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.1.0`。应用菜单和登录自启默认均关闭。需要其中一项时，在**首次** `install` 命令后追加 `--menu` 或 `--autostart`。两者可单独选择。带桌面选项的安装路径请避开 `%` 和 `=`。没有图形桌面时可以用 `--version`、`plan` 和 `build`。`plan` 只提出参数方案，实际实体和导出还需 `build` 或图形界面的建模操作。
+
+### 3. 核验、回退和卸载
+
+升级时另选空闲路径，旧版保留。先关闭旧实例，在新版本中用 `gui --private` 和工程副本试用。回退时关闭新版，直接运行旧版的 `bin/forge-cad`。程序版本可并存，不同版本可能共用 Qt 会话数据。升级前另存重要工程，程序回退不会逆转已保存的文件。
+
+关闭待卸载副本，使用安装时的用户和 XDG 环境。`manage.py` 会定位自己所属的副本，无需保留下载目录。也可以使用原版 `install.py verify --prefix "$prefix"` 或 `install.py uninstall --prefix "$prefix"`，均通过 `python3.12 -I -B` 运行。
+
+```sh
+python3.12 -I -B "$prefix/manage.py" verify
+python3.12 -I -B "$prefix/manage.py" uninstall
+```
+
+- 注册信息绑定安装脚本、版本和目录。校验能报告已改动或缺失的文件。若清单与注册摘要不符，先确认使用了原来的脚本、目录和 XDG 设置。不要手工放宽校验。
+- 卸载只移除清单中内容和权限未变的文件及相应空目录。改过的库或快捷方式、未登记内容、用户工程、恢复记录和下载的 wheel 均保留。程序目录中如仍有文件，请自行检查后另选新路径重装。
+- 缺包、摘要错误、目标已存在时停止安装。不要用新文件覆盖旧目录。普通取消会清理暂存内容。若断电或强制终止留下临时目录或登记项，请先核对其归属，再选择新目录重试。
+
+## English
+
+Forge targets Linux x86-64 with CPython 3.12 and glibc 2.34 or later. Run as an ordinary user. No sudo, changes to system Python, PATH edits or file associations are required. Allow 1 GiB for a copy on an executable filesystem plus approximately 160 MiB for downloaded wheels. The GUI requires a working desktop session and shared libraries. See [Qt's Linux runtime requirements](https://doc.qt.io/qt-6/linux-requirements.html).
+
+### 1. Verify the release and prepare the wheels
+
+Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.1.0-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
+
+```sh
+sha256sum --check SHA256SUMS
+```
+
+**Only the following download needs a network connection.** Run it on a matching Linux system with pip, then transfer the complete `wheelhouse` to the offline system. All four dependencies, including indirect dependencies, are in the lock. The command accepts only wheels with matching hashes. See [pip download](https://pip.pypa.io/en/stable/cli/pip_download/) and [pip configuration](https://pip.pypa.io/en/stable/topics/configuration/).
+
+```sh
+PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-check --no-cache-dir \
+  download --index-url https://pypi.org/simple --require-hashes --only-binary=:all: \
+  --no-deps --dest ./wheelhouse --requirement requirements.lock
+```
+
+### 2. Install offline and launch
+
+Use an unused destination. `check` verifies archive hashes, names, versions, platform tags and file lists. `install` also reads back extracted bytes against the [wheel RECORD format](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) before publishing the new directory. The installer itself uses the Python standard library. Its default wheelhouse is beside the script.
+
+```sh
+prefix="$HOME/Apps/Forge 0.1.0"
+python3.12 -I -B install.py check --wheelhouse ./wheelhouse
+python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
+python3.12 -I -B "$prefix/manage.py" verify
+"$prefix/bin/forge-cad" --version
+"$prefix/bin/forge-cad" plan "bracket length 110 mm"
+"$prefix/bin/forge-cad" gui --language en
+```
+
+Without `--prefix`, installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.1.0`. The application menu and login autostart are both off by default. Add `--menu` or `--autostart` to the initial `install` command to opt into either or both. Avoid `%` and `=` in paths when requesting desktop entries. Without a desktop, use `--version`, `plan` and `build`. A plan proposes parameters. Use `build` or the workbench to produce geometry.
+
+### 3. Verify, roll back and uninstall
+
+Use a new prefix for each upgrade. Close the old instance, try the new one with `gui --private` and a copy of your project, and keep the previous launcher until satisfied. For rollback, close the new version and use the old `bin/forge-cad`. Parallel copies can share Qt session data. Rolling back the program leaves saved files as they are.
+
+Close the selected copy first. Keep the installation user's original XDG settings. Its own `manage.py` infers the prefix and works without the downloaded release. Alternatively, run the original installer with `python3.12 -I -B install.py verify --prefix "$prefix"` or the corresponding `uninstall` command.
+
+```sh
+python3.12 -I -B "$prefix/manage.py" verify
+python3.12 -I -B "$prefix/manage.py" uninstall
+```
+
+- Each registration is bound to the installer, version and destination. Verification reports changed or missing entries. If the manifest and registration disagree, check the original script and XDG locations before trying again.
+- Removal only targets registered files with unchanged content and permissions and their empty directories. Changed libraries, edited shortcuts, unregistered content, projects, session recovery and the downloaded wheels remain. Review leftovers and use a fresh path for a new install.
+- Existing targets, missing wheels and hash mismatches stop installation. Normal cancellation cleans the staging area. A power loss or forced termination can leave staging files or registrations. Check their ownership and retry with a fresh prefix.
+
+## 路径与可复核范围 / Paths and test scope
+
+| 用途 / Purpose | 位置 / Location |
+| --- | --- |
+| 程序与第三方库 / Program and libraries | `<prefix>/packages/` |
+| 启动及维护 / Launch and maintenance | `<prefix>/bin/forge-cad`, `<prefix>/manage.py` |
+| 文件清单 / Manifest | `<prefix>/.forge-install.json` |
+| 登记摘要 / Registration digest | `${XDG_STATE_HOME:-$HOME/.local/state}/forge-cad/installations/` |
+| 可选菜单 / Optional menu | `${XDG_DATA_HOME:-$HOME/.local/share}/applications/` |
+| 可选自启 / Optional autostart | `${XDG_CONFIG_HOME:-$HOME/.config}/autostart/` |
+| 桌面会话 / Desktop session | [Qt AppLocalDataLocation](https://doc.qt.io/qt-6/qstandardpaths.html) · TechABJ / Forge |
+
+采用 [XDG 基础目录](https://specifications.freedesktop.org/basedir/latest/)、[桌面入口](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html)和[登录自启](https://specifications.freedesktop.org/autostart/latest/)约定。These links describe XDG directories, desktop entry quoting and autostart. Relative XDG values fall back to the defaults.
+
+源码目录中的轻量回归使用真实应用 wheel 和只含元数据的测试依赖，覆盖命令行启动、异常回退、桌面文件生成和卸载保留。图形会话、真实自启、原生库和实体建模需另行实测。
+
+From a source checkout, run the following lightweight regression. It uses the actual application wheel with metadata-only dependency fixtures. It tests CLI startup, failed installation recovery, desktop file creation and safe removal. Native CAD, actual desktop login, X11 and Wayland sessions require separate acceptance.
+
+```sh
+python3.12 -I -B -S tests/test_linux_install.py -v
+```

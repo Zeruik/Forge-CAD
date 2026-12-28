@@ -1,0 +1,1287 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "forge-cad",
+      "name": "Forge",
+      "version": "0.1.0",
+      "authors": [
+        {
+          "name": "TechABJ",
+          "email": "zeruik@qq.com"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Forge public preview, see LICENSE"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "cadquery-ocp-novtk",
+      "name": "cadquery-ocp-novtk",
+      "version": "8.0.1.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND (LGPL-2.1-only WITH OCCT-exception-1.0)"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cadquery-ocp-novtk/8.0.1.2.0/#files",
+          "comment": "cadquery_ocp_novtk-8.0.1.2.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "f3165f36899ed54bb1d44860e26f3c533b01521bcc2f5ff0783714a3eaad6130"
+            }
+          ]
+        },
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cadquery-ocp-novtk/8.0.1.2.0/#files",
+          "comment": "cadquery_ocp_novtk-8.0.1.2.0-cp312-cp312-win_amd64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "c5205c8b20160a44bb073466f657d0b77d48896c1ce6bfa028066da2e3deebc9"
+            }
+          ]
+        },
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cadquery-ocp-novtk/8.0.1.2.0/#files",
+          "comment": "cadquery_ocp_novtk-8.0.1.2.0-cp314-cp314-win_amd64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "e0f587049db51a90eab60ed52c1d6669a1f6c681cf81ac207bda7ded66900b6b"
+            }
+          ]
+        }
+      ],
+      "purl": "pkg:pypi/cadquery-ocp-novtk@8.0.1.2.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "cadquery-ocp-proxy",
+      "name": "cadquery-ocp-proxy",
+      "version": "8.0.1.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/cadquery-ocp-proxy/8.0.1.2.0/#files",
+          "comment": "cadquery_ocp_proxy-8.0.1.2.0-py3-none-any.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "8b72d2a3c70d4da65e076dab6b526cce754a6f8a63c1c6881954ae034299be8c"
+            }
+          ]
+        }
+      ],
+      "purl": "pkg:pypi/cadquery-ocp-proxy@8.0.1.2.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "cpython",
+      "name": "cpython",
+      "version": "3.14.11",
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+          "comment": "python-3.14.11-embed-amd64.zip",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
+            }
+          ]
+        }
+      ],
+      "scope": "optional",
+      "description": "Embedded runtime for the Windows setup package"
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-bzip2",
+      "name": "bzip2",
+      "version": "1.0.6-28.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-fmt",
+      "name": "fmt",
+      "version": "6.2.1-1.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-fontconfig",
+      "name": "Fontconfig",
+      "version": "2.13.1-4.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT and Public Domain and UCD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-freeimage",
+      "name": "FreeImage",
+      "version": "3.17.0-5.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPLv2 or GPLv3 or MPLv1.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-freetype",
+      "name": "FreeType",
+      "version": "2.9.1-10.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "(FTL or GPLv2+) and BSD and MIT and Public Domain and zlib with acknowledgement"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-gcc-openmp-runtime-(libgomp)",
+      "name": "GCC OpenMP runtime (libgomp)",
+      "version": "8.5.0-31.el8_10.alma.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPLv3+ and GPLv3+ with exceptions and GPLv2+ with exceptions and LGPLv2+ and BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-ilmbase-(openexr)",
+      "name": "IlmBase (OpenEXR)",
+      "version": "2.2.0-13.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-jasper",
+      "name": "JasPer",
+      "version": "2.0.14-6.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "JasPer"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-jxrlib-(jpeg-xr)",
+      "name": "jxrlib (JPEG XR)",
+      "version": "1.1-1.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libjpeg-turbo",
+      "name": "libjpeg-turbo",
+      "version": "1.5.3-14.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "IJG"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libpng",
+      "name": "libpng",
+      "version": "1.6.34-11.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "zlib"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libraw",
+      "name": "LibRaw",
+      "version": "0.19.5-6.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause and (CDDL-1.0 or LGPL-2.1-only)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libtiff",
+      "name": "libtiff",
+      "licenses": [
+        {
+          "license": {
+            "name": "libtiff license (BSD-like)  [rebuilt without the GPL JBIG codec]"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libuuid-(util-linux)",
+      "name": "libuuid (util-linux)",
+      "version": "2.32.1-50.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-libwebp",
+      "name": "libwebp",
+      "version": "1.0.0-11.el8_10",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-little-cms",
+      "name": "Little CMS",
+      "version": "2.9-2.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-open-cascade-technology-(occt)",
+      "name": "Open CASCADE Technology (OCCT)",
+      "version": "8.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-2.1-only WITH the Open CASCADE Exception (see licenses/OpenCASCADE-OCCT/)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-openexr-(ilmimf)",
+      "name": "OpenEXR (IlmImf)",
+      "version": "2.2.0-12.el8_10.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-openjpeg",
+      "name": "OpenJPEG",
+      "version": "2.4.0-5.el8",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD and MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-pybind11",
+      "name": "pybind11",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-rapidjson",
+      "name": "RapidJSON",
+      "version": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT (bundled msinttypes BSD-3-Clause; bundled JSON license)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "linux-xz-/-liblzma",
+      "name": "xz / liblzma",
+      "version": "5.2.4-4.el8_6",
+      "licenses": [
+        {
+          "license": {
+            "name": "Public Domain"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "linux"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pyside6-essentials",
+      "name": "pyside6-essentials",
+      "version": "6.12.1",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pyside6-essentials/6.12.1/#files",
+          "comment": "pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2"
+            }
+          ]
+        },
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/pyside6-essentials/6.12.1/#files",
+          "comment": "pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea"
+            }
+          ]
+        }
+      ],
+      "purl": "pkg:pypi/pyside6-essentials@6.12.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "shiboken6",
+      "name": "shiboken6",
+      "version": "6.12.1",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/shiboken6/6.12.1/#files",
+          "comment": "shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03"
+            }
+          ]
+        },
+        {
+          "type": "distribution",
+          "url": "https://pypi.org/project/shiboken6/6.12.1/#files",
+          "comment": "shiboken6-6.12.1-cp310-abi3-win_amd64.whl",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff"
+            }
+          ]
+        }
+      ],
+      "purl": "pkg:pypi/shiboken6@6.12.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-freeimage",
+      "name": "freeimage",
+      "version": "3.18.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-2.0-or-later OR GPL-3.0-or-later OR FreeImage"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-freetype",
+      "name": "freetype",
+      "version": "2.12.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-2.0-only OR FTL"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-imath",
+      "name": "imath",
+      "version": "3.2.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-lcms2",
+      "name": "lcms2",
+      "version": "2.20",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-lerc",
+      "name": "lerc",
+      "version": "4.3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache-2.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libdeflate",
+      "name": "libdeflate",
+      "version": "1.27",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libjpeg-turbo",
+      "name": "libjpeg-turbo",
+      "version": "3.2.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "IJG AND BSD-3-Clause AND Zlib"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-liblzma",
+      "name": "liblzma",
+      "version": "5.8.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "0BSD"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libpng",
+      "name": "libpng",
+      "version": "1.6.59",
+      "licenses": [
+        {
+          "license": {
+            "name": "zlib-acknowledgement"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libraw",
+      "name": "libraw",
+      "version": "0.22.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-2.1-only"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libtiff",
+      "name": "libtiff",
+      "version": "4.7.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "HPND"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libwebp-base",
+      "name": "libwebp-base",
+      "version": "1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-libzlib",
+      "name": "libzlib",
+      "version": "1.3.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Zlib"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-open-cascade-technology-(occt)",
+      "name": "Open CASCADE Technology (OCCT)",
+      "version": "8.0.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "LGPL-2.1-only WITH the Open CASCADE Exception (see licenses/OpenCASCADE-OCCT/)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-openexr",
+      "name": "openexr",
+      "version": "3.5.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-openjpeg",
+      "name": "openjpeg",
+      "version": "2.5.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-openjph",
+      "name": "openjph",
+      "version": "0.33.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-2-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-pybind11",
+      "name": "pybind11",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-rapidjson",
+      "name": "RapidJSON",
+      "version": "1.1.0.post20250205",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT (bundled msinttypes BSD-3-Clause; bundled JSON license)"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-vc14_runtime",
+      "name": "vc14_runtime",
+      "version": "14.52.37029",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-vcomp14",
+      "name": "vcomp14",
+      "version": "14.52.37029",
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-MicrosoftVisualCpp2015-2022Runtime"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "windows-zstd",
+      "name": "zstd",
+      "version": "1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "forge:platform",
+          "value": "windows"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "cadquery-ocp-novtk",
+      "dependsOn": [
+        "cadquery-ocp-proxy",
+        "linux-bzip2",
+        "linux-fmt",
+        "linux-fontconfig",
+        "linux-freeimage",
+        "linux-freetype",
+        "linux-gcc-openmp-runtime-(libgomp)",
+        "linux-ilmbase-(openexr)",
+        "linux-jasper",
+        "linux-jxrlib-(jpeg-xr)",
+        "linux-libjpeg-turbo",
+        "linux-libpng",
+        "linux-libraw",
+        "linux-libtiff",
+        "linux-libuuid-(util-linux)",
+        "linux-libwebp",
+        "linux-little-cms",
+        "linux-open-cascade-technology-(occt)",
+        "linux-openexr-(ilmimf)",
+        "linux-openjpeg",
+        "linux-pybind11",
+        "linux-rapidjson",
+        "linux-xz-/-liblzma",
+        "windows-freeimage",
+        "windows-freetype",
+        "windows-imath",
+        "windows-lcms2",
+        "windows-lerc",
+        "windows-libdeflate",
+        "windows-libjpeg-turbo",
+        "windows-liblzma",
+        "windows-libpng",
+        "windows-libraw",
+        "windows-libtiff",
+        "windows-libwebp-base",
+        "windows-libzlib",
+        "windows-open-cascade-technology-(occt)",
+        "windows-openexr",
+        "windows-openjpeg",
+        "windows-openjph",
+        "windows-pybind11",
+        "windows-rapidjson",
+        "windows-vc14_runtime",
+        "windows-vcomp14",
+        "windows-zstd"
+      ]
+    },
+    {
+      "ref": "cadquery-ocp-proxy",
+      "dependsOn": []
+    },
+    {
+      "ref": "cpython",
+      "dependsOn": []
+    },
+    {
+      "ref": "forge-cad",
+      "dependsOn": [
+        "cadquery-ocp-novtk",
+        "cpython",
+        "pyside6-essentials"
+      ]
+    },
+    {
+      "ref": "linux-bzip2",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-fmt",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-fontconfig",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-freeimage",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-freetype",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-gcc-openmp-runtime-(libgomp)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-ilmbase-(openexr)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-jasper",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-jxrlib-(jpeg-xr)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libjpeg-turbo",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libpng",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libraw",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libtiff",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libuuid-(util-linux)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-libwebp",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-little-cms",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-open-cascade-technology-(occt)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-openexr-(ilmimf)",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-openjpeg",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-pybind11",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-rapidjson",
+      "dependsOn": []
+    },
+    {
+      "ref": "linux-xz-/-liblzma",
+      "dependsOn": []
+    },
+    {
+      "ref": "pyside6-essentials",
+      "dependsOn": [
+        "shiboken6"
+      ]
+    },
+    {
+      "ref": "shiboken6",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-freeimage",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-freetype",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-imath",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-lcms2",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-lerc",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libdeflate",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libjpeg-turbo",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-liblzma",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libpng",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libraw",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libtiff",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libwebp-base",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-libzlib",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-open-cascade-technology-(occt)",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-openexr",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-openjpeg",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-openjph",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-pybind11",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-rapidjson",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-vc14_runtime",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-vcomp14",
+      "dependsOn": []
+    },
+    {
+      "ref": "windows-zstd",
+      "dependsOn": []
+    }
+  ]
+}

@@ -1,0 +1,867 @@
+{
+  "format": "forge.validation/1",
+  "date_utc": "2026-12-27",
+  "version": "0.1.0",
+  "tasks": {
+    "bracket": {
+      "edit_mm": {
+        "length": 110,
+        "width": 62,
+        "spacing": 72
+      },
+      "rules_input": "Set length to 110 mm, width to 62 mm and hole pitch to 72 mm"
+    },
+    "enclosure": {
+      "edit_mm": {
+        "length": 132,
+        "thickness": 4,
+        "boss_height": 12
+      },
+      "rules_input": "Set length to 132 mm, wall thickness to 4 mm and boss height to 12 mm"
+    },
+    "fixture": {
+      "edit_mm": {
+        "length": 156,
+        "gap": 64,
+        "jaw": 18
+      },
+      "rules_input": "Set length to 156 mm, jaw opening to 64 mm and jaw thickness to 18 mm"
+    }
+  },
+  "workflow": {
+    "windows_11_x64": {
+      "version": "0.1.0",
+      "python": "3.12.10",
+      "qt": "6.12.1",
+      "qpa": "Qt offscreen",
+      "startup": {
+        "wall_ms": 3754.842,
+        "ui_cpu_ms": 421.875,
+        "worker_cpu_ms": 859.375,
+        "ui_peak_mib": 84.1,
+        "worker_peak_mib": 211.88,
+        "worker": "first",
+        "worker_timings": {
+          "kernel_ms": 371.12,
+          "load_ms": 2522.1,
+          "total_ms": 3031
+        }
+      },
+      "process_peak_mib": {
+        "ui": 123.75,
+        "worker": 218.0
+      },
+      "checks": {
+        "planned": 24,
+        "attempted": 24,
+        "passed": 24,
+        "invalid_rejected": 24,
+        "corrected": 24,
+        "reopened": 24,
+        "undone": 24,
+        "pairs": 12,
+        "identical_pairs": 12
+      },
+      "bracket": {
+        "geometry": {
+          "design_sha256": "94fa59c0f946151f09c1f38497cefadce7044fbb4f3b4dc7cff5808e2080d54f",
+          "metrics_sha256": "d6da7f5dc88979da3487abff51946d4905606b33fd3ff593453da6575e25defd",
+          "mesh_sha256": "d9876bdc49fd8c7a9c02494a203c06d6697a520108331d8af781cbbb4df81bcf",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            110.0,
+            62.0,
+            64.0
+          ],
+          "analytic_mm3": 77993.62842102152,
+          "solid_mm3": 77993.62842102148,
+          "step_mm3": 77993.62842102139,
+          "stl_mm3": 77994.7531286275,
+          "bores": 4,
+          "facets": 1380,
+          "errors": {
+            "solid_mm3": 4.3655745685100555e-11,
+            "step_mm3": 1.3096723705530167e-10,
+            "stl_relative": 1.4420506248960686e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 641,
+            "sha256": "53322eed240371a795023adfaf2c15604ea06d7c3158a85c84ce3a69b7d647e3"
+          },
+          "model.step": {
+            "bytes": 36594,
+            "sha256": "b43fa99b57096368c2faae24a1ae2124cac106b1e19be8be7fd75c6843e17a53"
+          },
+          "model.stl": {
+            "bytes": 69084,
+            "sha256": "dde16afdbf1ddf0fa35879772dbe8e956a3e1f9e79614412478ab4b292a1b8c5"
+          },
+          "receipt.json": {
+            "bytes": 2233,
+            "sha256": "7598d299e675421de5282e894cbd037bd5ddb3c4a00e3480559a204f080e4c0a"
+          },
+          "bundle.zip": {
+            "bytes": 21731,
+            "sha256": "49c1f6f29b891d102ef2dc39b4ac39e2cfae00bb64c70b64492e72ea6bc40a39"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 7
+          },
+          "times_ms": [
+            278.058,
+            254.282,
+            246.802,
+            415.002
+          ],
+          "medians": {
+            "input_ms": 5.165,
+            "build_ms": 210.374,
+            "export_ms": 49.466,
+            "total_ms": 266.17,
+            "reopen_ms": 247.832,
+            "undo_ms": 214.216,
+            "ui_cpu_ms": 125.0,
+            "worker_cpu_ms": 109.375
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 60
+          },
+          "times_ms": [
+            265.517,
+            251.239,
+            270.395,
+            235.352
+          ],
+          "medians": {
+            "input_ms": 6.744,
+            "build_ms": 200.596,
+            "export_ms": 50.315,
+            "total_ms": 258.378,
+            "reopen_ms": 237.022,
+            "undo_ms": 190.745,
+            "ui_cpu_ms": 132.812,
+            "worker_cpu_ms": 109.375
+          }
+        }
+      },
+      "enclosure": {
+        "geometry": {
+          "design_sha256": "323d72bfb81388aab755a6b16e45bf2cc58f62244f32c5ec40f5a3bdd468ce29",
+          "metrics_sha256": "bc3c13080d4f4bc0062195b5297f365810cb1d2d922d9758bc6a1d0351854149",
+          "mesh_sha256": "352b47be19db0d1108578873d8ad8c530203179e93a7bfdb7df787814af4b7a9",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            132.0,
+            80.0,
+            40.0
+          ],
+          "analytic_mm3": 105616.42438608418,
+          "solid_mm3": 105616.42438608405,
+          "step_mm3": 105616.4243860839,
+          "stl_mm3": 105612.11332330183,
+          "bores": 4,
+          "facets": 2732,
+          "errors": {
+            "solid_mm3": 1.3096723705530167e-10,
+            "step_mm3": 2.764863893389702e-10,
+            "stl_relative": 4.0818109562749716e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 746,
+            "sha256": "d4e16517e4fa825a77d8f274d8ab536a3b34ab216f8f0da9c70af9759fe1a487"
+          },
+          "model.step": {
+            "bytes": 60124,
+            "sha256": "dc05b49854bfd240716ecb6c68b305f1e56ef752d2f40e32f4eedbcb49868d96"
+          },
+          "model.stl": {
+            "bytes": 136684,
+            "sha256": "faae82afdfcca3e12297a7e51ffef5e30bcf0e0ccb5de4e24a628cd0a9f09ba9"
+          },
+          "receipt.json": {
+            "bytes": 2377,
+            "sha256": "5b5a07f83217aac1193a115dc3b2f8e1479b8e6a5df28e832b8b3d6c5fdf28aa"
+          },
+          "bundle.zip": {
+            "bytes": 36641,
+            "sha256": "6cb413cd4c7a46f211245482e47a3ca85863fdc6465dcaffe23271619dd7ac88"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 6
+          },
+          "times_ms": [
+            400.72,
+            465.143,
+            480.324,
+            528.936
+          ],
+          "medians": {
+            "input_ms": 4.79,
+            "build_ms": 378.069,
+            "export_ms": 77.138,
+            "total_ms": 472.733,
+            "reopen_ms": 453.203,
+            "undo_ms": 410.542,
+            "ui_cpu_ms": 210.938,
+            "worker_cpu_ms": 218.75
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 69
+          },
+          "times_ms": [
+            441.501,
+            394.686,
+            456.062,
+            432.81
+          ],
+          "medians": {
+            "input_ms": 7.717,
+            "build_ms": 375.198,
+            "export_ms": 51.269,
+            "total_ms": 437.155,
+            "reopen_ms": 397.344,
+            "undo_ms": 369.359,
+            "ui_cpu_ms": 164.062,
+            "worker_cpu_ms": 226.562
+          }
+        }
+      },
+      "fixture": {
+        "geometry": {
+          "design_sha256": "d773d630246d9054f37346c808f2cfabe3e714c493b7bb6a88636f0e84e211a2",
+          "metrics_sha256": "5ee71ff0c58fb0ce99d8a804873ec2dad758953fa1a7efec20b5f1faae2d4627",
+          "mesh_sha256": "3059cc809e9ffa6275692a2bda6db72f4d43653cd6b3a9c5a6c366fb2a0e622a",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            156.0,
+            76.0,
+            42.0
+          ],
+          "analytic_mm3": 179389.0889061253,
+          "solid_mm3": 179389.08890612522,
+          "step_mm3": 179389.08890612487,
+          "stl_mm3": 179393.5964135866,
+          "bores": 6,
+          "facets": 2084,
+          "errors": {
+            "solid_mm3": 8.731149137020111e-11,
+            "step_mm3": 4.3655745685100555e-10,
+            "stl_relative": 2.5126987872400052e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 678,
+            "sha256": "b108606b1e2628e6639e717305073396919579b30f0614cc4aacce21a8a8ef67"
+          },
+          "model.step": {
+            "bytes": 66712,
+            "sha256": "a402b076be1463d901f4ebd5e4f537952572b2b0bb2a1447553abf21cb064318"
+          },
+          "model.stl": {
+            "bytes": 104284,
+            "sha256": "f6a130d76a2005826c1d1719e7e2b0031b0037d8c2b14f23c2494396e6063950"
+          },
+          "receipt.json": {
+            "bytes": 2266,
+            "sha256": "0a523f5daa74ee47c6bc16e6bd9be080a8c21ede51d08edfa05d129644261c73"
+          },
+          "bundle.zip": {
+            "bytes": 32382,
+            "sha256": "45688065055227fdf88f82bd01d1fd94a1f66aabeed9c40ad5950c0319e11994"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 7
+          },
+          "times_ms": [
+            348.6,
+            339.74,
+            374.119,
+            500.677
+          ],
+          "medians": {
+            "input_ms": 4.915,
+            "build_ms": 303.321,
+            "export_ms": 55.761,
+            "total_ms": 361.36,
+            "reopen_ms": 362.985,
+            "undo_ms": 288.206,
+            "ui_cpu_ms": 187.5,
+            "worker_cpu_ms": 195.312
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 69
+          },
+          "times_ms": [
+            328.887,
+            369.607,
+            366.423,
+            436.547
+          ],
+          "medians": {
+            "input_ms": 7.165,
+            "build_ms": 310.568,
+            "export_ms": 49.939,
+            "total_ms": 368.015,
+            "reopen_ms": 363.148,
+            "undo_ms": 307.217,
+            "ui_cpu_ms": 148.438,
+            "worker_cpu_ms": 195.312
+          }
+        }
+      }
+    },
+    "ubuntu_24_04_wsl2_x64": {
+      "version": "0.1.0",
+      "python": "3.12.3",
+      "qt": "6.12.1",
+      "qpa": "Qt offscreen",
+      "startup": {
+        "wall_ms": 6240.351,
+        "ui_cpu_ms": 420.0,
+        "worker_cpu_ms": 1150.0,
+        "ui_peak_mib": 97.34,
+        "worker_peak_mib": 263.01,
+        "worker": "first",
+        "worker_timings": {
+          "kernel_ms": 376.19,
+          "load_ms": 3505.64,
+          "total_ms": 4095
+        }
+      },
+      "process_peak_mib": {
+        "ui": 120.25,
+        "worker": 266.95
+      },
+      "checks": {
+        "planned": 24,
+        "attempted": 24,
+        "passed": 24,
+        "invalid_rejected": 24,
+        "corrected": 24,
+        "reopened": 24,
+        "undone": 24,
+        "pairs": 12,
+        "identical_pairs": 12
+      },
+      "bracket": {
+        "geometry": {
+          "design_sha256": "94fa59c0f946151f09c1f38497cefadce7044fbb4f3b4dc7cff5808e2080d54f",
+          "metrics_sha256": "d6da7f5dc88979da3487abff51946d4905606b33fd3ff593453da6575e25defd",
+          "mesh_sha256": "d9876bdc49fd8c7a9c02494a203c06d6697a520108331d8af781cbbb4df81bcf",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            110.0,
+            62.0,
+            64.0
+          ],
+          "analytic_mm3": 77993.62842102152,
+          "solid_mm3": 77993.62842102148,
+          "step_mm3": 77993.62842102139,
+          "stl_mm3": 77994.7531286275,
+          "bores": 4,
+          "facets": 1380,
+          "errors": {
+            "solid_mm3": 4.3655745685100555e-11,
+            "step_mm3": 1.3096723705530167e-10,
+            "stl_relative": 1.4420506248960686e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 641,
+            "sha256": "53322eed240371a795023adfaf2c15604ea06d7c3158a85c84ce3a69b7d647e3"
+          },
+          "model.step": {
+            "bytes": 36594,
+            "sha256": "b43fa99b57096368c2faae24a1ae2124cac106b1e19be8be7fd75c6843e17a53"
+          },
+          "model.stl": {
+            "bytes": 69084,
+            "sha256": "dde16afdbf1ddf0fa35879772dbe8e956a3e1f9e79614412478ab4b292a1b8c5"
+          },
+          "receipt.json": {
+            "bytes": 2233,
+            "sha256": "7598d299e675421de5282e894cbd037bd5ddb3c4a00e3480559a204f080e4c0a"
+          },
+          "bundle.zip": {
+            "bytes": 21731,
+            "sha256": "49c1f6f29b891d102ef2dc39b4ac39e2cfae00bb64c70b64492e72ea6bc40a39"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 7
+          },
+          "times_ms": [
+            368.118,
+            463.276,
+            471.61,
+            418.512
+          ],
+          "medians": {
+            "input_ms": 3.933,
+            "build_ms": 279.144,
+            "export_ms": 132.495,
+            "total_ms": 440.894,
+            "reopen_ms": 408.221,
+            "undo_ms": 268.263,
+            "ui_cpu_ms": 95.0,
+            "worker_cpu_ms": 75.0
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 60
+          },
+          "times_ms": [
+            374.167,
+            541.224,
+            387.198,
+            510.859
+          ],
+          "medians": {
+            "input_ms": 5.429,
+            "build_ms": 277.654,
+            "export_ms": 135.064,
+            "total_ms": 449.029,
+            "reopen_ms": 449.582,
+            "undo_ms": 278.681,
+            "ui_cpu_ms": 105.0,
+            "worker_cpu_ms": 80.0
+          }
+        }
+      },
+      "enclosure": {
+        "geometry": {
+          "design_sha256": "323d72bfb81388aab755a6b16e45bf2cc58f62244f32c5ec40f5a3bdd468ce29",
+          "metrics_sha256": "bc3c13080d4f4bc0062195b5297f365810cb1d2d922d9758bc6a1d0351854149",
+          "mesh_sha256": "390aa97793b8654764e69628e2e2088a412e4cc66db708da0734953960d9baf2",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            132.0,
+            80.0,
+            40.0
+          ],
+          "analytic_mm3": 105616.42438608418,
+          "solid_mm3": 105616.42438608405,
+          "step_mm3": 105616.4243860839,
+          "stl_mm3": 105612.11332330183,
+          "bores": 4,
+          "facets": 2732,
+          "errors": {
+            "solid_mm3": 1.3096723705530167e-10,
+            "step_mm3": 2.764863893389702e-10,
+            "stl_relative": 4.0818109562749716e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 746,
+            "sha256": "d4e16517e4fa825a77d8f274d8ab536a3b34ab216f8f0da9c70af9759fe1a487"
+          },
+          "model.step": {
+            "bytes": 60124,
+            "sha256": "dc05b49854bfd240716ecb6c68b305f1e56ef752d2f40e32f4eedbcb49868d96"
+          },
+          "model.stl": {
+            "bytes": 136684,
+            "sha256": "677336f2be23e52a191d8eea4c8213d84694b0dd02fc4b48a8e981889c2a3ed0"
+          },
+          "receipt.json": {
+            "bytes": 2377,
+            "sha256": "942ea300e9a5e2f617ca002dc7bae3f1da7bbb17fdae52d5de45c8cace89fc25"
+          },
+          "bundle.zip": {
+            "bytes": 36636,
+            "sha256": "2cb3106fe3522f70fb2d0630b13f1f03f9451bdbd14de348c49edd6b886043e6"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 6
+          },
+          "times_ms": [
+            504.371,
+            550.818,
+            575.395,
+            672.444
+          ],
+          "medians": {
+            "input_ms": 3.941,
+            "build_ms": 430.799,
+            "export_ms": 155.613,
+            "total_ms": 563.106,
+            "reopen_ms": 567.5,
+            "undo_ms": 501.069,
+            "ui_cpu_ms": 150.0,
+            "worker_cpu_ms": 150.0
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 69
+          },
+          "times_ms": [
+            496.633,
+            485.519,
+            697.215,
+            670.49
+          ],
+          "medians": {
+            "input_ms": 6.223,
+            "build_ms": 420.891,
+            "export_ms": 119.212,
+            "total_ms": 583.562,
+            "reopen_ms": 505.332,
+            "undo_ms": 390.368,
+            "ui_cpu_ms": 150.0,
+            "worker_cpu_ms": 150.0
+          }
+        }
+      },
+      "fixture": {
+        "geometry": {
+          "design_sha256": "d773d630246d9054f37346c808f2cfabe3e714c493b7bb6a88636f0e84e211a2",
+          "metrics_sha256": "5ee71ff0c58fb0ce99d8a804873ec2dad758953fa1a7efec20b5f1faae2d4627",
+          "mesh_sha256": "3059cc809e9ffa6275692a2bda6db72f4d43653cd6b3a9c5a6c366fb2a0e622a",
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            156.0,
+            76.0,
+            42.0
+          ],
+          "analytic_mm3": 179389.0889061253,
+          "solid_mm3": 179389.08890612522,
+          "step_mm3": 179389.08890612487,
+          "stl_mm3": 179393.5964135866,
+          "bores": 6,
+          "facets": 2084,
+          "errors": {
+            "solid_mm3": 8.731149137020111e-11,
+            "step_mm3": 4.3655745685100555e-10,
+            "stl_relative": 2.5126987872400052e-05,
+            "stl_max_mm": 0.0,
+            "step_bounds_mm": 0.0
+          }
+        },
+        "artifacts": {
+          "design.forge": {
+            "bytes": 678,
+            "sha256": "b108606b1e2628e6639e717305073396919579b30f0614cc4aacce21a8a8ef67"
+          },
+          "model.step": {
+            "bytes": 66712,
+            "sha256": "a402b076be1463d901f4ebd5e4f537952572b2b0bb2a1447553abf21cb064318"
+          },
+          "model.stl": {
+            "bytes": 104284,
+            "sha256": "f6a130d76a2005826c1d1719e7e2b0031b0037d8c2b14f23c2494396e6063950"
+          },
+          "receipt.json": {
+            "bytes": 2266,
+            "sha256": "0a523f5daa74ee47c6bc16e6bd9be080a8c21ede51d08edfa05d129644261c73"
+          },
+          "bundle.zip": {
+            "bytes": 32382,
+            "sha256": "45688065055227fdf88f82bd01d1fd94a1f66aabeed9c40ad5950c0319e11994"
+          }
+        },
+        "manual": {
+          "edit_events": {
+            "clicks": 4,
+            "shortcuts": 3,
+            "text_entries": 3,
+            "characters": 7
+          },
+          "times_ms": [
+            618.408,
+            412.3,
+            707.441,
+            480.725
+          ],
+          "medians": {
+            "input_ms": 3.618,
+            "build_ms": 378.825,
+            "export_ms": 161.645,
+            "total_ms": 549.567,
+            "reopen_ms": 499.964,
+            "undo_ms": 356.137,
+            "ui_cpu_ms": 115.0,
+            "worker_cpu_ms": 120.0
+          }
+        },
+        "rules": {
+          "edit_events": {
+            "clicks": 3,
+            "shortcuts": 1,
+            "text_entries": 1,
+            "characters": 69
+          },
+          "times_ms": [
+            612.627,
+            623.458,
+            481.702,
+            685.072
+          ],
+          "medians": {
+            "input_ms": 5.888,
+            "build_ms": 461.247,
+            "export_ms": 141.921,
+            "total_ms": 618.043,
+            "reopen_ms": 426.862,
+            "undo_ms": 378.097,
+            "ui_cpu_ms": 120.0,
+            "worker_cpu_ms": 120.0
+          }
+        }
+      }
+    }
+  },
+  "windows_sweep": {
+    "forge": "0.1.0",
+    "platform": "win32",
+    "ocp": "8.0.1.2",
+    "count": 25,
+    "defaults_repeated_identically": true,
+    "build_seconds_excluding_imports": {
+      "min": 0.2887153000338003,
+      "median": 0.5242251000599936,
+      "max": 14.871663899975829
+    },
+    "max_stl_relative_error": 0.00034031832255213045,
+    "max_stl_bounds_error_mm": 7.080078120225153e-06,
+    "refinements": 5
+  },
+  "external": {
+    "reader": "Gmsh 5.0.0 Windows",
+    "step_import": "OCCT",
+    "ubuntu_default": [
+      {
+        "kind": "bracket",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 64457.628421,
+        "stl_mm3": 64458.753132,
+        "stl_facets": 1380,
+        "area_mm2": 24609.06193,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          96.0,
+          56.0,
+          64.0
+        ]
+      },
+      {
+        "kind": "enclosure",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 75738.442149,
+        "stl_mm3": 75734.833981,
+        "stl_facets": 2732,
+        "area_mm2": 51172.884781,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          120.0,
+          80.0,
+          40.0
+        ]
+      },
+      {
+        "kind": "fixture",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 160187.557911,
+        "stl_mm3": 160191.828114,
+        "stl_facets": 2084,
+        "area_mm2": 36216.345025,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          140.0,
+          76.0,
+          42.0
+        ]
+      }
+    ],
+    "windows_edits": [
+      {
+        "kind": "bracket",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 77993.628421,
+        "stl_mm3": 77994.753129,
+        "stl_facets": 1380,
+        "area_mm2": 29361.06193,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          110.0,
+          62.0,
+          64.0
+        ]
+      },
+      {
+        "kind": "enclosure",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 105616.424386,
+        "stl_mm3": 105612.113323,
+        "stl_facets": 2732,
+        "area_mm2": 54705.274123,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          132.0,
+          80.0,
+          40.0
+        ]
+      },
+      {
+        "kind": "fixture",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 179389.088906,
+        "stl_mm3": 179393.596414,
+        "stl_facets": 2084,
+        "area_mm2": 39337.44236,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          156.0,
+          76.0,
+          42.0
+        ]
+      }
+    ],
+    "ubuntu_edits": [
+      {
+        "kind": "bracket",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 77993.628421,
+        "stl_mm3": 77994.753129,
+        "stl_facets": 1380,
+        "area_mm2": 29361.06193,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          110.0,
+          62.0,
+          64.0
+        ]
+      },
+      {
+        "kind": "enclosure",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 105616.424386,
+        "stl_mm3": 105612.113323,
+        "stl_facets": 2732,
+        "area_mm2": 54705.274123,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          132.0,
+          80.0,
+          40.0
+        ]
+      },
+      {
+        "kind": "fixture",
+        "gmsh": "5.0.0",
+        "solids": 1,
+        "step_mm3": 179389.088906,
+        "stl_mm3": 179393.596414,
+        "stl_facets": 2084,
+        "area_mm2": 39337.44236,
+        "bounds_mm": [
+          0.0,
+          0.0,
+          0.0,
+          156.0,
+          76.0,
+          42.0
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "kind": "fixture",
+  "unit": "mm",
+  "params": {
+    "length": 140.0,
+    "width": 76.0,
+    "height": 42.0,
+    "thickness": 10.0,
+    "hole": 9.0,
+    "gap": 56.0,
+    "jaw": 16.0
+  }
+}

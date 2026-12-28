@@ -1,0 +1,46 @@
+# Forge
+
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.1.0 · [简体中文](README.zh-CN.md)
+
+Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
+
+![Forge displaying a verified L bracket with editable dimensions and the construction tree](docs/images/bracket-en.png)
+
+[Download 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) · [Windows](docs/Windows.md) · [Linux](docs/Linux.md) · [Walkthrough](docs/Guide.md) · [Measurements](docs/Verification.md)
+
+## First model
+
+1. Start **Forge**. The first build loads the CAD libraries. Wait for **Solid verified**.
+2. Enter `Design an L-shaped bracket, length 11 cm, hole pitch 72 mm and Ø8 holes`. Click **Review** and check the proposed dimensions before **Approve & build**.
+3. Select the length tag or enter `115 mm` in **Parameters**. Click **Rebuild model**. Inspect **Checks** for bores, volumes, clearances and file readback.
+4. Use **Ctrl+S** for an editable project or **Export → Verified bundle** for the project, STEP, STL and a JSON receipt. A ZIP includes retained history, even undone edits.
+
+The offline planner uses a small, deterministic grammar. The built-in parts are an L bracket with two bores per plate, an open enclosure with four bosses and a fixed locating fixture with six bores. For the current part, try `Increase width by 5 mm`. Naming a new part starts from its defaults. Unsupported wording and conflicting dimensions produce a reviewable error.
+
+## Choose an installation
+
+- **Windows x64** · Verify `Forge-0.1.0-Setup-x64.exe` against the release checksums and run it as an ordinary user. Choose a fresh local directory. The installer downloads and checks about 145 MB from Python.org and PyPI, or uses a prepared offline cache. Portable mode and current-user integration are optional. See [Windows setup](docs/Windows.md).
+- **Linux x86-64** · Extract `Forge-0.1.0-Linux-x86_64.tar.gz`. Prepare the four locked wheels on a compatible connected machine. The user installer runs offline with CPython 3.12 and glibc 2.34+. See [Linux setup](docs/Linux.md).
+- **From source** · Use a fresh CPython 3.12 virtual environment on x86-64. Install the locked binaries, then run the workbench or CLI from the repository root. Use a CJK font for Chinese text.
+
+```sh
+python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
+python -m forge gui --private
+python -m forge plan "bracket, length 110 mm, width 60 mm" -o proposal.json
+python -m forge build proposal.json -o bracket.zip
+python -m forge check bracket.zip
+```
+
+Inspect the proposal before the build command. Choose unused output names. The final command checks archive integrity. The build itself performs the geometry and file readback checks. The release is unsigned.
+
+## What is verified
+
+The modeling worker uses Open CASCADE through OCP. The application owns the part schema, constraint checks, planning and approval steps, revision history, job handling, CPU viewer and evidence format. It can work without a network, GPU, model account or API key after installation.
+
+A valid result here means the measured geometry passed specific checks. The preview includes no structural simulation, load qualification, machine control or physical testing. The fixture has fixed jaws. Editing an arbitrary imported STEP or STL, general sketches, assemblies and arbitrary external plugins are outside this release.
+
+- [Usage, keyboard controls and recovery](docs/Guide.md)
+- [Geometry, faults, workflows and platform coverage](docs/Verification.md)
+- [Architecture](docs/Architecture.md) · [Rendering](docs/Rendering.md) · [Local data](docs/Privacy.md) · [Changes](CHANGELOG.md)
+
+**Forge by TechABJ** · [zeruik@qq.com](mailto:zeruik@qq.com) · Developed with AI assistance. The original work is provided for local evaluation under [LICENSE](LICENSE). [NOTICE](NOTICE) and the [software inventory](sbom.cdx.json) cover separate third-party components.

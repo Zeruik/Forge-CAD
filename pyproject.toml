@@ -1,0 +1,22 @@
+[build-system]
+requires = []
+build-backend = "forge_build"
+backend-path = ["packaging"]
+
+[project]
+name = "forge-cad"
+version = "0.1.0"
+description = "Forge | Offline, editable parametric CAD with verified STEP and STL output"
+requires-python = ">=3.12,<3.13"
+authors = [{name = "TechABJ", email = "zeruik@qq.com"}]
+license = {file = "LICENSE"}
+dependencies = [
+    "cadquery-ocp-novtk==8.0.1.2.0",
+    "PySide6-Essentials==6.12.1",
+]
+
+[project.scripts]
+forge-cad = "forge.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Zeruik/Forge-CAD"

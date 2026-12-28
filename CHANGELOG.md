@@ -1,0 +1,19 @@
+# Forge · Changes / 版本记录
+
+## 0.1.0 · 2026-12-27
+
+First public evaluation build by TechABJ. / TechABJ 首个公开评估版本。
+
+- Editable bracket, enclosure and fixed fixture designs with local English and Chinese proposals, parameter checks and explicit review. / 支架、开口外壳、固定定位夹具，支持中英离线指令、意图审阅和参数校验。
+- Native Qt CPU viewport, feature and face inspection, clickable overall dimensions, reversible history and two recovery generations. / 原生 Qt CPU 视图、特征及面检查、外形尺寸编辑、版本撤销及两代快照。
+- Isolated OCCT execution, STEP and binary STL readback, synthetic examples and portable evidence bundles. / 进程隔离的 OCCT 建模、STEP 和二进制 STL 回读、合成样件和核验包。
+- Unsigned Windows x64 setup, portable mode, per-user maintenance and offline Linux x86-64 user installation. / 未签名的 Windows x64 安装器、便携模式、用户级维护和 Linux x86-64 离线安装。
+
+### Observed during development / 开发期记录
+
+- A Windows directory handoff could fail with access denied. Publication now waits briefly for held files and supports cancellation. A legacy TLS default also failed during setup. Targeting .NET Framework 4.8 restored the system TLS policy and the end-to-end online install passed. / Windows 曾出现安装末步拒绝访问和旧连接策略导致的下载失败，现有界等待文件释放并允许取消，目标框架改为 4.8 后联网安装通过。
+- A killed workbench could leave uncommitted geometry in temporary storage. The worker now discards its own outstanding result on control-pipe loss. A simultaneous system crash can still leave data. / 工作台突然中断曾遗留未提交的几何文件。现由子进程在管道断开时清理本次产物，整机崩溃仍可能残留。
+- A first viewport optimization changed a few pixels and was removed. The retained optimization improves static redraw and pan at a memory cost. Two rotation cases regressed. / 已撤回导致像素改变的绘制捷径，保留改善静态重绘和平移的方案。额外占用内存，两组旋转略有回退。
+- Linux X11 needs the distribution's XCB dependencies. Chinese needs a CJK font. STL tessellation can vary across OS builds. / Linux X11 需要对应 XCB 库。中文需要字库。跨系统的 STL 细分可能不同。
+
+See [verification](docs/Verification.md) and [data handling](docs/Privacy.md). No simulation, hardware safety or manufacturing certification is implied.

@@ -1,0 +1,46 @@
+# Forge
+
+**离线参数化机械设计工作台** · 0.1.0 · [English](README.md)
+
+用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
+
+![Forge 中已核验的 L 形支架、尺寸标签、特征树和参数栏](docs/images/bracket-zh.png)
+
+[下载 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) · [Windows 安装](docs/Windows.md) · [Linux 安装](docs/Linux.md) · [使用指南](docs/Guide.zh-CN.md) · [实测记录](docs/Verification.md)
+
+## 做出第一个零件
+
+1. 打开 **Forge**。首次启动需要加载几何库，等状态栏显示「实体有效」。
+2. 输入 `做一个 L 形支架，长 110 mm，孔距 72 mm，孔径 8 mm`。点「预览指令」，核对每个参数后点「确认并建模」。
+3. 点长度标签，或在「参数」里把长度改成 `115 mm`。点「应用并重建」，再到「检查」查看孔段、体积、间距和文件回读结果。
+4. 用 **Ctrl+S** 保存可编辑工程。需要一起交付 STEP、STL 和 JSON 回执时，选「导出 → 核验交付包」。ZIP 含保留的全部版本，包括已撤销的更改。
+
+当前离线规划器采用有限、确定性的双语规则。内置三类普通零件，分别是两板各两孔的 L 形支架、四安装柱开口外壳、六孔固定定位夹具。要修改当前件，可输入 `宽度增加 5 毫米`。明确新建零件时从默认尺寸开始。无法解释的描述或相互冲突的尺寸会给出提示。
+
+## 安装
+
+- **Windows x64** · 用发行页校验清单核对 `Forge-0.1.0-Setup-x64.exe`，以普通用户身份运行，选择新建的本地目录。安装器从 Python.org 和 PyPI 下载并校验约 145 MB，也能使用预先准备的离线包。可选便携模式或当前用户的桌面集成。[查看 Windows 说明](docs/Windows.md)
+- **Linux x86-64** · 解压 `Forge-0.1.0-Linux-x86_64.tar.gz`，在同平台联网机器上备好四个已锁定的 wheel。安装器使用 CPython 3.12 和 glibc 2.34 以上环境，可离线安装到用户目录。[查看 Linux 说明](docs/Linux.md)
+- **源码运行** · 在 x86-64 的 CPython 3.12 独立虚拟环境中安装锁定依赖，在仓库根目录执行以下命令。中文界面需要可用的中文字库。
+
+```sh
+python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
+python -m forge gui --private
+python -m forge plan "支架，长度 110 mm，宽度 60 mm" -o proposal.json
+python -m forge build proposal.json -o bracket.zip
+python -m forge check bracket.zip
+```
+
+请先检查提议，再执行建模命令。输出文件名须未被占用。建模时进行实体和文件回读检查，最后的命令只核对交付包完整性。发行文件未签名。
+
+## 适用范围
+
+建模进程通过 OCP 调用 Open CASCADE。Forge 自行实现了工程格式、参数约束、规划与审批、版本、任务管理、CPU 视口和证据格式。安装后可断网使用，不依赖 GPU、模型账号或 API 密钥。
+
+通过核验表示实体和文件满足列明的几何检查。当前未做力学仿真、承载认证、机床控制和实物试验。夹具钳口固定。首版暂不支持把任意外部 STEP 或 STL 恢复为参数工程、通用草图、装配或任意外部插件。
+
+- [使用方法、快捷键和恢复](docs/Guide.zh-CN.md)
+- [几何、故障、工作流与平台实测](docs/Verification.md)
+- [架构](docs/Architecture.md) · [渲染与性能](docs/Rendering.md) · [本机数据](docs/Privacy.md) · [版本记录](CHANGELOG.md)
+
+**Forge · TechABJ 个人项目** · [zeruik@qq.com](mailto:zeruik@qq.com) · 使用 AI 辅助开发。原创部分按 [LICENSE](LICENSE) 提供本地评估。第三方组件分别保留原许可，见 [NOTICE](NOTICE) 和[软件清单](sbom.cdx.json)。

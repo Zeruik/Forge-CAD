@@ -1,0 +1,77 @@
+name: Verify Forge
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: forge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      QT_QPA_PLATFORM: offscreen
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Get locked runtime wheels
+        run: |
+          python -m pip download --only-binary=:all: --require-hashes --dest wheelhouse -r requirements.lock
+          python -m pip install --no-index --find-links wheelhouse --only-binary=:all: --require-hashes -r requirements.lock
+      - name: Test geometry, storage, worker and UI
+        run: |
+          python -B -m unittest discover -v
+          python -B -m forge gui --self-test
+          python -B tools/acceptance.py --out out/ui --faults
+          python -B tools/recovery_acceptance.py --out out/recovery
+      - name: Wheel and Linux archive
+        run: |
+          python -I -B packaging/forge_build.py
+          python -I -B tools/linux_build.py
+      - name: Install and verify on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out/archive
+          tar xzf dist/Forge-*-Linux-x86_64.tar.gz -C out/archive
+          cd out/archive/Forge-*-Linux-x86_64
+          sha256sum -c SHA256SUMS
+          prefix="$RUNNER_TEMP/Forge CAD 测试"
+          python -I -B install.py install --prefix "$prefix" --wheelhouse "$GITHUB_WORKSPACE/wheelhouse"
+          "$prefix/bin/forge-cad" gui --self-test
+          "$prefix/bin/forge-cad" build examples/enclosure.json -o result.zip
+          "$prefix/bin/forge-cad" check result.zip
+          python -I -B "$prefix/manage.py" verify
+          python -I -B "$prefix/manage.py" uninstall
+          test ! -e "$prefix/bin/forge-cad"
+      - name: Install and verify on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -I -B tools/windows_build.py
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+          python -I -B tools/cache_runtime.py dist/packages
+          if ($LASTEXITCODE -ne 0) { throw "Runtime cache failed" }
+          python -I -B tools/windows_acceptance.py --out (Join-Path $env:RUNNER_TEMP 'fg') --cache dist/packages

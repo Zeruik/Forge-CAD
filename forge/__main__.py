@@ -1,0 +1,90 @@
+"""Native workbench and offline CLI. All entry points use the same worker."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__
+from .catalog import DesignError
+from .delivery import check_bundle, export, receipt
+from .jobs import JobError, Runner
+from .plugins import compile_design, manifest
+from .projects import Timeline, encode, read_limited
+
+
+def _print(obj):
+    sys.stdout.buffer.write(encode(obj, pretty=True))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="forge-cad", description="Forge • offline parametric CAD")
+    parser.add_argument("--version", action="version", version="Forge " + __version__)
+    commands = parser.add_subparsers(dest="command")
+    gui = commands.add_parser("gui", help="launch the native workbench (default)")
+    gui.add_argument("file", nargs="?", type=Path)
+    gui.add_argument("--language", choices=["en", "zh"])
+    gui.add_argument("--private", action="store_true", help="disable session recovery and task log")
+    gui.add_argument("--self-test", action="store_true", help="start the workbench privately and verify a sample without showing a window")
+    gui.add_argument("--portable", action="store_true", help="use a local data directory next to the embedded runtime")
+    commands.add_parser("plugins", help="list the built-in tool registry")
+    proposal = commands.add_parser("plan", help="review a proposal without building it")
+    proposal.add_argument("text")
+    proposal.add_argument("--base", type=Path)
+    proposal.add_argument("-o", "--out", type=Path, help="write a new design JSON file")
+    build = commands.add_parser("build", help="approve, build and export an explicitly chosen design")
+    build.add_argument("file", type=Path)
+    build.add_argument("-o", "--out", type=Path, required=True, help="new .zip, .step, .stl or .json")
+    check = commands.add_parser("check", help="check bundle file digests without extraction")
+    check.add_argument("file", type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command in (None, "gui"):
+            from .app import launch
+            return launch(getattr(args, "language", None), getattr(args, "file", None),
+                          getattr(args, "private", False), getattr(args, "portable", False),
+                          self_test=getattr(args, "self_test", False))
+        if args.command == "plugins":
+            _print({"plugins": manifest()})
+        elif args.command == "plan":
+            from .intent import parse
+            from .projects import atomic_write
+            base = Timeline.open(args.base).current if args.base else None
+            proposal = compile_design(parse(args.text, base))
+            if args.out:
+                if args.out.suffix.lower() != ".json":
+                    parser.error("the proposal must be a .json file")
+                atomic_write(args.out, encode(proposal["design"], pretty=True))
+            _print(proposal)
+        elif args.command == "build":
+            if args.out.exists() or args.out.is_symlink():
+                raise FileExistsError()
+            if args.out.suffix.lower() not in (".zip", ".step", ".stp", ".stl", ".json"):
+                parser.error("choose .zip, .step, .stp, .stl or .json")
+            timeline = Timeline.open(args.file)
+            with Runner() as runner:
+                product = runner.build(timeline.current)
+                digest = export(args.out, timeline, product)
+            _print({"sha256": digest, "timings": product.timings, "receipt": receipt(timeline, product)})
+        elif args.command == "check":
+            timeline, _ = check_bundle(read_limited(args.file, 32 << 20))
+            _print({"digests_match": True, "design_sha256": timeline.fingerprint,
+                    "scope": "Archive integrity only. No geometry recheck or signature authentication."})
+        return 0
+    except DesignError as exc:
+        print(exc.en, file=sys.stderr)
+    except FileExistsError:
+        print("File exists. Specify an unused output name.", file=sys.stderr)
+    except JobError as exc:
+        print(f"CAD task failed ({exc.code}) {exc.detail}", file=sys.stderr)
+    except (ValueError, OSError):
+        print("Invalid file, unreadable data or unwritable destination.", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("Cancelled.", file=sys.stderr)
+        return 130
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
