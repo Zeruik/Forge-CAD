@@ -354,8 +354,8 @@ def launch(language=None, file=None, private=False, portable=False, *, self_test
     if portable:
         root = Path(sys.executable).resolve().parents[1]
         state = (root if (root / "Forge.portable").is_file() else Path.cwd()) / "user-data"
-    if private or self_test:
-        state = None
+    # Keep project/1 recovery available to a side-by-side 0.1.0 installation.
+    state = None if private or self_test else state / "project-v2"
     window = Workbench(language, file, state)
     if self_test:
         window.setAttribute(Qt.WA_DontShowOnScreen, True)

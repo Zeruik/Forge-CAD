@@ -61,3 +61,27 @@ The graph export command above remains a numeric snapshot.
 Run `python -B tools/graph_acceptance.py --out out/graph --lang zh` for isolated Qt
 offscreen interaction and recovery. Use a fresh directory. 使用全新目录运行此命令可复核
 离屏界面交互及恢复。 [Feature examples / 组合特征样例](Features.md)
+
+### Side-by-side recovery · 并行版本恢复
+
+The development GUI uses a dedicated `project-v2` subdirectory for local sessions
+and the job ledger, including portable mode. To migrate, open a copy of a trusted v1
+project and save to a new name. Keep the original v1 file for use with 0.1.0.
+Opening a v2 project in 0.1.0 is unsupported. Each version clears its own sessions.
+
+开发版 GUI 将恢复文件及任务日志放在单独的 `project-v2` 子目录，便携模式同样隔离。
+迁移时打开可信 v1 工程的副本，另存为新文件，原文件留给 0.1.0。旧版不支持 v2 工程。
+各版本分别清理自己的恢复记录。
+
+```sh
+python -I -B tools/graph_migration.py --out out/migration
+```
+
+Use a new directory and a source Python environment. CI uses a v1-format sample from
+source. On Windows, pass `--old-python` pointing to the trusted 0.1.0 runtime to use
+the installed writer and reader. This checks file migration across separate GUI
+processes. Installer replacement and other products require separate tests.
+
+使用源码环境和新目录。CI 由源码生成 v1 格式样例。Windows 可通过 `--old-python`
+指定受信任的 0.1.0 安装版运行时来创建及回读原文件。此项覆盖不同 GUI 进程间的文件迁移。
+安装程序升级及其他产品的共存须另行验证。
