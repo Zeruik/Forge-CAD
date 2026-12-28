@@ -87,6 +87,8 @@ def metadata(payload_hash=""):
     if len(entries) != 5:
         raise ValueError("Unexpected dependency graph")
     owner = SPEC["authors"][0]
+    release, _, candidate = VERSION.partition("rc")
+    numeric = release + "." + (candidate or "0")
     lines = [
         "using System.Reflection;",
         '[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]',
@@ -97,8 +99,9 @@ def metadata(payload_hash=""):
         f'[assembly: AssemblyDescription("Forge CAD | {owner["email"]}")]',
         f'[assembly: AssemblyCompany("{owner["name"]}")]',
         f'[assembly: AssemblyCopyright("Copyright © 2026 {owner["name"]}")]',
-        f'[assembly: AssemblyVersion("{VERSION}.0")]',
-        f'[assembly: AssemblyFileVersion("{VERSION}.0")]',
+        f'[assembly: AssemblyVersion("{numeric}")]',
+        f'[assembly: AssemblyFileVersion("{numeric}")]',
+        f'[assembly: AssemblyInformationalVersion("{VERSION}")]',
         "internal static class Build {",
         f'  public const string Version = "{VERSION}";',
         f'  public const string RuntimeTree = "{tree["sha256"]}";',
@@ -124,6 +127,8 @@ def build(csc):
                      "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md",
                      "docs/Architecture.md", "docs/Windows.md", "docs/Linux.md", "docs/Rendering.md",
                      "docs/viewport-benchmark.json", "docs/verification.json",
+                     "docs/Graph.md", "docs/Features.md", "examples/relations.json",
+                     "examples/plate.features.json", "examples/case.features.json",
                      "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json"):
             source = ROOT / file
             if source.is_file():

@@ -308,13 +308,15 @@ class Dialogs:
     def forget(self, view):
         confirm = QMessageBox.question(
             view, self.t("Clear local records?", "清除本机记录？"),
-            self.t("Remove both recovery snapshots and the task log? Saved projects stay intact. "
+            self.t("Remove project and feature recovery snapshots and the task log? Saved projects stay intact. "
                    "New builds will start a fresh history.",
-                   "删除两份恢复快照和任务记录？已另存的工程会保留。下次建模会开始新的记录。"),
+                   "删除工程与组合特征的恢复快照和任务记录？已另存的工程会保留。下次建模会开始新的记录。"),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         )
         if confirm == QMessageBox.Yes:
             try:
+                from .feature_history import Checkpoints
+                Checkpoints(self.recovery.root).clear()
                 self.recovery.clear()
                 self.runner.ledger.path.unlink(missing_ok=True)
                 self.runner.ledger.events.clear()

@@ -21,6 +21,8 @@ DOCS = (
     "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md",
     "docs/Architecture.md", "docs/Linux.md", "docs/Rendering.md", "docs/Windows.md",
     "docs/viewport-benchmark.json", "docs/verification.json",
+    "docs/Graph.md", "docs/Features.md", "examples/relations.json",
+    "examples/plate.features.json", "examples/case.features.json",
     "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json",
 )
 

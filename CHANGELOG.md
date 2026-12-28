@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc1 · Unreleased / 未发布
+
+- Linked dimensions, independently rebuilt previews and reversible history. / 联动尺寸、重建预览和可逆历史。
+- Feature editor with array resizing, cut validation, two recovery snapshots and verified ZIP export. / 组合特征、原位修改阵列、切除校验、两代恢复和 ZIP 回读。
+- Separate project-v2 sessions. Keep v1 originals for rollback. / 新版恢复目录独立，请保留旧版工程用于回退。
+
 ## 0.1.0 · 2026-12-27
 
 First public evaluation build by TechABJ. / TechABJ 首个公开评估版本。

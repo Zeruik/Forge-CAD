@@ -1,7 +1,7 @@
 """Transactions for the feature editor. History contains data, never meshes."""
 from dataclasses import dataclass
 from . import catalog, features, graph
-from .projects import decode, encode, sha
+from .projects import atomic_write, decode, encode, read_limited, sha
 
 LIMIT = 320 * 1024
 COUNT = 32
@@ -31,7 +31,7 @@ def derived_case():
     return features.compile_design(doc)["design"]
 
 
-def edit(doc, values):
+def edit(doc, values, *, resize=None):
     result = features.compile_design(doc)["design"]
     changes = {}
     for key, value in values.items():
@@ -47,6 +47,28 @@ def edit(doc, values):
             field.update(mm=catalog.length_mm(value, key), source="manual")
     if changes:
         result["driver"] = graph.edit(result["driver"], changes)
+    if resize is not None:
+        index, columns, rows, pitches = resize
+        items = result["features"]
+        if (type(index) is not int or not 0 <= index < len(items) or items[index]["type"] != "array"
+                or not all(type(n) is int and 1 <= n <= 6 for n in (columns, rows))
+                or not 2 <= columns * rows <= 16):
+            raise features.Conflict("count", "array")
+        item = items[index]
+        item.update(columns=columns, rows=rows, source="manual")
+        fields = result["fields"]
+        for count, prop in ((columns, "pitch_x"), (rows, "pitch_y")):
+            if count == 1:
+                item.pop(prop, None)
+            elif prop not in item:
+                # Reactivating a singleton axis creates a fresh local dimension.
+                n = 1
+                while f"{prop}_{n}" in fields:
+                    n += 1
+                name = f"{prop}_{n}"
+                fields[name] = {"mm": catalog.length_mm(pitches.get(prop), prop), "source": "manual"}
+                item[prop] = name
+        prune(result)
     return features.compile_design(result)["design"]
 
 
@@ -111,11 +133,15 @@ def remove(doc, index):
     del items[index]
     if item["type"] == "pocket":
         del items[index - 1]
-    used = {f[k] for f in items for k in DIMENSIONS if k in f}
+    prune(result)
+    return features.compile_design(result)["design"]
+
+
+def prune(result):
+    used = {f[k] for f in result["features"] for k in DIMENSIONS if k in f}
     result["fields"] = {k: v for k, v in result["fields"].items() if k in used}
     if not any("driver" in v for v in result["fields"].values()):
         result.pop("driver", None)
-    return features.compile_design(result)["design"]
 
 
 @dataclass(frozen=True)
@@ -162,3 +188,39 @@ class History:
                 or sha(encode(obj)) != digest):
             reject("Invalid feature history or checksum.", "特征历史或校验值无效。")
         return cls(tuple(features.dumps(row) for row in rows), index)
+
+
+class Checkpoints:
+    """Only called with the workbench session lock. Never persist a preview."""
+
+    def __init__(self, root):
+        self.latest = root / "features.current.json"
+        self.previous = root / "features.previous.json"
+
+    def read(self):
+        damaged = False
+        for path in (self.latest, self.previous):
+            try:
+                if path.is_symlink():
+                    raise ValueError()
+                if not path.exists():
+                    continue
+                return History.unpack(read_limited(path, LIMIT)), damaged
+            except (OSError, ValueError):
+                damaged = True
+        return None, damaged
+
+    def update(self, current):
+        data = current.pack()
+        if History.unpack(data) != current:
+            reject("History validation failed.", "历史校验失败。")
+        previous, damaged = self.read()
+        if not damaged and previous is not None:
+            if previous == current:
+                return
+            atomic_write(self.previous, previous.pack(), replace=True)
+        atomic_write(self.latest, data, replace=True)
+
+    def clear(self):
+        for path in (self.latest, self.previous):
+            path.unlink(missing_ok=True)

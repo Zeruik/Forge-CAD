@@ -1,0 +1,117 @@
+"""Exercise a real 0.1.0 → candidate → 0.1.0 switch in fresh isolated prefixes."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tomllib
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+WIN = sys.platform == "win32"
+CURRENT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]["version"]
+OLD = "0.1.0"
+SUFFIX = "Setup-x64.exe" if WIN else "Linux-x86_64.tar.gz"
+PIN = ("d365491b3390cb2c23f53a03ae982e224f1729e735850845d9911bbc89db9f06" if WIN else
+       "91d9e28f71e08a3dc401a3764664f921f04e57d4af12ab612afcf698f54a1769")
+
+
+def require(ok, stage):
+    if not ok:
+        raise RuntimeError(stage)
+
+
+def exercise(out, cache, fetch):
+    require(sys.platform in ("win32", "linux") and CURRENT != OLD, "Unsupported setup")
+    out.mkdir(parents=True)
+    home = out / "home"
+    home.mkdir()
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "OMP_NUM_THREADS": "1",
+           "OPENBLAS_NUM_THREADS": "1", "PYTHONUTF8": "1"}
+    for name in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "TMPDIR", "TEMP", "TMP",
+                 "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
+        env[name] = str(home)
+    records = []
+
+    def run(stage, *args, expected=0):
+        job = subprocess.run(args, cwd=out, env=env, timeout=480, capture_output=True,
+                             creationflags=subprocess.CREATE_NO_WINDOW if WIN else 0)
+        records.append({"stage": stage, "code": job.returncode, "expected": expected})
+        (out / "steps.json").write_text(json.dumps(records, indent=2), encoding="utf8")
+        print(stage, job.returncode, flush=True)
+        require(job.returncode == expected, stage)
+        return job.stdout
+
+    def install(version):
+        filename = f"Forge-{version}-{SUFFIX}"
+        setup = ROOT / "dist" / filename
+        if version == OLD:
+            if fetch:
+                require(os.environ.get("GITHUB_ACTIONS") == "true", "Use the checked local asset outside CI")
+                setup = out / filename
+                url = "https://github.com/Zeruik/Forge-CAD/releases/download/v0.1.0/" + filename
+                with urllib.request.urlopen(url, timeout=60) as response:
+                    data = response.read(2 << 20)
+                require(sha256(data).hexdigest() == PIN, "Published asset mismatch")
+                setup.write_bytes(data)
+            require(sha256(setup.read_bytes()).hexdigest() == PIN, "Untrusted baseline")
+        print(version, sha256(setup.read_bytes()).hexdigest(), flush=True)
+        dest = out / ("版本 " + version)
+        py = [sys.executable, "-I", "-B"]
+        if WIN:
+            run("install " + version, setup, "--quiet", "--portable", "--target", dest, "--offline", cache)
+            cli = [dest / "runtime/python.exe", "-I", "-B", "-X", "utf8", "-m", "forge"]
+            launch = [dest / "Forge.exe", "--self-test"]
+            verify, remove = [setup, "--verify", dest], [setup, "--remove", dest]
+        else:
+            folder = out / version
+            folder.mkdir()
+            with tarfile.open(setup) as archive:
+                archive.extractall(folder, filter="data")
+            installer = folder / filename.removesuffix(".tar.gz") / "install.py"
+            run("install " + version, *py, installer, "install", "--prefix", dest, "--wheelhouse", cache)
+            cli = [dest / "bin/forge-cad"]
+            launch = [*cli, "gui", "--self-test"]
+            verify = [*py, dest / "manage.py", "verify"]
+            remove = [*py, dest / "manage.py", "uninstall"]
+        run("verify " + version, *verify)
+        require(run("version " + version, *cli, "--version").strip() == ("Forge " + version).encode(), "Version")
+        run("launch " + version, *launch)
+        return dest, cli, launch, verify, remove
+
+    old, first, start, verify, remove = install(OLD)
+    project = out / "original.zip"
+    run("baseline export", *first, "build", ROOT / "examples/bracket.json", "-o", project)
+    original = sha256(project.read_bytes()).hexdigest()
+    current, cli, _, _, uninstall = install(CURRENT)
+    run("inspect baseline", *cli, "check", project)
+    if WIN:
+        run("refuse foreign uninstall", uninstall[0], "--remove", old, expected=4)
+        run("refuse newer uninstall", remove[0], "--remove", current, expected=4)
+    sentinel = current / "keep.json"
+    sentinel.write_bytes(b'{"user":"synthetic"}')
+    result = out / "features.zip"
+    run("feature build", *cli, "features", "build", ROOT / "examples/case.features.json", "-o", result)
+    run("feature integrity", *cli, "features", "check", result)
+    changed = sha256(result.read_bytes()).hexdigest()
+    run("remove candidate", *uninstall)
+    require(not cli[0].exists() and sentinel.read_bytes() == b'{"user":"synthetic"}', "User file preservation")
+    run("verify prior installation", *verify)
+    run("rollback startup", *start)
+    run("rollback read", *first, "check", project)
+    run("remove baseline", *remove)
+    require(not first[0].exists() and sha256(project.read_bytes()).hexdigest() == original
+            and sha256(result.read_bytes()).hexdigest() == changed, "Rollback file integrity")
+    print("PASS side-by-side switch and rollback", original, changed)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--cache", type=Path, required=True)
+    parser.add_argument("--fetch-baseline", action="store_true")
+    args = parser.parse_args()
+    exercise(args.out.resolve(), args.cache.resolve(strict=True), args.fetch_baseline)

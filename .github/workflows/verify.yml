@@ -91,3 +91,10 @@ jobs:
           python -I -B tools/cache_runtime.py dist/packages
           if ($LASTEXITCODE -ne 0) { throw "Runtime cache failed" }
           python -I -B tools/windows_acceptance.py --out (Join-Path $env:RUNNER_TEMP 'fg') --cache dist/packages
+      - name: Side-by-side upgrade and rollback with pinned 0.1.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache=wheelhouse
+          if [[ "$RUNNER_OS" == "Windows" ]]; then cache=dist/packages; fi
+          python -I -B tools/upgrade_acceptance.py --cache "$cache" --out "$RUNNER_TEMP/fg-switch" --fetch-baseline

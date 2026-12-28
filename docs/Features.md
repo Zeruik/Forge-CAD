@@ -3,7 +3,7 @@
 Source preview on `next/engineering-ir`. The 0.1.0 installer does not include this editor.
 开发分支源码预览，0.1.0 安装包不包含此编辑器。
 
-![Feature editor with a linked four-hole array and an extra hole / 四孔阵列与独立孔](images/feature-editor.png)
+![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
 Run `python -m forge gui` and choose **Feature editor** below the part library.
 The editor uses a separate document. The workbench part stays open. Use **Open**
@@ -12,7 +12,8 @@ inside this editor for a feature JSON file or a saved feature history.
 运行 `python -m forge gui`，在零件库下选择 **组合特征**。特征编辑器使用独立文档，
 原工作台零件保持打开。请从编辑器内 **打开** 特征 JSON 或保存过的特征历史。
 
-1. Choose **Case**. Click the inner sketch (`inside`) and set `thickness` to `0.4 cm`.
+1. Choose **Case**. Set the mount array X count to 3 and X pitch to `4 cm`. Keep the preview.
+   Click the inner sketch (`inside`) and set `thickness` to `0.4 cm`.
    Rebuild and compare the volume and the STEP/STL readbacks. Cancel restores the last
    confirmed solid. Repeat and keep the revision. Height becomes 50 mm and the shared
    X/Y offset becomes 16 mm. Select the array to see its driving formula.
@@ -21,34 +22,51 @@ inside this editor for a feature JSON file or a saved feature history.
    select its operation. Undo and redo rebuild the requested revision.
 3. **Save as** writes up to 32 revisions to a new JSON file. **Export ZIP** contains
    only the active feature document, STEP, STL and receipt. Use a new filename.
-   This editor has no automatic recovery. Save before closing.
+   Save an independent copy before changing documents.
 
-1. 选择 **壳体**，点选内侧草图 `inside`，把 `thickness` 改为 `0.4 cm`。重建后
+1. 选择 **壳体**，将 mount 的 X 数量改为 3、X 孔距改为 `4 cm`，保留预览。
+   点选内侧草图 `inside`，把 `thickness` 改为 `0.4 cm`。重建后
    比较前后体积和 STEP/STL 回读。取消会恢复最后确认的实体。再次修改并保留版本，
    高度变为 50 mm，X/Y 共用偏移变为 16 mm。选中孔阵列可查看驱动公式。
 2. 选中 `well`，增加一个直径 4 mm 的中心孔并保留版本。重复添加同位置的孔会被拒绝。
    俯视图便于检查孔位，点选模型表面可反查特征。撤销和重做都会重新建模。
 3. **另存为** 将最多 32 个版本写入新的 JSON 文件。**导出 ZIP** 只保存当前特征文档、
-   STEP、STL 和收据。使用新文件名。特征编辑器没有自动恢复，请在关闭前保存。
+   STEP、STL 和收据。使用新文件名。切换工程前请另存独立副本。
 
 Only ƒ fields accept driver formulas. Clear a formula to freeze its value. Hole
 coordinates are absolute from the lower-left corner of the stock. Initial positions
 use the selected target. Existing cuts or thin walls can still prevent a new cut.
-Array counts are set during creation. Remove and recreate the array to change counts.
+Edit X and Y counts directly. An axis with a count of one needs no pitch.
+When expanding that axis, enter a new pitch. Each axis supports 1–6 positions,
+each array requires two or more holes and the whole part allows up to 16 holes.
 
 仅 ƒ 字段支持驱动公式。清空公式可冻结已求解值。孔位从基体左下角计算绝对坐标，
-初始值按所选目标区域生成。已有切除或薄壁仍可能导致冲突。阵列数量在创建时指定，
-若需改变数量，请移除后重新创建阵列。
+初始值按所选目标区域生成。已有切除或薄壁仍可能导致冲突。可以直接修改 X 与 Y 数量。
+单排方向无需孔距，再扩展时需输入新孔距。每轴 1 至 6 个位置，每组至少两个孔，全件最多 16 孔。
+
+## Recovery · 恢复
+
+After a confirmed edit, undo, redo or explicit document switch, the editor keeps two
+local generations. Drafts and unconfirmed previews never replace them. Reopening the
+editor rebuilds the active revision and retains the redo cursor. If the latest file
+is invalid, review the fallback and save it separately. Private and secondary
+windows without a session lock have no checkpoints. **Tasks → Clear local history** also clears
+these snapshots. Recovery files are local and unencrypted.
+
+确认修改、撤销、重做或明确切换文档后，编辑器保留两代本地快照。草稿和未确认的预览不会写入。
+重新进入时会重建当前版本并保留重做位置。最新文件无效时，请核对回退内容并另存。
+隐私模式和未取得会话锁的并发窗口不写快照。**任务记录 → 清除本机恢复记录** 亦会清除这些快照。
+恢复文件在本地以明文保存。
 
 ## Reproduce · 复现
 
 `python -I -B tools/feature_acceptance.py --out out/features --lang zh` exercises
-native Qt widgets offscreen with a fresh folder. On Windows, the five-hole case
-above measured 108804.672588 mm³ in STEP and 108804.906854 mm³ in STL (1728 facets)
+native Qt widgets offscreen with a fresh folder. On Windows, the seven-hole case
+above measured 108704.141623 mm³ in STEP and 108704.469611 mm³ in STL (2408 facets)
 using Gmsh 5.0.0. The CLI commands below use the original four-hole example.
 
-上述命令使用全新目录进行 Qt 原生控件离屏交互。Windows 上的五孔壳体用 Gmsh 5.0.0
-回读得到 STEP 体积 108804.672588 mm³、STL 体积 108804.906854 mm³，网格共 1728 面。
+上述命令使用全新目录进行 Qt 原生控件离屏交互。Windows 上的七孔壳体用 Gmsh 5.0.0
+回读得到 STEP 体积 108704.141623 mm³、STL 体积 108704.469611 mm³，网格共 2408 面。
 下方命令行示例使用原始四孔壳体。
 
 
@@ -86,5 +104,5 @@ No load, fit or hardware safety tests. 独立进程回读，两种 STEP 读取�
 
 | Sample / 样例 | STEP mm³ | STL mm³ | Facets / 三角面 |
 | --- | ---: | ---: | ---: |
-| Plate / 夹具板 | 58577.522204 | 58578.401110 | 1728 |
+| Plate / 夹具板 | 58577.522204 | 58578.401110 | 2408 |
 | Case / 壳体 | 71717.203553 | 71717.344094 | 1388 |

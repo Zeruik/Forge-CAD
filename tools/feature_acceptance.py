@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import subprocess
 import time
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -10,10 +11,17 @@ sys.stderr.reconfigure(encoding='utf-8')
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--lang", choices=["zh", "en"], default="en")
+parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 args = parser.parse_args()
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 out = args.out.resolve()
-out.mkdir(parents=True)
+if not args.interrupt:
+    out.mkdir(parents=True)
+    child = subprocess.run([sys.executable, "-I", "-B", Path(__file__).resolve(), "--out", out,
+                            "--lang", args.lang, "--interrupt"], timeout=400)
+    assert child.returncode == 73, child.returncode
+elif not out.is_dir():
+    raise ValueError("Use a fresh test folder")
 os.chdir(out)
 for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "TMPDIR", "TMP", "TEMP",
             "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
@@ -97,11 +105,25 @@ def file_action(key, name):
     def respond():
         modal = app.activeModalWidget()
         assert isinstance(modal, QFileDialog)
-        modal.setDirectory(str(out))
+        if Path(modal.directory().absolutePath()).resolve() != out:
+            modal.setDirectory(str(out))
+        wait(lambda: Path(modal.directory().absolutePath()).resolve() == out)
+        if key == "load":
+            from PySide6.QtWidgets import QFileSystemModel
+            model = modal.findChild(QFileSystemModel)
+            if model:
+                wait(lambda: model.index(str(out / name)).isValid())
         field = modal.findChild(QLineEdit, "fileNameEdit")
         type_into(field, name)
         box = modal.findChild(QDialogButtonBox)
-        click(box.button(QDialogButtonBox.Open if key == "load" else QDialogButtonBox.Save))
+        action = box.button(QDialogButtonBox.Open if key == "load" else QDialogButtonBox.Save)
+        deadline = time.monotonic() + 7
+        while not action.isEnabled() and time.monotonic() < deadline:
+            QTest.qWait(80)
+            if field.text() != name:
+                type_into(field, name)
+        assert action.isEnabled() and field.text() == name, (key, name, field.text())
+        click(action)
 
     def abort():
         modal = app.activeModalWidget()
@@ -112,7 +134,7 @@ def file_action(key, name):
         modal = app.activeModalWidget()
         if modal:
             modal.setProperty("probe", name)
-        QTimer.singleShot(10000, abort)
+        QTimer.singleShot(30000, abort)
         respond()
 
     QTimer.singleShot(220, drive)
@@ -130,6 +152,37 @@ try:
     assert isinstance(editor, Editor)
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
+    state_file = out / "state/features.current.json"
+    if args.interrupt:
+        assert not state_file.exists()
+        select(4)
+        pitch = editor.inputs["pitch_x"][0]
+        click(editor.counts[0])
+        QTest.keyClick(editor.counts[0], Qt.Key_Up)
+        for value in ("92", "3 mm"):
+            type_into(pitch, value)
+            command(editor.build)
+            assert not editor.preview and not state_file.exists()
+            print("REJECT", editor.notice.text(), flush=True)
+        type_into(pitch, "4 cm")
+        preview(True)
+        assert editor.product.metrics["bore_count"] == 6
+        assert History.unpack(state_file.read_bytes()) == editor.timeline
+        select(4)
+        QTest.keyClick(editor.counts[0], Qt.Key_Down)
+        command(editor.build)
+        assert editor.preview and editor.preview[1].metrics["bore_count"] == 4
+        assert History.unpack(state_file.read_bytes()) == editor.timeline
+        # Abruptly exit only this isolated test process while a preview is uncommitted.
+        window.runner.close()
+        os._exit(73)
+    assert editor.timeline.cursor == 1 and editor.product.metrics["bore_count"] == 6
+    assert History.unpack(state_file.read_bytes()) == editor.timeline
+    print("PASS process recovery without adopting preview", flush=True)
+    command(editor.tools["undo"])
+    assert editor.product.metrics["bore_count"] == 4
+    command(editor.tools["redo"])
+    assert editor.product.metrics["bore_count"] == 6
     original = editor.timeline
     click(editor.views["top"])
     QTest.mouseClick(editor.viewer, Qt.LeftButton, Qt.NoModifier, editor.viewer.rect().center())
@@ -147,7 +200,7 @@ try:
         print("REJECT", editor.notice.text(), flush=True)
     type_into(field, "0.4 cm")
     preview(False)
-    assert editor.timeline == original
+    assert editor.timeline == original == History.unpack(state_file.read_bytes())
     select(2)
     type_into(editor.inputs["thickness"][0], "0.4 cm")
     preview(True)
@@ -161,7 +214,7 @@ try:
     assert editor.target.currentText() == "well"
     preview(True)
     drilled = editor.timeline
-    assert editor.product.metrics["bore_count"] == 5
+    assert editor.product.metrics["bore_count"] == 7
     click(editor.adds[1])
     command(editor.build)
     assert editor.timeline == drilled and not editor.preview and not editor.pending

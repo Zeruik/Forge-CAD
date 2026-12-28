@@ -109,10 +109,20 @@ class Editor(QDialog):
         layout.addWidget(self.metrics)
         layout.addWidget(self.notice)
         self.mode = ""
-        self.start(history.History.first(history.derived_case()), "new")
+        self.array_counts = None
+        self.new_pitches = {}
+        self.recovery = history.Checkpoints(parent.recovery.root) if parent.recovery else None
+        latest, self.damaged = self.recovery.read() if self.recovery else (None, False)
+        self.persisted = None
+        if latest is not None:
+            self.start(latest, "recover")
+        else:
+            self.start(history.History.first(history.derived_case()), "initial")
 
     def dirty(self):
-        return bool(self.mode or any(e.text().strip() != initial for e, initial in self.inputs.values()))
+        resized = self.array_counts and self.array_counts != tuple(spin.value() for spin in self.counts)
+        return bool(self.mode or resized or any(
+            e.text().strip() != initial for e, initial in self.inputs.values()))
 
     def sync(self, *_):
         busy = self.pending is not None
@@ -148,7 +158,7 @@ class Editor(QDialog):
     def reject(self):
         if self.pending or self.preview or self.dirty():
             self.reset()
-        elif self.discard_ok():
+        elif self.persisted == self.timeline or self.discard_ok():
             super().reject()
 
     def new(self, doc):
@@ -194,9 +204,17 @@ class Editor(QDialog):
             self.notice.setText(self.t("Verified preview · keep or cancel", "已核验预览 · 保留或取消"))
             self.sync()
         else:
-            if action in ("new", "open"):
+            if action in ("initial", "new", "open"):
                 self.saved = timeline
             self.show_revision(timeline, product, focus)
+            if action == "recover":
+                self.persisted = timeline
+                self.notice.setText(self.t("Feature session restored and checked.", "已恢复并核验组合特征。"))
+            elif action != "initial":
+                self.checkpoint()
+            if self.damaged and action in ("initial", "recover"):
+                self.notice.setText(self.t("Damaged checkpoint. Review history before editing.",
+                                           "恢复快照受损，请在修改前核对历史。"))
 
     def error(self, exc):
         if isinstance(exc, catalog.DesignError):
@@ -219,6 +237,18 @@ class Editor(QDialog):
         args = self.preview
         self.preview = None
         self.show_revision(*args)
+        self.checkpoint()
+
+    def checkpoint(self):
+        if not self.recovery:
+            return
+        try:
+            self.recovery.update(self.timeline)
+            self.persisted = self.timeline
+        except (ValueError, OSError):
+            self.persisted = None
+            self.notice.setText(self.t("Automatic recovery write failed. Save a new JSON file.",
+                                       "自动恢复写入失败，请手动另存 JSON 文件。"))
 
     def show_revision(self, timeline, product, focus):
         refit = self.timeline is None or timeline == self.saved and len(timeline.revisions) == 1
@@ -278,6 +308,8 @@ class Editor(QDialog):
     def empty(self):
         self.inputs = {}
         self.mode = ""
+        self.array_counts = None
+        self.new_pitches = {}
         clear(self.form)
         self.scroll.verticalScrollBar().setValue(0)
 
@@ -306,7 +338,8 @@ class Editor(QDialog):
             if attr in item:
                 self.form.addWidget(label(self.t("Reference", "引用") + "   " + item[attr], "hint"))
         if item["type"] == "array":
-            self.form.addWidget(label(f"{item['columns']} × {item['rows']}", "section"))
+            self.array_counts = (item["columns"], item["rows"])
+            self.count_controls(self.array_counts)
         for prop in history.DIMENSIONS:
             if prop not in item or item[prop] in self.inputs:
                 continue
@@ -319,10 +352,50 @@ class Editor(QDialog):
             self.field(prop, name, "=" + expr if expr else numeric, shared)
             if driver:
                 self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+        if self.array_counts:
+            for prop in ("pitch_x", "pitch_y"):
+                if prop not in item:
+                    field = QLineEdit()
+                    field.setObjectName("new_" + prop)
+                    field.setPlaceholderText(self.t("New " + prop + " (mm)", "新" + FIELDS[prop] + " (mm)"))
+                    field.setMinimumHeight(30)
+                    self.new_pitches[prop] = field
+                    self.form.addWidget(field)
+            self.axes()
         self.form.addWidget(label(self.t("Lengths in mm · units such as 2 cm accepted. ƒ fields accept formulas. Clear a formula to freeze.",
                                           "默认毫米，可输入 2 cm。ƒ 字段可用公式，清空公式冻结尺寸。"), "small", wrap=True))
         self.form.addStretch()
         self.notice.setText(self.t("Select a feature or click a face.", "选择特征或点选模型表面。"))
+        self.sync()
+
+    def count_controls(self, values):
+        self.counts = []
+        row = QHBoxLayout()
+        for axis, value in zip(("X", "Y"), values):
+            row.addWidget(label(axis, "small"))
+            count = QSpinBox()
+            count.setRange(1, 6)
+            count.setValue(value)
+            count.setObjectName("count" + axis)
+            count.setAccessibleName(self.t(axis + " count", axis + " 数量"))
+            count.setKeyboardTracking(True)
+            count.valueChanged.connect(self.axes)
+            self.counts.append(count)
+            row.addWidget(count)
+        self.form.addLayout(row)
+
+    def axes(self, *_):
+        item = self.selected() if self.array_counts else {}
+        for spin, prop in zip(self.counts, ("pitch_x", "pitch_y")):
+            active = spin.value() > 1
+            if prop in self.new_pitches:
+                self.new_pitches[prop].setVisible(active)
+            name = item.get(prop, prop)
+            if name in self.inputs and (self.mode or list(item.values()).count(name) == 1):
+                field, original = self.inputs[name]
+                if not active and field.text() != original:
+                    field.setText(original)
+                field.setEnabled(active)
         self.sync()
 
     def add(self, kind):
@@ -344,17 +417,7 @@ class Editor(QDialog):
             fields = history.suggested_cut(self.timeline.current, self.target.currentText(), kind == "array")
             self.target.currentTextChanged.connect(self.retarget)
             if kind == "array":
-                self.counts = []
-                row = QHBoxLayout()
-                for axis in ("X", "Y"):
-                    row.addWidget(label(axis, "small"))
-                    count = QSpinBox()
-                    count.setRange(1, 6)
-                    count.setValue(2)
-                    count.setObjectName("count" + axis)
-                    self.counts.append(count)
-                    row.addWidget(count)
-                self.form.addLayout(row)
+                self.count_controls((2, 2))
         for key, value in fields.items():
             self.field(key, key, str(value))
         self.form.addStretch()
@@ -382,7 +445,13 @@ class Editor(QDialog):
                     text = e.text().strip()
                     if text != old:
                         changes[key] = None if not text and old.startswith("=") else text
-                result = history.edit(doc, changes)
+                resize = None
+                if self.array_counts:
+                    counts = tuple(spin.value() for spin in self.counts)
+                    if counts != self.array_counts:
+                        pitches = {prop: field.text().strip() for prop, field in self.new_pitches.items()}
+                        resize = (self.tree.currentRow(), *counts, pitches)
+                result = history.edit(doc, changes, resize=resize)
                 focus = self.selected()["id"]
             self.start(self.timeline.change(result), "preview", focus)
         except catalog.DesignError as exc:
