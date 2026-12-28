@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc2 · Release candidate / 候选版
+
+- Array conflicts show the pitch range and focus the input. / 阵列冲突显示孔距范围并定位输入框。
+- Offline checks list missing dependencies. Windows cache downloads validate resumed responses. / 离线检查列出缺包，Windows 缓存工具校验续传响应。
+- Install alongside RC1 or 0.1.0 in a fresh directory. Keep original files. Screenshots from earlier previews illustrate unchanged controls. / 请用新目录并行安装并保留原文件。未变化的操作沿用早期预览版实拍截图。
+
 ## 0.2.0rc1 · Release candidate / 候选版
 
 - Linked dimensions, independently rebuilt previews and reversible history. / 联动尺寸、重建预览和可逆历史。
