@@ -1,0 +1,6 @@
+{
+  "length": "11 cm",
+  "spacing": "=length-4*hole",
+  "width": "=length/2+0.5 cm",
+  "height": "=width+2 mm"
+}

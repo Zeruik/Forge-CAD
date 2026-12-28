@@ -38,6 +38,8 @@ def main(argv=None):
     build.add_argument("-o", "--out", type=Path, required=True, help="new .zip, .step, .stl or .json")
     check = commands.add_parser("check", help="check bundle file digests without extraction")
     check.add_argument("file", type=Path)
+    from . import graph_cli
+    graph_cli.register(commands)
     args = parser.parse_args(argv)
     try:
         if args.command in (None, "gui"):
@@ -45,7 +47,9 @@ def main(argv=None):
             return launch(getattr(args, "language", None), getattr(args, "file", None),
                           getattr(args, "private", False), getattr(args, "portable", False),
                           self_test=getattr(args, "self_test", False))
-        if args.command == "plugins":
+        if args.command == "graph":
+            _print(graph_cli.run(args))
+        elif args.command == "plugins":
             _print({"plugins": manifest()})
         elif args.command == "plan":
             from .intent import parse
