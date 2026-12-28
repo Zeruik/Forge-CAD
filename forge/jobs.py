@@ -178,7 +178,7 @@ class Runner:
             if not reply.is_file():
                 if self._child.poll() is not None:
                     raise JobError("crashed")
-                if self.elapsed_ms > 1000 * self.timeout:
+                if time.monotonic() - self._started >= self.timeout:
                     raise JobError("timeout")
                 return None
             status = decode(read_limited(reply, DESIGN_LIMIT))

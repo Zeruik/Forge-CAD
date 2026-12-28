@@ -89,9 +89,10 @@ class JobTests(TestCase):
         self.assertEqual(worker.ledger.events[-1]["state"], "cancelled")
         worker.timeout = 0
         worker.start(self.part)
-        time.sleep(0.005)
-        with self.assertRaisesRegex(JobError, "timeout"):
-            worker.poll()
+        # Windows can return the same monotonic tick after a short sleep.
+        with mock.patch("forge.jobs.time.monotonic", return_value=worker._started):
+            with self.assertRaisesRegex(JobError, "timeout"):
+                worker.poll()
         worker.timeout = 150
         worker.start(self.part)
         worker._child.kill()
