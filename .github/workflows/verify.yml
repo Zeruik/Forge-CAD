@@ -34,6 +34,11 @@ jobs:
         with:
           python-version: "3.12"
           architecture: x64
+      - name: Provide Qt platform libraries and Chinese glyphs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libxkbcommon0 fonts-noto-cjk
       - name: Get locked runtime wheels
         run: |
           python -m pip download --only-binary=:all: --require-hashes --dest wheelhouse -r requirements.lock
