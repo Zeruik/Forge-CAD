@@ -53,8 +53,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -B tools/graph_acceptance.py --out out/graph
-          python -I -B tools/feature_acceptance.py --out out/features
           python -I -B tools/graph_migration.py --out out/migration
           python -B -m forge features build examples/plate.features.json -o out/plate.zip
           python -B -m forge features check out/plate.zip

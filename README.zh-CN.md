@@ -4,7 +4,7 @@
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**开发候选版，尚未发布。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+**[0.2.0rc1 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc1)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
 
 ![Forge 中已核验的 L 形支架、尺寸标签、特征树和参数栏](docs/images/bracket-zh.png)
 

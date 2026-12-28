@@ -1,6 +1,6 @@
 # Forge · Changes / 版本记录
 
-## 0.2.0rc1 · Unreleased / 未发布
+## 0.2.0rc1 · Release candidate / 候选版
 
 - Linked dimensions, independently rebuilt previews and reversible history. / 联动尺寸、重建预览和可逆历史。
 - Feature editor with array resizing, cut validation, two recovery snapshots and verified ZIP export. / 组合特征、原位修改阵列、切除校验、两代恢复和 ZIP 回读。

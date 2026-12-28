@@ -12,13 +12,20 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
+parser.add_argument("--installed", type=Path)
 args = parser.parse_args()
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(base))
+if args.installed:
+    import forge
+    assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
+    print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
 if not args.interrupt:
     out.mkdir(parents=True)
     child = subprocess.run([sys.executable, "-I", "-B", Path(__file__).resolve(), "--out", out,
-                            "--lang", args.lang, "--interrupt"], timeout=400)
+                            "--lang", args.lang, "--interrupt",
+                            *(["--installed", base] if args.installed else [])], timeout=400)
     assert child.returncode == 73, child.returncode
 elif not out.is_dir():
     raise ValueError("Use a fresh test folder")

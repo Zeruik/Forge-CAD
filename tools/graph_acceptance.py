@@ -9,10 +9,16 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--lang", choices=("zh", "en"), default="zh")
+parser.add_argument("--installed", type=Path)
 args = parser.parse_args()
 out = args.out.resolve()
 out.mkdir(parents=True)
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(base))
+if args.installed:
+    import forge
+    assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
+    print("Installed Forge", forge.__version__, flush=True)
 os.chdir(out)
 for key in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
             "XDG_CACHE_HOME", "TEMP", "TMP", "TMPDIR"):

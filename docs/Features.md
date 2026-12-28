@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Source preview on `next/engineering-ir`. The 0.1.0 installer does not include this editor.
-开发分支源码预览，0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc1. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc1，0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 

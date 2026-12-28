@@ -20,6 +20,37 @@ class JobTests(TestCase):
         self.addCleanup(self.runner.close)
         self.part = design("bracket")
 
+    def test_delayed_exit_defers_cleanup_without_losing_ownership(self):
+        from subprocess import TimeoutExpired
+        from threading import Event
+        release = Event()
+        child = mock.Mock()
+        child.poll.return_value = None
+
+        def wait(timeout=None):
+            if timeout is not None:
+                raise TimeoutExpired("worker", timeout)
+            release.wait(10)
+
+        child.wait.side_effect = wait
+        self.runner._child = child
+        self.runner._work = TemporaryDirectory(dir=self.root)
+        folder = Path(self.runner._work.name)
+        try:
+            self.runner.close()
+            child.kill.assert_called_once()
+            self.assertTrue(folder.exists())
+            child.stdin.close.assert_not_called()
+            with self.assertRaises(JobError):
+                self.runner.start(self.part)
+            self.assertFalse(self.runner.busy)
+        finally:
+            release.set()
+        self.runner._draining.join(5)
+        child.stdin.close.assert_called_once()
+        self.assertFalse(folder.exists())
+        self.assertTrue(self.root.exists())
+
     def result_ready(self):
         folder = Path(self.runner._work.name)
         key = self.runner._id

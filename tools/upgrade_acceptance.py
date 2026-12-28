@@ -88,6 +88,13 @@ def exercise(out, cache, fetch):
     original = sha256(project.read_bytes()).hexdigest()
     current, cli, _, _, uninstall = install(CURRENT)
     run("inspect baseline", *cli, "check", project)
+    python = cli[0] if WIN else sys.executable
+    packages = current / ("app" if WIN else "packages")
+    for test in ("graph", "feature"):
+        output = run("installed GUI " + test, python, "-I", "-B", "-X", "utf8",
+                     ROOT / "tools" / (test + "_acceptance.py"), "--installed", packages,
+                     "--out", out / test)
+        require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
     if WIN:
         run("refuse foreign uninstall", uninstall[0], "--remove", old, expected=4)
         run("refuse newer uninstall", remove[0], "--remove", current, expected=4)

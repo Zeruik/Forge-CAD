@@ -8,6 +8,7 @@ import sysconfig
 import sys
 import tempfile
 import time
+from threading import Thread
 import uuid
 from collections import deque
 from dataclasses import dataclass
@@ -112,6 +113,7 @@ class Runner:
         self._child = None
         self._work = None
         self._id = None
+        self._draining = None
         self._started = 0.0
         self._fingerprint = ""
         self._read_attempts = 0
@@ -129,6 +131,8 @@ class Runner:
         if not self._retire and self._child is not None and self._child.poll() is None:
             return
         self._stop()
+        if self._child is not None or (self._draining is not None and self._draining.is_alive()):
+            raise OSError("Previous CAD worker is still exiting")
         self._retire = False
         self._work = tempfile.TemporaryDirectory(prefix="forge-cad-", ignore_cleanup_errors=True)
         env = child_environment(self._work.name)
@@ -224,19 +228,35 @@ class Runner:
         if self.busy:
             self._fail("cancelled")
 
-    def _stop(self):
-        if self._child is not None:
-            if self._child.poll() is None:
-                self._child.kill()
-            self._child.wait(timeout=5)
+    @staticmethod
+    def _release(child, work):
+        if child is not None:
+            child.wait()
             try:
-                self._child.stdin.close()
-            except BrokenPipeError:
+                child.stdin.close()
+            except OSError:
                 pass
-            self._child = None
-        if self._work is not None:
-            self._work.cleanup()
-            self._work = None
+        if work is not None:
+            work.cleanup()
+
+    def _stop(self):
+        child, work = self._child, self._work
+        self._child = self._work = None
+        if child is not None and child.poll() is None:
+            child.kill()
+            try:
+                child.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                # A slow filesystem can delay even a killed worker. Keep its
+                # own directory alive until exit without blocking Qt.
+                self._draining = Thread(target=self._release, args=(child, work), daemon=True)
+                try:
+                    self._draining.start()
+                except RuntimeError:
+                    self._child, self._work = child, work
+                    self._draining = None
+                return
+        self._release(child, work)
 
     def close(self):
         self.cancel()
