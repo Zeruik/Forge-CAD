@@ -48,6 +48,10 @@ def main(argv=None):
     binding.add_argument("--center-hole", metavar="ID", help="plan/build: bind both axes to host center")
     binding.add_argument("--move-pocket", nargs=3, metavar=("ID", "X", "Y"),
                          help="plan/build only: move pocket and its holes to absolute X Y")
+    binding.add_argument("--release-pocket", metavar="ID",
+                         help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
+    binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
+                         help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
     features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for a compatibility copy")
     args = parser.parse_args(argv)
     try:
@@ -58,7 +62,8 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
-            _print(execute(args.action, args.file, args.out, move=args.move_pocket, center=args.center_hole))
+            _print(execute(args.action, args.file, args.out, move=args.move_pocket, center=args.center_hole,
+                           release=args.release_pocket, adopt=args.adopt_pocket))
         elif args.command == "graph":
             _print(graph_cli.run(args))
         elif args.command == "plugins":

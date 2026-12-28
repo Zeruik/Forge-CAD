@@ -257,3 +257,78 @@ prove the geometry of a substituted STEP file. Rebuild from a trusted design to 
 
 组合特征 ZIP 会按求解结果核对操作序列、约束、尺寸、孔数，并比对 STL 文件的面数。
 这些检查不能认证文件来源，也不能证明被替换的 STEP 几何正确。验证几何请从可信设计重建。
+
+## Replace a fixture pocket and keep the holes · 更换凹腔并保留孔位
+
+**Development branch after RC4.** RC4 can open the resulting designs and histories.
+The released installer lacks these editing controls. Save a separate history before switching builds.
+
+**RC4 后的开发分支。** RC4 能读取下列操作生成的设计与历史，已发布安装包尚无这些编辑按钮。
+切换程序前请另存一份完整历史。
+
+![Seven highlighted bores in the removal preview, Qt offscreen / Qt 离屏实测，移除凹腔预览中的七个高亮孔](images/pocket-transfer.png)
+
+1. Start from the eight-hole fixture above. Select `seat` and choose **Remove pocket, keep holes**.
+   Ordinary removal lists the dependent features and stops. The preview highlights the seven holes
+   that will pass through 10 mm of stock instead of the 4 mm floor. Cancel once, then repeat and keep.
+2. Add a pocket at (8, 16) mm, 60 × 64 mm, depth 4 mm. Check **Keep enclosed holes**.
+   Only four of the six mounting holes fit. Keep both rows intact by changing the length to
+   `9.8 cm`. Rebuild, check the seven highlighted bores and keep the revision.
+3. Select the new pocket and set its depth to 7 mm. The seven bores now cross a 3 mm floor.
+   The datum still passes through 10 mm. Undo, save as a new history, reopen and redo.
+
+1. 从上面的八孔夹具开始，选中 `seat`，点击 **移除凹腔，保留孔位**。普通移除会列出依赖特征并停止。
+   高亮的七个孔将从贯穿 4 mm 腔底变为贯穿 10 mm 基板。先取消，再重复操作并保留。
+2. 添加凹腔，起点为 (8, 16) mm，长宽为 60 × 64 mm，深度为 4 mm。勾选 **保留腔内已有孔**。
+   此时六个安装孔只有四个符合边距要求。将长度改为 `9.8 cm`，重建后核对七个高亮孔，再保留版本。
+3. 选中新凹腔，把深度改成 7 mm。七个孔贯穿 3 mm 腔底，外侧定位孔仍贯穿 10 mm。撤销，另存历史，
+   重开并重做。
+
+Each confirmed transfer makes one revision. Hole IDs, array indices, XY and diameters stay fixed
+during transfer. Centering and equal margins on transferred features freeze at their solved
+coordinates and pitches. Undo restores the bindings. Other hosts and driver formulas are preserved.
+A pocket must accept at least one complete group. Leave 1 mm between hole edges and pocket walls on
+either side, and at least 1 mm of floor. These are geometric limits only.
+
+每次确认转移只新增一个修订。转移当下，孔标识、阵列行列编号、XY 和孔径不变。转移特征的居中与
+等边距会冻结为当前坐标和孔距，撤销可恢复原约束。其他宿主及公式驱动保留。接收孔位时至少要包含
+一组完整的孔。腔内外的孔边距腔壁均须至少 1 mm，底厚至少 1 mm。这些限制仅用于几何判断。
+
+### Follow a formula after removal · 移除后继续编辑公式
+
+In **Case**, remove `well` while keeping its holes. Select the extrusion or array. The
+`driver.thickness` input is still available because both height and offset depend on it.
+Enter `0.4 cm` to get a 50 mm plate with the first hole at (16, 16) mm. Entering `=height`
+instead creates a cycle and leaves the confirmed revision intact.
+
+在 **壳体** 中移除 `well` 并保留孔位。选中拉伸或阵列，仍可修改高度和孔位偏移共同依赖的
+`driver.thickness`。输入 `0.4 cm`，板高变为 50 mm，首孔位于 (16, 16) mm。
+若输入 `=height`，界面会指出循环引用，已确认版本保持不变。
+
+### CLI and geometry checks · 命令行与几何核对
+
+Use the active `design.forge` from a feature ZIP as input. For the eight-hole example, save
+that file as `eight.json`, then save the design from `through.zip` as `flat.json` in a fresh folder.
+The ZIP holds one design. Keep the history JSON separately for undo.
+
+从八孔夹具导出的 ZIP 中取出 `design.forge`，在新目录中另存为 `eight.json`。执行第一条命令后，
+将 `through.zip` 中的设计另存为 `flat.json`。ZIP 只含当前设计，另存历史 JSON 才能撤销。
+
+```text
+python -m forge features build eight.json --release-pocket seat -o through.zip
+python -m forge features build flat.json --adopt-pocket 8 16 98 64 4 -o reseated.zip
+```
+
+Gmsh 5.0.0 reopened the Windows Qt offscreen exports in a separate process. The STEP readers
+share OCCT. Each part had one solid, eight cylindrical bores and 16 STL end rings. The six
+Ø4 axes use X = 20, 57, 94 and Y = 28, 72 mm. The Ø8 axis is at (57, 50) and Ø6 at (130, 40) mm.
+
+Windows Qt 离屏导出后，用独立进程的 Gmsh 5.0.0 实际回读。两条 STEP 路径共用 OCCT。
+每件含一个实体、八个圆柱孔及十六个 STL 端环。六个 Ø4 孔采用 X = 20、57、94 与 Y = 28、72 mm。
+Ø8 孔位于 (57, 50) mm，Ø6 定位孔位于 (130, 40) mm。
+
+| Pocket depth / 腔深 (mm) | STEP (mm³) | STL (mm³) | STL triangles / 三角面 |
+| ---: | ---: | ---: | ---: |
+| 0 | 142460.619600 | 142462.054673 | 2732 |
+| 4 | 117875.274424 | 117876.240928 | 2748 |
+| 7 | 99436.265543 | 99436.880619 | 2748 |

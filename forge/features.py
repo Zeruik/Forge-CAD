@@ -122,6 +122,9 @@ class Region(NamedTuple):
     def margin(self, x, y):
         return min(x - self.x, y - self.y, self.x + self.length - x, self.y + self.width - y)
 
+    def fits_bore(self, x, y, radius):
+        return self.margin(x, y) - radius >= WEB - _EPS
+
     def distance(self, x, y, length=0.0, width=0.0):
         dx = max(self.x - x - length, x - self.x - self.length, 0)
         dy = max(self.y - y - width, y - self.y - self.width, 0)
@@ -246,7 +249,7 @@ def _plan(features, solved):
                 if count == 1:
                     continue
                 maximum = (start + span - origin - d/2 - WEB) / (count - 1)
-                if host.margin(x0, y0) - d/2 >= WEB - _EPS:
+                if host.fits_bore(x0, y0, d/2):
                     limits[axis] = (axis.upper(), pitch, d + WEB, maximum)
                 if pitch - d < WEB - _EPS:
                     raise Conflict("pitch", path + ".pitch_" + axis, key, pitch=limits.get(axis))
@@ -254,7 +257,7 @@ def _plan(features, solved):
                 for col in range(cols):
                     tag = key if op == "hole" else f"{key}__r{row+1}c{col+1}"
                     x, y, radius = x0 + col*dx, y0 + row*dy, d/2
-                    if host.margin(x, y) - radius < WEB - _EPS:
+                    if not host.fits_bore(x, y, radius):
                         axis = "x" if x + radius + WEB > host.x + host.length + _EPS else "y"
                         raise Conflict("edge", path, tag, target, pitch=limits.get(axis))
                     if target == body:
@@ -447,13 +450,14 @@ def receipt(doc, product):
     }
 
 
-def execute(action, path, out, *, move=None, center=None):
+def execute(action, path, out, *, move=None, center=None, release=None, adopt=None):
     """Use the regular isolated worker, then verify feature-specific invariants."""
     from .delivery import archive_data, check_bundle
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
-    if (move or center is not None) and action not in ("plan", "build"):
+    edits = sum(v is not None for v in (move, center, release, adopt))
+    if edits > 1 or (edits and action not in ("plan", "build")):
         raise catalog.DesignError("Use geometry edits with plan or build.", "几何修改仅适用于 plan 或 build。")
     if action in ("rc2-copy", "rc3-copy"):
         from .feature_history import History, LIMIT
@@ -477,6 +481,13 @@ def execute(action, path, out, *, move=None, center=None):
     if move:
         from .feature_history import move_pocket
         doc = move_pocket(doc, move[0], {"x": move[1], "y": move[2]})
+    if release is not None:
+        from .feature_history import release_pocket
+        doc = release_pocket(doc, release)
+    if adopt is not None:
+        from .feature_history import append
+        values = dict(zip(("x", "y", "length", "width", "depth"), adopt, strict=True))
+        doc, _ = append(doc, "pocket", None, values, adopt=True)
     if action == "plan":
         spec = compile_design(doc)
         return {"stage": "analytical_only", "fields": spec["solved"],

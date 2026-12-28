@@ -436,6 +436,101 @@ try:
     assert editor.timeline.current == latest.current
     file_action("save", "center-undo.json")
     print("PASS centered axes, resize conflicts, copies, freeze and undo", flush=True)
+    # Replace the seat under the same eight-hole drill pattern.
+    prior = (out / "nest-redo.json").read_bytes()
+    file_action("load", "nest-redo.json")
+    command(editor.tools["redo"])
+    original_seat = editor.timeline
+    assert editor.product.metrics["step_bore_count"] == 8
+    select(3)
+    click(editor.remove)
+    assert "mount" in editor.notice.text() and "lift" in editor.notice.text()
+    assert not editor.preview and editor.timeline == original_seat
+    for keep in (False, True):
+        select(3)
+        command(editor.release)
+        assert editor.preview and "4 → 10 mm" in editor.notice.text(), editor.notice.text()
+        assert History.unpack(state_file.read_bytes()) == original_seat
+        print("TRANSFER", editor.notice.text(), flush=True)
+        if keep:
+            assert editor.grab().save(str(out / "transfer.png"))
+        click(editor.commit if keep else editor.cancel)
+        if not keep:
+            assert editor.timeline == original_seat
+    flat = editor.timeline
+    assert flat.cursor == original_seat.cursor + 1
+    file_action("zip", "through.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == original_seat.current
+    command(editor.tools["redo"])
+    assert editor.timeline == flat
+    click(editor.adds[0])
+    assert not editor.adopt.isChecked()
+    for key, value in dict(x="8", y="16", length="60", width="64", depth="4").items():
+        editor.scroll.ensureWidgetVisible(editor.inputs[key][0])
+        type_into(editor.inputs[key][0], value)
+    command(editor.build)
+    assert not editor.preview and editor.timeline == flat
+    editor.scroll.ensureWidgetVisible(editor.adopt)
+    QTest.mouseClick(editor.adopt, Qt.LeftButton, pos=QPoint(8, editor.adopt.height() // 2))
+    assert editor.adopt.isChecked()
+    command(editor.build)
+    assert not editor.preview and "4/6" in editor.notice.text(), editor.notice.text()
+    assert editor.timeline == flat == History.unpack(state_file.read_bytes())
+    print("PARTIAL", editor.notice.text(), flush=True)
+    type_into(editor.inputs["length"][0], "9.8 cm")
+    command(editor.build)
+    assert editor.preview and "10 → 6 mm" in editor.notice.text(), editor.notice.text()
+    print("TRANSFER", editor.notice.text(), flush=True)
+    click(editor.commit)
+    replacement = editor.timeline
+    assert replacement.cursor == flat.cursor + 1 and editor.product.metrics["bore_count"] == 8
+    file_action("zip", "reseated.zip")
+    select(3)
+    type_into(editor.inputs["cut1_depth"][0], "7")
+    preview(True)
+    deep = editor.timeline
+    file_action("zip", "deep.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == replacement.current
+    file_action("save", "transfer-redo.json")
+    command(editor.tools["plate"])
+    file_action("load", "transfer-redo.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == deep == History.unpack(state_file.read_bytes())
+    assert (out / "nest-redo.json").read_bytes() == prior
+    file_action("save", "transfer-final.json")
+    print("PASS pocket release, adopt, depth change and history replay", flush=True)
+    # Removing the well removes its wall field, but two formulas still use thickness.
+    command(editor.tools["case"])
+    select(3)
+    command(editor.release)
+    assert editor.preview, editor.notice.text()
+    click(editor.commit)
+    released = editor.timeline
+    select(1)
+    thickness = editor.inputs["driver.thickness"][0]
+    editor.scroll.ensureWidgetVisible(thickness)
+    type_into(thickness, "=height")
+    command(editor.build)
+    assert not editor.preview and "thickness" in editor.notice.text(), editor.notice.text()
+    assert editor.timeline == released == History.unpack(state_file.read_bytes())
+    print("CYCLE", editor.notice.text(), flush=True)
+    type_into(thickness, "0.4 cm")
+    preview(True)
+    driven = editor.timeline
+    params = driven.current["driver"]["params"]
+    assert params["height"] == 50 and params["offset"] == 16 and params["thickness"] == 4
+    assert editor.product.metrics["step_bore_count"] == 4
+    file_action("zip", "driven-flat.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == released.current
+    command(editor.tools["redo"])
+    assert editor.timeline == driven == History.unpack(state_file.read_bytes())
+    select(2)
+    assert float(editor.inputs["driver.thickness"][0].text()) == 4
+    file_action("save", "driven-flat.json")
+    print("PASS indirect thickness, height, hole offsets, cycle rejection and replay", flush=True)
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

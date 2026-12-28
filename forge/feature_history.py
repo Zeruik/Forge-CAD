@@ -39,10 +39,36 @@ def derived_case():
     return features.compile_design(doc)["design"]
 
 
+def indirect_inputs(doc, item=None):
+    """Find live formula ancestors with no direct dimension left in the tree."""
+    if "driver" not in doc:
+        return []
+    bound = {k: v["driver"] for k, v in doc["fields"].items() if "driver" in v}
+    pending = (list(bound.values()) if item is None else
+               [bound[item[k]] for k in DIMENSIONS if item.get(k) in bound])
+    if not pending:
+        return []
+    dependencies = graph.dependencies(doc["driver"])
+    seen = set()
+    while pending:
+        name = pending.pop()
+        if name not in seen:
+            seen.add(name)
+            pending.extend(dependencies[name])
+    return sorted(seen.difference(bound.values()))
+
+
 def edit(doc, values, *, resize=None):
     result = features.compile_design(doc)["design"]
     changes = {}
     for key, value in values.items():
+        # The dot cannot occur in a persisted field ID. These are edit keys only.
+        if isinstance(key, str) and key.startswith("driver."):
+            name = key.removeprefix("driver.")
+            if name not in indirect_inputs(result):
+                reject("Unknown indirect input.", "未知间接驱动参数。")
+            changes[name] = value
+            continue
         if key not in result["fields"]:
             reject("Unknown dimension.", "未知尺寸。")
         field = result["fields"][key]
@@ -140,8 +166,72 @@ def suggested_cut(doc, target, array):
     reject("Choose a base or pocket.", "请选择基体或凹腔。")
 
 
-def append(doc, kind, target, values, columns=2, rows=2):
-    result = features.compile_design(doc)["design"]
+def _transfer(before, result, source, destination, region=None):
+    """Transfer complete bore groups. Freeze only bindings relative to the old host."""
+    ref = before["reference"]
+    groups = {}
+    for tag, bore in ref["bores"].items():
+        if bore["target"] == source:
+            groups.setdefault(ref["owners"][tag], []).append(bore)
+    moved = set()
+    for item in result["features"]:
+        key = item["id"]
+        if key not in groups:
+            continue
+        if region is not None:
+            bores = groups[key]
+            inside = sum(region.fits_bore(*b["center"][:2], b["radius"]) for b in bores)
+            if not inside:
+                continue  # The compiler still checks for boundary and wall intersections.
+            if inside != len(bores):
+                reject(f"{key} · Only {inside}/{len(bores)} bores fit. Keep the entire array together.",
+                       f"{key} · 仅 {inside}/{len(bores)} 个孔满足边距。请完整包含或避开整个阵列。")
+        item.update(target=destination, source="manual")
+        moved.add(key)
+        for prop in ("x", "y", "pitch_x", "pitch_y"):
+            if prop in item:
+                field = item[prop]
+                if "layout" in result["fields"][field]:
+                    result["fields"][field] = {"mm": before["solved"][field]["mm"], "source": "manual"}
+
+    prune(result)
+    after = features.compile_design(result)
+    if not moved:
+        reject("No complete hole group to transfer.", "没有可转移的完整孔组。")
+    # Preserve bore identity, axis and radius. Only the material depth may change.
+    bores = after["reference"]["bores"]
+    if bores.keys() != ref["bores"].keys():
+        reject("Bore identity changed.", "孔标识发生变化。")
+    for tag, old in ref["bores"].items():
+        new = bores[tag]
+        owner = ref["owners"][tag]
+        changed = owner in moved
+        if (after["reference"]["owners"][tag] != owner or new["radius"] != old["radius"]
+                or new["center"][:2] != old["center"][:2]
+                or new["target"] != (destination if changed else old["target"])
+                or (not changed and new != old)):
+            reject(f"{tag} · Could not preserve the hole.", f"{tag} · 无法保留原孔位。")
+    return after["design"]
+
+
+def release_pocket(doc, target):
+    """Remove a pocket and its sketch but retain its holes through the plate."""
+    before = features.compile_design(doc)
+    result = before["design"]
+    items = result["features"]
+    pocket = next((f for f in items if f["id"] == target and f["type"] == "pocket"), None)
+    if pocket is None:
+        reject("Select a pocket by ID.", "请指定凹腔标识。")
+    base = next(f["id"] for f in items if f["type"] == "extrude")
+    result["features"] = [f for f in items if f["id"] not in (target, pocket["profile"])]
+    return _transfer(before, result, target, base)
+
+
+def append(doc, kind, target, values, columns=2, rows=2, *, adopt=False):
+    before = features.compile_design(doc)
+    result = before["design"]
+    if adopt and kind != "pocket":
+        reject("Only a pocket can receive holes.", "仅凹腔可接收孔组。")
     items, fields = result["features"], result["fields"]
     if kind not in ("pocket", "hole", "array"):
         reject("Unsupported feature.", "暂不支持此特征。")
@@ -166,6 +256,15 @@ def append(doc, kind, target, values, columns=2, rows=2):
                       **{key: dimension(key) for key in ("x", "y", "length", "width")})
         op.update(profile=sketch["id"], depth=dimension("depth"))
         items[index:index] = [sketch, op]
+        if adopt:
+            # Validate the new cavity without first testing the old through depths.
+            body = {**result, "features": items[:index+2]}
+            prune(body)
+            operations = features.compile_design(body)["plan"]["ops"]
+            base, cut = operations[0], operations[-1]
+            x, y, floor = cut["origin"]
+            region = features.Region(x, y, *cut["size"][:2], floor)
+            return _transfer(before, result, base["id"], tag, region), tag
     else:
         op.update(target=target, x=dimension("x"), y=dimension("y"), diameter=dimension("diameter"))
         if kind == "array":
@@ -184,8 +283,11 @@ def remove(doc, index):
     item = items[index]
     if item["type"] not in ("pocket", "hole", "array"):
         reject("Keep the base and its profiles. Remove the cut instead.", "请保留基体和草图，可移除对应切除特征。")
-    if any(f.get("target") == item["id"] for f in items):
-        reject("Remove dependent holes first.", "请先移除依赖此凹腔的孔。")
+    children = [f["id"] for f in items if f.get("target") == item["id"]]
+    if children:
+        names = ", ".join(children)
+        reject(f"Dependent cuts · {names}. Remove them first or keep holes on the plate.",
+               f"依赖特征 · {names}。请先移除它们，或选择保留孔位。")
     del items[index]
     if item["type"] == "pocket":
         del items[index - 1]

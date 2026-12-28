@@ -16,7 +16,7 @@ from .widgets import button, clear, editable, label, panel, scroll
 
 NAMES = {"rectangle": ("Sketch", "草图"), "extrude": ("Extrude", "拉伸"),
          "pocket": ("Pocket", "凹腔"), "hole": ("Hole", "孔"), "array": ("Array", "孔阵列")}
-FIELDS = {"length": "长度", "width": "宽度", "height": "高度", "inset": "内缩", "floor": "底厚",
+FIELDS = {"driver": "间接驱动", "length": "长度", "width": "宽度", "height": "高度", "inset": "内缩", "floor": "底厚",
           "depth": "深度", "x": "X", "y": "Y", "diameter": "直径", "pitch_x": "X 孔距", "pitch_y": "Y 孔距"}
 
 
@@ -31,6 +31,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
+        self.release = self.adopt = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         layout = QVBoxLayout(self)
@@ -141,6 +142,8 @@ class Editor(QDialog):
             control.setEnabled(bool(valid and clean))
         self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
                                     and self.selected()["type"] in ("pocket", "hole", "array")))
+        if self.release is not None:
+            self.release.setEnabled(clean)
         self.scroll.setEnabled(not busy and not self.preview)
         self.build.setVisible(not self.preview)
         self.build.setEnabled(bool(valid and self.dirty() and not busy))
@@ -203,7 +206,7 @@ class Editor(QDialog):
             self.viewer.set_mesh(product.mesh, reset=False)
             self.highlight(timeline.current, focus)
             self.measure(product)
-            self.notice.setText(self.t("Verified preview · keep or cancel", "已核验预览 · 保留或取消"))
+            self.notice.setText(self.preview_note(timeline.current))
             self.sync()
         else:
             if action in ("initial", "new", "open"):
@@ -217,6 +220,23 @@ class Editor(QDialog):
             if self.damaged and action in ("initial", "recover"):
                 self.notice.setText(self.t("Damaged checkpoint. Review history before editing.",
                                            "恢复快照受损，请在修改前核对历史。"))
+
+    def preview_note(self, candidate):
+        previous = self.timeline.current
+        hosts = {f["id"]: f["target"] for f in previous["features"] if "target" in f}
+        moved = [f for f in candidate["features"] if f["id"] in hosts and f.get("target") != hosts[f["id"]]]
+        if not moved:
+            return self.t("Verified preview · keep or cancel", "已核验预览 · 保留或取消")
+        old = features.compile_design(previous)["reference"]
+        new = features.compile_design(candidate)["reference"]
+        ids = {f["id"] for f in moved}
+        tags = [k for k in old["bores"] if old["owners"][k] in ids]
+        self.viewer.select_ops(set(tags))
+        depth = f'{old["bores"][tags[0]]["depth"]:g} → {new["bores"][tags[0]]["depth"]:g} mm'
+        route = f'{hosts[moved[0]["id"]]} → {moved[0]["target"]}'
+        names = ", ".join(sorted(ids))
+        return self.t(f"{route} · {len(tags)} holes · depth {depth} · XY kept · {names}",
+                      f"{route} · {len(tags)} 孔 · 孔深 {depth} · XY 不变 · {names}")
 
     def error(self, exc):
         if isinstance(exc, catalog.DesignError):
@@ -315,6 +335,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
+        self.release = self.adopt = None
         self.follow = None
         clear(self.form)
         self.scroll.verticalScrollBar().setValue(0)
@@ -343,6 +364,15 @@ class Editor(QDialog):
         for attr in ("profile", "target"):
             if attr in item:
                 self.form.addWidget(label(self.t("Reference", "引用") + "   " + item[attr], "hint"))
+        if item["type"] == "pocket":
+            children = [f["id"] for f in doc["features"] if f.get("target") == key]
+            if children:
+                self.release = button("release_pocket", self.t("Remove pocket, keep holes", "移除凹腔，保留孔位"),
+                                      callback=self.release_pocket, role="line")
+                self.form.addWidget(self.release)
+                self.form.addWidget(label(", ".join(children) + " · " + self.t(
+                    "Preview full-depth holes. Centering and equal margins freeze.",
+                    "预览贯穿基体的孔。居中与等边距将冻结为当前坐标和孔距。"), "hint", wrap=True))
         if item["type"] == "array":
             self.array_counts = (item["columns"], item["rows"])
             self.count_controls(self.array_counts)
@@ -384,6 +414,14 @@ class Editor(QDialog):
                 self.form.addWidget(control)
             if driver:
                 self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+        for name in history.indirect_inputs(doc, item):
+            driver = doc["driver"]
+            expr = driver["relations"].get(name)
+            numeric = editable(float(driver["params"][name]))
+            self.field("driver", "driver." + name, "=" + expr if expr else numeric)
+            self.form.addWidget(label(self.t(
+                f"ƒ  {name}  ·  {numeric} mm. Changes all dependent features.",
+                f"ƒ  {name}  ·  {numeric} mm。修改会影响所有依赖此参数的特征。"), "hint", wrap=True))
         if item["type"] == "hole":
             self.form.addWidget(label(self.t(
                 "Center follows the host on that axis. Save v3 separately. Use an RC3 copy for older builds.",
@@ -442,6 +480,15 @@ class Editor(QDialog):
         self.title.setText("+   " + self.t(*NAMES[kind]))
         if kind == "pocket":
             fields = dict(x=24, y=16, length=72, width=48, depth=5)
+            items = self.timeline.current["features"]
+            base = next(f["id"] for f in items if f["type"] == "extrude")
+            if any(f.get("target") == base for f in items):
+                self.adopt = QCheckBox(self.t("Keep enclosed holes", "保留腔内已有孔"))
+                self.adopt.setObjectName("adopt_holes")
+                self.form.addWidget(self.adopt)
+                self.form.addWidget(label(self.t(
+                    "Whole groups only. Keep XY through the floor. Centering and equal margins freeze.",
+                    "仅接收完整孔组。保持 XY 并贯穿腔底，冻结居中与等边距。"), "hint", wrap=True))
         else:
             self.target = QComboBox()
             self.target.setObjectName("cutTarget")
@@ -476,7 +523,8 @@ class Editor(QDialog):
                 params = {k: e.text().strip() for k, (e, _) in self.inputs.items()}
                 target = None if self.mode == "pocket" else self.target.currentText()
                 counts = [spin.value() for spin in self.counts] if self.mode == "array" else []
-                result, focus = history.append(doc, self.mode, target, params, *counts)
+                result, focus = history.append(doc, self.mode, target, params, *counts,
+                                               adopt=self.adopt is not None and self.adopt.isChecked())
             else:
                 changes = {}
                 for key, (e, old) in self.inputs.items():
@@ -514,6 +562,13 @@ class Editor(QDialog):
                     if field is not None and field.isEnabled():
                         field.setFocus()
                         field.selectAll()
+
+    def release_pocket(self):
+        try:
+            result = history.release_pocket(self.timeline.current, self.selected()["id"])
+            self.start(self.timeline.change(result), "preview", result["features"][1]["id"])
+        except catalog.DesignError as exc:
+            self.error(exc)
 
     def delete(self):
         try:
