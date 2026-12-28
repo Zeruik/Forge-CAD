@@ -62,7 +62,7 @@ def exercise(out, cache, fetch):
         dest = out / ("版本 " + version)
         py = [sys.executable, "-I", "-B"]
         if WIN:
-            run("install " + version, setup, "--quiet", "--portable", "--target", dest, "--offline", cache)
+            run("install " + version, setup, "--quiet", "--target", dest, "--offline", cache, "--portable")
             cli = [dest / "runtime/python.exe", "-I", "-B", "-X", "utf8", "-m", "forge"]
             launch = [dest / "Forge.exe", "--self-test"]
             verify, remove = [setup, "--verify", dest], [setup, "--remove", dest]
