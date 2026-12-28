@@ -255,6 +255,36 @@ try:
     doc, evidence = check_bundle((out / "case.zip").read_bytes(), features_only=True)
     assert doc == drilled.current and evidence == receipt(doc, editor.product)
     print("PASS undo, redo, reopen and ZIP", evidence["metrics"]["volume"], flush=True)
+    command(editor.tools["case"])
+    select(4)
+    click(editor.margin_buttons["pitch_x"])
+    preview(True)
+    linked = editor.timeline
+    select(0)
+    type_into(editor.inputs["length"][0], "10 cm")
+    started = time.monotonic()
+    preview(True)
+    print("Linked resize ms", round((time.monotonic()-started)*1000), flush=True)
+    resized = editor.timeline
+    assert resized.cursor == linked.cursor + 1
+    command(editor.tools["undo"])
+    assert editor.timeline.current == linked.current
+    command(editor.tools["redo"])
+    assert editor.timeline == resized
+    select(4)
+    assert "72 mm" in editor.margin_buttons["pitch_x"].text()
+    click(editor.margin_buttons["pitch_x"])
+    preview(False)
+    assert editor.timeline == resized
+    file_action("save", "linked.json")
+    command(editor.tools["plate"])
+    file_action("load", "linked.json")
+    assert editor.timeline == resized
+    file_action("zip", "linked.zip")
+    doc, data = check_bundle((out / "linked.zip").read_bytes(), features_only=True)
+    assert doc == resized.current and data == receipt(doc, editor.product)
+    assert doc["fields"]["pitch_x"] == {"layout": "symmetric"}
+    print("PASS equal margins, undo, redo, reopen and ZIP", flush=True)
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

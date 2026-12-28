@@ -44,7 +44,8 @@ def edit(doc, values, *, resize=None):
                 reject("Conflicting edits to a shared dimension.", "共用尺寸的修改互相矛盾。")
             changes[name] = value
         else:
-            field.update(mm=catalog.length_mm(value, key), source="manual")
+            result["fields"][key] = ({"layout": "symmetric"} if value == "=symmetric" else
+                                     {"mm": catalog.length_mm(value, key), "source": "manual"})
     if changes:
         result["driver"] = graph.edit(result["driver"], changes)
     if resize is not None:

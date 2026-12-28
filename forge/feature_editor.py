@@ -111,6 +111,7 @@ class Editor(QDialog):
         self.mode = ""
         self.array_counts = None
         self.new_pitches = {}
+        self.margin_buttons = {}
         self.recovery = history.Checkpoints(parent.recovery.root) if parent.recovery else None
         latest, self.damaged = self.recovery.read() if self.recovery else (None, False)
         self.persisted = None
@@ -310,6 +311,7 @@ class Editor(QDialog):
         self.mode = ""
         self.array_counts = None
         self.new_pitches = {}
+        self.margin_buttons = {}
         clear(self.form)
         self.scroll.verticalScrollBar().setValue(0)
 
@@ -349,7 +351,19 @@ class Editor(QDialog):
             driver = value.get("driver")
             expr = doc.get("driver", {}).get("relations", {}).get(driver)
             shared = [p for p in history.DIMENSIONS if item.get(p) == name]
-            self.field(prop, name, "=" + expr if expr else numeric, shared)
+            linked = value.get("layout") == "symmetric"
+            initial = "=symmetric" if linked else ("=" + expr if expr else numeric)
+            self.field(prop, name, initial, shared)
+            if (prop in ("pitch_x", "pitch_y") and not driver
+                    and sum(f.get(k) == name for f in doc["features"] for k in history.DIMENSIONS) == 1):
+                field = self.inputs[name][0]
+                caption = (self.t("Freeze", "冻结") + f" · {numeric} mm" if linked else
+                           self.t("Equal end margins", "两端等边距"))
+                replacement = numeric if linked else "=symmetric"
+                control = button("margin_" + prop, caption, role="line", height=30,
+                                 callback=lambda _=False, e=field, v=replacement: e.setText(v))
+                self.margin_buttons[prop] = control
+                self.form.addWidget(control)
             if driver:
                 self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
         if self.array_counts:
@@ -388,6 +402,8 @@ class Editor(QDialog):
         item = self.selected() if self.array_counts else {}
         for spin, prop in zip(self.counts, ("pitch_x", "pitch_y")):
             active = spin.value() > 1
+            if prop in self.margin_buttons:
+                self.margin_buttons[prop].setEnabled(active)
             if prop in self.new_pitches:
                 self.new_pitches[prop].setVisible(active)
             name = item.get(prop, prop)

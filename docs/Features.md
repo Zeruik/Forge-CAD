@@ -112,3 +112,19 @@ No load, fit or hardware safety tests. 独立进程回读，两种 STEP 读取�
 In the example case, change the mounting array to three columns. The original 92 mm pitch places the third column outside the pocket. With the first centre at 14 mm, the pocket ending at 117 mm and a 4 mm hole, the X pitch must be 5–50 mm. Enter **4 cm**, rebuild, check the six bores and keep the revision. These limits cover spacing and edges only. Other cuts can still conflict.
 
 把样例壳体的安装孔改成三列，原孔距 92 mm 会让第三列越过腔壁。首孔中心为 14 mm，凹腔止于 117 mm，孔径为 4 mm。按 1 mm 几何余量，X 孔距下限为 5 mm，上限为 (117 − 14 − 2 − 1) ÷ 2 = 50 mm。输入 **4 cm**，重建预览并核对六个孔后再保留。其他切口仍须单独检查。若没有可用孔距，请调整首孔、孔径或列数。
+
+## Equal end margins · 两端等边距
+
+Development branch after RC2. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+
+1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
+2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
+3. Undo or redo the edit. Save and reopen. **Freeze** replaces the constraint with its current numeric pitch after confirmation. The original 100 × 80 × 40 mm result is in [the example](../examples/symmetric.features.json).
+
+开发分支功能。请另存新文件，RC2 无法读取新约束或含该约束的历史。
+
+打开**壳体**，选择安装孔阵列，在 X 孔距下点击**两端等边距**，重建并保留。选择轮廓，将长度改为 **10 cm**。重建后，X 孔中心从 14、106 mm 变为 14、86 mm，Y 保持 14、66 mm。可撤销、重做和保存重开。点击**冻结**并确认后，孔距固定为当前数值。可打开上方示例核对。
+
+For a dedicated local pitch, `{"layout":"symmetric"}` uses (host span − twice the first centre offset from the host edge) / (count − 1). Each axis is independent. A single row or column removes that axis's pitch. Shared dimensions and formula drivers keep their original bindings. Other edge and collision checks still apply.
+
+独立局部孔距按（宿主跨度 − 2 × 首孔中心距宿主起边的距离）÷（该轴孔数 − 1）求解。两轴独立。某轴减为一个孔时移除该轴孔距。共享尺寸和公式驱动保留原绑定，仍检查边界和碰撞。

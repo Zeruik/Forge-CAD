@@ -1,0 +1,102 @@
+{
+  "driver": {
+    "kind": "enclosure",
+    "params": {
+      "boss": 12.0,
+      "boss_height": 10.0,
+      "height": 40.0,
+      "hole": 4.0,
+      "length": 100.0,
+      "offset": 14.0,
+      "thickness": 3.0,
+      "width": 80.0
+    },
+    "relations": {
+      "height": "thickness * 10 + 10 mm",
+      "offset": "thickness * 2 + 8 mm"
+    },
+    "schema": 2,
+    "sources": {
+      "boss": "default",
+      "boss_height": "default",
+      "height": "derived",
+      "hole": "default",
+      "length": "manual",
+      "offset": "derived",
+      "thickness": "default",
+      "width": "default"
+    },
+    "unit": "mm"
+  },
+  "features": [
+    {
+      "id": "outline",
+      "length": "length",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "width"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "id": "inside",
+      "inset": "thickness",
+      "source": "rules",
+      "type": "rectangle"
+    },
+    {
+      "floor": "thickness",
+      "id": "well",
+      "profile": "inside",
+      "source": "rules",
+      "type": "pocket"
+    },
+    {
+      "columns": 2,
+      "diameter": "hole",
+      "id": "mount",
+      "pitch_x": "pitch_x",
+      "pitch_y": "pitch_y",
+      "rows": 2,
+      "source": "rules",
+      "target": "well",
+      "type": "array",
+      "x": "offset",
+      "y": "offset"
+    }
+  ],
+  "fields": {
+    "height": {
+      "driver": "height"
+    },
+    "hole": {
+      "driver": "hole"
+    },
+    "length": {
+      "driver": "length"
+    },
+    "offset": {
+      "driver": "offset"
+    },
+    "pitch_x": {
+      "layout": "symmetric"
+    },
+    "pitch_y": {
+      "mm": 52.0,
+      "source": "manual"
+    },
+    "thickness": {
+      "driver": "thickness"
+    },
+    "width": {
+      "driver": "width"
+    }
+  },
+  "format": "forge.features/1",
+  "unit": "mm"
+}

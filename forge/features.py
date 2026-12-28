@@ -32,6 +32,8 @@ _FAULTS = {
     "wall": ("Leave at least 1 mm of floor and perimeter wall.", "底厚和外围壁厚至少 1 mm。"),
     "pocket": ("Separate rectangular pockets by at least 1 mm.", "凹腔间至少留 1 mm。"),
     "count": ("Use 1–6 rows and columns, 2–16 holes per array, 16 holes in total.", "每轴 1 至 6 个，阵列 2 至 16 孔，整件最多 16 孔。"),
+    "layout": ("Equal margins require a dedicated pitch and a first hole before the midpoint.",
+               "等边距约束需要独立孔距，且首孔中心须在该轴中点之前。"),
     "pitch": ("Pitch must exceed diameter by at least 1 mm.", "孔距须比孔径至少大 1 mm。"),
     "edge": ("Keep the bore at least 1 mm inside its target.", "孔边距宿主边界至少 1 mm。"),
     "cross": ("The bore crosses or approaches a cavity wall.", "孔越过或过于靠近腔壁。"),
@@ -81,7 +83,10 @@ def _fields(doc):
         _check(_identifier(field), "id", "fields")
         path = "fields." + field
         _check(type(value) is dict, "length", path)
-        if value.keys() == {"driver"}:
+        if value == {"layout": "symmetric"}:
+            local[field] = value.copy()
+            solved[field] = {**value, "source": "constraint"}
+        elif value.keys() == {"driver"}:
             key = value["driver"]
             _check(driver and _identifier(key) and key in driver["params"], "source", path)
             solved[field] = {"mm": driver["params"][key], "source": driver["sources"][key],
@@ -130,11 +135,18 @@ def _plan(features, solved):
         _check(f.get("source") in _LOCAL, "source", path + ".source", key)
         fields = f.keys() - {"id", "type", "source"}
 
-        def read(prop):
+        def read(prop, axis=None):
             ref = f.get(prop)
             _check(_identifier(ref) and ref in solved, "ref", path + "." + prop, key)
+            value = solved[ref]
+            if "layout" in value:
+                _check(ref not in used and axis is not None, "layout", path, key)
+                start, span, first, count = axis
+                distance = span - 2 * (first - start)
+                _check(distance > 0, "layout", path + "." + prop, key)
+                value["mm"] = distance / (count - 1)
             used.add(ref)
-            return solved[ref]["mm"]
+            return value["mm"]
 
         def exact(*props):
             _check(fields == set(props), "unsupported", path, key)
@@ -209,8 +221,8 @@ def _plan(features, solved):
             _check(len(bores) + rows * cols <= 16, "count", path, key)
             x0, y0, d = read("x"), read("y"), read("diameter")
             _check(1 <= d <= 40, "bounds", path + ".diameter", key)
-            dx = read("pitch_x") if cols > 1 else 0
-            dy = read("pitch_y") if rows > 1 else 0
+            dx = read("pitch_x", (host.x, host.length, x0, cols)) if cols > 1 else 0
+            dy = read("pitch_y", (host.y, host.width, y0, rows)) if rows > 1 else 0
             # Hold origin, diameter and host fixed. Other cuts are checked separately.
             limits = {}
             for axis, count, pitch, origin, start, span in (

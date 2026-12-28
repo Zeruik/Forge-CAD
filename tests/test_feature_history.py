@@ -9,6 +9,37 @@ class FeatureTransactions(TestCase):
         self.case = h.derived_case()
         self.initial = h.History.first(self.case)
 
+    def test_equal_margins_follow_host_origin_count_and_history(self):
+        doc = h.edit(self.case, {"pitch_x": "=symmetric", "pitch_y": "=symmetric"})
+        resized = h.edit(doc, {"length": "10 cm", "thickness": "4 mm"}, resize=(4, 3, 2, {}))
+        solved = features.compile_design(resized)["solved"]
+        self.assertEqual((solved["pitch_x"]["mm"], solved["pitch_y"]["mm"]), (34, 48))
+        track = self.initial.change(doc).change(resized)
+        self.assertEqual(h.History.unpack(track.pack()).move(-1).current, doc)
+        frozen = h.edit(resized, {"pitch_x": "34 mm"})
+        self.assertEqual(h.edit(frozen, {"length": 120})["fields"]["pitch_x"]["mm"], 34)
+        with self.assertRaises(features.Conflict):
+            h.edit(features.plate(), {"length": "=symmetric"})
+        shared = features.loads(features.dumps(doc))
+        shared["features"][-1]["pitch_y"] = "pitch_x"
+        with self.assertRaises(features.Conflict):
+            features.compile_design(shared)
+
+    def test_offset_pocket_and_infeasible_pitch(self):
+        doc, pocket = h.append(features.plate(), "pocket", None,
+                               dict(x=10, y=8, length=64, width=50, depth=5))
+        doc, tag = h.append(doc, "array", pocket,
+                            dict(x=20, y=18, diameter=6, pitch_x=20, pitch_y=25))
+        name = tag + "_pitch_x"
+        linked = h.edit(doc, {name: "=symmetric"})
+        result = features.compile_design(linked)
+        self.assertEqual(result["solved"][name]["mm"], 44)
+        self.assertEqual(result["reference"]["bores"][tag+"__r1c2"]["center"][0], 64)
+        for first in (40, 42, 53):
+            with self.assertRaises(features.Conflict):
+                h.edit(linked, {tag + "_x": first})
+        self.assertEqual(features.compile_design(linked), result)
+
     def test_units_driver_and_freeze(self):
         case = h.edit(self.case, {"thickness": "0.4 cm"})
         solved = features.compile_design(case)["solved"]

@@ -128,7 +128,7 @@ def build(csc):
                      "docs/Architecture.md", "docs/Windows.md", "docs/Linux.md", "docs/Rendering.md",
                      "docs/viewport-benchmark.json", "docs/verification.json",
                      "docs/Graph.md", "docs/Features.md", "examples/relations.json",
-                     "examples/plate.features.json", "examples/case.features.json",
+                     "examples/plate.features.json", "examples/case.features.json", "examples/symmetric.features.json",
                      "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json"):
             source = ROOT / file
             if source.is_file():
