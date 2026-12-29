@@ -15,6 +15,8 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--round", action="store_true", help="Round channel")
+sessions.add_argument("--resume-round", action="store_true", help="Resume round channel in a fresh process")
 sessions.add_argument("--cable", action="store_true", help="Cable box")
 sessions.add_argument("--routing", action="store_true", help="Cable plate")
 sessions.add_argument("--ports", action="store_true", help="Twin circular openings")
@@ -42,8 +44,8 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable:
-    out.mkdir(parents=True)
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round:
+    out.mkdir(parents=True, exist_ok=args.resume_round)
 elif args.tray:
     out.mkdir(parents=True)
     (out / "tray.json").write_bytes(args.tray.read_bytes())
@@ -204,6 +206,102 @@ def backup_session(paths):
         print("Full history preserved", version, len(editor.timeline.revisions), flush=True)
 
 
+def round_session(resume):
+    assert state_file.name.startswith("features.v12.")
+
+    def edit(action, keep=True):
+        select(0)
+        failed = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                if action == "pitch":
+                    type_into(box.table.cellWidget(1, 0), "R - L = 76")
+                elif action == "round":
+                    assert box.ends.currentData() == "square"
+                    box.ends.setFocus()
+                    QTest.keyClick(box.ends, Qt.Key_End)
+                    assert box.ends.currentData() == "round"
+                else:
+                    assert box.ends.currentData() == "round"
+                    if action == "tune":
+                        for key, value in (("depth", "24"), ("width", "95.5"), ("rise", "44")):
+                            field = box.fields["channel."+key]
+                            original = field.text()
+                            type_into(field, value)
+                            assert not box.apply.isEnabled(), box.notice.text()
+                            print("Blocked channel", box.notice.text(), flush=True)
+                            type_into(field, original)
+                        for key, value in (("extension", "14"), ("width", "10"), ("rise", "24"), ("depth", "6")):
+                            type_into(box.fields["channel."+key], value)
+                        assert "R5" in box.notice.text()
+                        if keep:
+                            assert box.grab().save(str(out / "round.png"))
+                    elif action == "shift":
+                        type_into(box.fields["channel.rise"], "27")
+                    else:
+                        box.ends.setFocus()
+                        QTest.keyClick(box.ends, Qt.Key_Home)
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failed.append(exc)
+                box.reject()
+
+        QTimer.singleShot(140, drive)
+        click(editor.ports_button if action == "pitch" else editor.route_button)
+        if failed:
+            raise failed[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+
+    if resume:
+        assert editor.timeline.pack() == state_file.read_bytes() == (out / "round-pending.json").read_bytes()
+        command(editor.tools["redo"])
+        final = History.unpack((out / "round-final.json").read_bytes())
+        assert editor.timeline.current == final.current
+        file_action("zip", "round-replay.zip")
+        assert (out / "round-replay.zip").read_bytes() == (out / "round-final.zip").read_bytes()
+        file_action("save", "round-recovered.json")
+        file_action("load", "round-final.json")
+        edit("square")
+        assert editor.timeline.current["format"] == "forge.features/11"
+        assert editor.history_hint.text().startswith("v12")
+        command(editor.tools["undo"])
+        assert editor.timeline.current == final.current
+        print("PASS round restart", flush=True)
+        return
+
+    command(editor.tools["cable"])
+    file_action("save", "round-base.json")
+    original = (out / "round-base.json").read_bytes()
+    edit("round")
+    file_action("zip", "round-first.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == History.unpack(original).current
+    assert "RC11" in editor.history_hint.text()
+    file_action("save", "round-redo.json")
+    command(editor.tools["redo"])
+    edit("pitch")
+    before = editor.timeline
+    data = state_file.read_bytes()
+    edit("tune", False)
+    assert editor.timeline == before and state_file.read_bytes() == data
+    edit("tune")
+    file_action("save", "round-final.json")
+    file_action("zip", "round-final.zip")
+    edit("shift")
+    file_action("zip", "round-shift.zip")
+    command(editor.tools["undo"])
+    command(editor.tools["undo"])
+    assert editor.timeline.current == before.current
+    file_action("save", "round-pending.json")
+    assert (out / "round-base.json").read_bytes() == original
+    print("PASS round channel", flush=True)
+
+
 def cable_session():
     import json
     from forge import features
@@ -299,7 +397,7 @@ def routing_session():
     (out / "cable.json").write_bytes(original)
     file_action("load", "cable.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v11.")
+    assert state_file.name.startswith("features.v12.")
 
     def edit(action, keep=True):
         select(0)
@@ -415,7 +513,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v11.")
+    assert state_file.name.startswith("features.v12.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -528,7 +626,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v11.")
+    assert state_file.name.startswith("features.v12.")
 
     def edit(action):
         select(0)
@@ -934,7 +1032,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v11.")
+    assert state_file.name.startswith("features.v12.")
 
     def sketch(action):
         select(0)
@@ -1690,8 +1788,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable:
-        if args.cable:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round:
+        if args.round or args.resume_round:
+            round_session(args.resume_round)
+        elif args.cable:
             if args.copy_set:
                 backup_session(args.copy_set)
             cable_session()

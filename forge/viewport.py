@@ -193,7 +193,7 @@ class _Mesh:
         # A single plane or cylinder has disjoint front-facing patches.
         if len(groups) == 1:
             face = self.faces[next(iter(groups))]
-            if face["type"] in ("plane", "cylinder"):
+            if face["type"] in ("plane", "cylinder", "slot_end"):
                 return None
 
         # Separate planar faces before dealing with the more detailed rounds.
@@ -393,7 +393,7 @@ class _Frame:
 
     def _material(self, layer, selected, hovered):
         face = self.mesh.faces[layer.face]
-        if face["type"] == "cylinder" and all(k in face for k in ("axis", "origin", "radius")):
+        if face["type"] in ("cylinder", "slot_end") and all(k in face for k in ("axis", "origin", "radius")):
             # Evaluate a continuous circular normal field in screen space.
             # Both walls of a bore use the same axis but the inward-facing
             # arc has the opposite lateral slope to a convex post.

@@ -1,0 +1,15 @@
+{
+  "revision": "159442cfc9a1974225ca1bb9446ce62dbea47f05718252a9fce60f57b726652f",
+  "window": {
+    "length": "34",
+    "width": "12",
+    "drop": "27"
+  },
+  "channel": {
+    "ends": "round",
+    "extension": "10",
+    "rise": "23",
+    "depth": "3",
+    "width": "6"
+  }
+}

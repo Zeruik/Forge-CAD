@@ -69,8 +69,8 @@ class DimensionDialog(QDialog):
         if "routing" in doc:
             if pair:
                 self.drop.setEnabled(False)
-            note.setText(t("Remove routing before deleting ports. Save v11 separately.",
-                           "删除双圆前先移除理线开口。请另存 v11。"))
+            note.setText(t("Remove routing before deleting ports. Save full JSON separately.",
+                           "删除双圆前先移除理线开口。请另存完整 JSON。"))
         note.setWordWrap(True)
         right.addWidget(note)
         self.apply = control(t("Preview solid", "预览实体"), self.accept, right)

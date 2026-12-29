@@ -25,7 +25,8 @@ V8 = "forge.features/8"
 V9 = "forge.features/9"
 V10 = "forge.features/10"
 V11 = "forge.features/11"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11)
+V12 = "forge.features/12"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12)
 TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
@@ -401,7 +402,7 @@ def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
     if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
         _check(doc["format"] in VERSIONS, "version", "format")
-    if type(doc) is dict and doc.get("format") == V11:
+    if type(doc) is dict and doc.get("format") in (V11, V12):
         from .routing import compile_layout
         return compile_layout(doc)
     if type(doc) is dict and doc.get("format") == V10:
@@ -553,6 +554,9 @@ def check_claims(spec, info, stl):
         facets = info["metrics"]["stl_facets"]
         _check(len(stl) == 84 + 50 * facets and int.from_bytes(stl[80:84], "little") == facets,
                "mismatch", "stl_facets")
+        if spec["design"]["format"] == V12:
+            from .routing import verify_channel_stl
+            verify_channel_stl(spec, stl)
     except Conflict:
         raise
     except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
@@ -564,6 +568,19 @@ def _verify(spec, product):
     m, mesh = product.metrics, product.mesh
     _check_measurements(spec, m)
     _check(len(mesh["triangles"]) == m["stl_facets"], "mismatch", "metrics")
+    ends = sorted((f for f in mesh["faces"] if f["type"] == "slot_end"), key=lambda f: f["center"][0])
+    _check(len(ends) == (2 if spec["design"]["format"] == V12 else 0), "mismatch", "tie_channel")
+    if ends:
+        x, y, z, length, width, depth = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
+        r = width/2
+        for face, sign in zip(ends, (-1, 1)):
+            tip = x if sign < 0 else x+length
+            center = [tip-sign*r, y+r, z+depth/2]
+            _check(face["op"] == "tie_channel" and face["inward"] and abs(face["axis"][2]) >= 1-1e-9
+                   and math.dist(face["center"], center) <= 1e-5
+                   and math.dist(face["tip"], [tip, *center[1:]]) <= 1e-5
+                   and abs(face["radius"]-r) <= 1e-5 and abs(face["depth"]-depth) <= 1e-5,
+                   "mismatch", "tie_channel")
     faces = [f for f in mesh["faces"] if f["type"] == "cylinder"]
     _check(len(faces) == len(ref["bores"]) and {f["op"] for f in faces} == ref["bores"].keys(),
            "mismatch", "bores")
@@ -578,12 +595,12 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8, V9, V10, V11):
+    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8, V9, V10, V11, V12):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] in (V4, V5, V6, V7, V8, V9, V10, V11):
-        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11):
+    if spec["design"]["format"] in (V4, V5, V6, V7, V8, V9, V10, V11, V12):
+        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12):
             if "stop" in spec["design"]:
                 result["locating_stop"] = spec["design"]["stop"]
             if "guide" in spec["design"]:
@@ -678,7 +695,7 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
             extra["ports"] = spec["ports"]
         if "routing" in spec:
             extra["routing"] = spec["routing"]
-        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11):
+        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12):
             from .outline import edge_table
             extra["revision_edges"] = edge_table(spec)
             if "sketch" in spec["design"]:

@@ -174,7 +174,8 @@ class Inspector(QFrame):
         heading = QHBoxLayout()
         heading.addWidget(label(self.t("Selected face", "选中面") + f"  {index+1:02d}", "hint"))
         heading.addStretch()
-        heading.addWidget(label({"plane": self.t("Plane", "平面"), "cylinder": self.t("Cylinder", "圆柱面")}
+        heading.addWidget(label({"plane": self.t("Plane", "平面"), "cylinder": self.t("Cylinder", "圆柱面"),
+                                 "slot_end": self.t("Channel end", "槽端半圆柱面")}
                                 .get(face["type"], self.t("Surface", "曲面")), "badge"))
         stack.addLayout(heading)
         pair(stack, self.t("Area", "面积"), f"{face['area']:,.3f} mm²")

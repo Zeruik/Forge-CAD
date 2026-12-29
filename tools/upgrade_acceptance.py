@@ -130,6 +130,55 @@ def exercise(out, cache, fetch):
             require(b"PASS edge fit" in output, "Installed opposing edge workflow")
             require((out / "feature/narrow.zip").read_bytes() == (out / "feature/restored.zip").read_bytes(),
                     "Export changed after history replay")
+    round_dir = out / "round"
+    for option, success in (("--round", b"PASS round channel"), ("--resume-round", b"PASS round restart")):
+        result = run("installed "+option, python, "-I", "-B", "-X", "utf8",
+                     ROOT / "tools/feature_acceptance.py", "--installed", packages, option, "--out", round_dir)
+        require(success in result and ("Installed Forge " + CURRENT).encode() in result, "Round GUI")
+
+    def round_edit(source, option, values, target, expected=0):
+        revision = json.loads(run("channel refs", *cli, "features", "plan", source))["revision"]
+        path = round_dir / ("request-"+target.name)
+        path.write_text(json.dumps(dict(revision=revision, **values)), encoding="utf8")
+        run("channel "+target.stem, *cli, "features", "outline", source,
+            option, path, "-o", target, expected=expected)
+        if expected:
+            require(not target.exists(), "Invalid channel was saved")
+
+    initial = round_dir / "initial.json"
+    pitched = round_dir / "pitched.json"
+    tuned = round_dir / "tuned.json"
+    request = dict(window=dict(length="34", width="12", drop="27"),
+                   channel=dict(ends="round", extension="10", rise="23", depth="3", width="6"))
+    round_edit(round_dir / "round-base.json", "--routing", request, initial)
+    example = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    require(json.loads((example / "examples/cable-box.round.json").read_bytes()) ==
+            json.loads((round_dir / "request-initial.json").read_bytes()), "Round request revision")
+    round_edit(initial, "--ports", dict(rules=["L + R = E2 + E4", "R - L = 76", "Y - E3 = -46",
+                                               "DL = 24", "DR = 18"]), pitched)
+    request["channel"].update(extension="14", width="10", rise="24", depth="6")
+    round_edit(pitched, "--routing", request, tuned)
+    require(tuned.read_bytes() == (round_dir / "round-final.json").read_bytes(), "Round history")
+    request["channel"]["depth"] = "24"
+    round_edit(tuned, "--routing", request, round_dir / "no-floor.json", expected=2)
+    good, shifted = round_dir / "round-final.zip", round_dir / "round-shift.zip"
+    run("round check", *cli, "features", "check", good, "--against", tuned)
+    run("round misplaced", *cli, "features", "check", shifted, "--against", tuned, expected=1)
+    # A consistent file digest alone must not validate a displaced triangulation.
+    swapped = round_dir / "wrong-mesh.zip"
+    with zipfile.ZipFile(good) as a, zipfile.ZipFile(shifted) as b, zipfile.ZipFile(swapped, "x") as c:
+        data = {key: a.read(key) for key in a.namelist()}
+        data["model.stl"] = b.read("model.stl")
+        info = json.loads(data["receipt.json"])
+        info["sha256"]["model.stl"] = sha256(data["model.stl"]).hexdigest()
+        data["receipt.json"] = json.dumps(info).encode()
+        for key, value in data.items():
+            c.writestr(key, value)
+    run("round swapped mesh", *cli, "features", "check", swapped, expected=2)
+    evidence = run("round walls", sys.executable, "-I", "-S", "-B",
+                   ROOT / "tools/wall_readback.py", round_dir, "--round")
+    require(b"Rejected shifted round channel" in evidence, "Round wall control")
+    print(evidence.decode("ascii"))
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     require((bundle / "examples/transfer.features.json").read_bytes() == (guide / "transfer.json").read_bytes(),

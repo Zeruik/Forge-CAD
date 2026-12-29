@@ -59,6 +59,54 @@ def check_cuts(edges, cuts, top=8):
                 assert ((*u, h), (*v, h)) in edges, ("rim", u, v, h)
 
 
+def slot_walls(edges, left, right, y, radius, floor, top):
+    """Check both complete half-rims, their tangent lines and axial generators."""
+    for sign, center in ((-1, left), (1, right)):
+        for z in (floor, top):
+            points = {a for a, b in edges if a[2] == z and sign*(a[0]-center) >= -1e-5
+                      and abs(math.dist(a[:2], (center, y))-radius) < .0001}
+            arc = sorted(points, key=lambda a: math.atan2(a[1]-y, sign*(a[0]-center)))
+            assert len(arc) >= 12, ("arc", center, y, radius, z)
+            assert arc[0] == (center, y-radius, z) and arc[-1] == (center, y+radius, z)
+            for a, b in zip(arc, arc[1:]):
+                assert (a, b) in edges and math.dist(a, b) < .31*radius, ("gap", a, b)
+            for a in arc:
+                assert ((*a[:2], floor), (*a[:2], top)) in edges, ("height", a)
+    for z in (floor, top):
+        for v in (y-radius, y+radius):
+            assert ((left, v, z), (right, v, z)) in edges, ("tangent", v, z)
+
+
+def slots(folder):
+    # Drawing in millimetres. No receipt, feature graph, mesh ordering or CAD bindings.
+    for name, pitch, left, right, y, r, floor in (
+            ("round-first", 60, 63, 137, 127, 3, 21),
+            ("round-final", 76, 53, 147, 128, 5, 18),
+            ("round-shift", 76, 53, 147, 131, 5, 18)):
+        volume = 200*150*24 - 184*56*20 - 34*12*24 - 225*math.pi*24
+        volume -= ((right-left)*2*r + math.pi*r*r)*(24-floor)
+        edges = measure(folder, name, (200, 150, 24),
+                        [(100-pitch/2, 104, 12, 24), (100+pitch/2, 104, 9, 24)], volume, 15)
+        check_cuts(edges, [(8, 8, 4, 184, 56), (83, 71, 0, 34, 12)], 24)
+        slot_walls(edges, left, right, y, r, floor, 24)
+        if name == "round-final":
+            for wrong in ((128, 4, 18), (128, 5, 19)):
+                try:
+                    slot_walls(edges, left, right, *wrong, 24)
+                except AssertionError as err:
+                    assert err.args[0][0] == "arc"
+                else:
+                    raise AssertionError("Accepted wrong radius or floor")
+        if name == "round-shift":
+            try:
+                slot_walls(edges, left, right, 128, r, floor, 24)
+            except AssertionError as err:
+                assert err.args == (("arc", 53, 128, 5, 18),)
+                print("Rejected shifted round channel")
+            else:
+                raise AssertionError("Accepted displaced round channel")
+
+
 def cable_box(folder):
     pocket = (8, 8, 4, 184, 56)
     window = (77, 73, 0, 46, 12)
@@ -264,6 +312,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--round"]:
+        slots(root)
+        sys.exit(0)
     if sys.argv[2:] == ["--cable"]:
         cable_box(root)
         sys.exit(0)

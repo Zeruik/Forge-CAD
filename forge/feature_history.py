@@ -16,7 +16,8 @@ V8 = "forge.feature-history/8"
 V9 = "forge.feature-history/9"
 V10 = "forge.feature-history/10"
 V11 = "forge.feature-history/11"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11)
+V12 = "forge.feature-history/12"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -27,6 +28,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V12 in versions:
+        return V12
     if features.V11 in versions:
         return V11
     if features.V10 in versions:
@@ -108,12 +111,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11):
+            if result["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -588,7 +591,7 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11):
+        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
                    "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
@@ -635,7 +638,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v11.{__version__}"
+        prefix = f"features.v12.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

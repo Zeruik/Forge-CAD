@@ -82,7 +82,7 @@ class LinearDimensions(unittest.TestCase):
         self.assertEqual(h.History.unpack(undo.pack()).move(1).current, new)
         with tempfile.TemporaryDirectory() as folder:
             store = h.Checkpoints(Path(folder))
-            old_slot = store.latest.with_name(store.latest.name.replace("features.v11.", "features.v8."))
+            old_slot = store.latest.with_name(store.latest.name.replace("features.v12.", "features.v8."))
             old_slot.write_bytes(legacy.pack())
             store.update(undo)
             store.update(undo.move(1))

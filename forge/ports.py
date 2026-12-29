@@ -123,5 +123,5 @@ def apply(doc, request):
         return f.compile_design(result)["design"]
     if set(request) != {"revision", "rules"}:
         raise ConstraintError("schema", "Expected revision and rules.", "需要修订与完整方程。")
-    result.update(format=f.V11 if "routing" in result else f.V10, ports={"format": FORMAT, "rules": request["rules"]})
+    result.update(format=result["format"] if "routing" in result else f.V10, ports={"format": FORMAT, "rules": request["rules"]})
     return f.compile_design(result)["design"]

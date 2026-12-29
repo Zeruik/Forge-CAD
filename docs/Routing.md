@@ -6,6 +6,37 @@ RC11 桌面理线板示例使用合成尺寸。矩形窗贯穿全板，橙色盲
 
 ![Qt offscreen editing / Qt 离屏编辑](images/cable-routing.png)
 
+## Round ends · 圆端盲槽（开发分支）
+
+This development build adds a single horizontal blind channel with semicircular ends. The published RC11 supports square ends only. Keep v8–v11 originals. Use a fresh JSON name for v12 and close the other editor first. Recovery uses a separate v12 slot. RC11 rejects a v12 history even when only redo contains the rounded cut. Switching back to square ends changes the active design only. A geometry ZIP does not preserve undo history.
+
+开发分支支持一条水平、平底、两端为半圆的盲槽。已发行 RC11 仅支持方端。关闭另一编辑器，保留 v8 至 v11 原件，v12 请另存完整 JSON。恢复槽独立。即使只有重做分支含圆端，RC11 仍拒绝整份 v12 历史。切回方端只改变当前设计。几何 ZIP 不保留撤销记录。
+
+![Round channel on the desktop tray, Qt offscreen / 桌面收纳盒圆端槽，Qt 离屏](images/round-channel.png)
+
+1. Choose **New cable box**. Select the outline and open **Window / blind channel**. Change **Ends** to **Round**. Preview and keep. The end radius is 3 mm. Undo and redo.
+2. Under **Twin circular ports**, set row 2 to `R - L = 76` and keep. Return to the channel. Try 24 mm depth, 95.5 mm width or 44 mm rise one at a time. Reset each invalid value before continuing.
+3. Enter 14 mm extension per end, 10 mm width, 24 mm rise and 6 mm depth. Preview, cancel, then repeat and keep. The centers are (53,128) and (147,128), radius 5, floor Z = 18 mm. Save the JSON, reopen and export.
+
+1. **新建理线盒**，选中轮廓，进入**矩形窗 / 平底盲槽**。将**端部**改成**圆端**，预览并保留。初始半径 3 mm，试用撤销与重做。
+2. 在**双圆开口**将第 2 行改为 `R - L = 76` 并保留。返回盲槽，分别尝试槽深 24、槽宽 95.5、上移量 44。每次先恢复原值再试下一项。
+3. 两端各延伸 14，槽宽 10，上移量 24，深度 6。预览后取消，再重复并保留。圆心为 (53,128) 和 (147,128)，半径 5，槽底 Z = 18 mm。另存完整 JSON，重开并导出。
+
+```sh
+python -m forge features outline examples/cable-box.features.json --routing examples/cable-box.round.json -o round.json
+python -m forge features plan round.json
+python -m forge features build round.json -o round.zip
+python -m forge features check round.zip --against round.json
+```
+
+The [request](../examples/cable-box.round.json) is pinned to the original box. Replace the revision when editing another state. To retain the channel on a v12 edit, explicitly set `channel.ends` to `round` or `square`. The same `tie_channel` follows the L/R roles. Width b sets radius b/2. Total length A = R−L+2×extension. The straight span A−b, remaining floor and web must each be at least 1 mm. Removed volume is depth × [(A−b)b + πb²/4]. Clearance uses distance to the center segment minus radius. This is a drawing constraint, without structural validation.
+
+[请求文件](../examples/cable-box.round.json) 对应原始盒体。编辑其他状态前须更新 revision。v12 修改时保留槽必须显式指定 `channel.ends` 为 `round` 或 `square`。同一 `tie_channel` 始终引用左右圆心。槽宽 b 决定半径 b/2，总长 A = R−L+两倍延伸量。直段 A−b、剩余底厚和间隙均至少 1 mm。去除体积为槽深 × [(A−b)b + πb²/4]。按中心线段距离减半径计算间隙，仅用于几何约束。
+
+An independent binary STL reader checks both half-rims at two heights, tangent lines, generators and volume. A 3 mm shift changes the measured rims despite identical analytic volume. The v12 bundle check also inspects the slot in the STL. It does not rebuild STEP. Gmsh STEP readback uses the OCCT family. Sloping slots, general sketch solving and persistent solid-face naming are outside this scope.
+
+独立二进制 STL 读回检查上下两层半圆边界、相切直边、母线和体积。平移 3 mm 的错件解析体积相同，边界测量仍可识别。v12 验包也会检查 STL 槽壁，不重新构建 STEP。Gmsh 的 STEP 回读仍共用 OCCT 家族。未支持斜槽、通用求解或任意实体面持久命名。
+
 ## Desktop cable box / 桌面理线盒
 
 In the feature editor, click **New cable box**. This starts a single 200 × 150 × 24 mm solid with a front storage pocket and a solid rear strip. The blue floor is 4 mm above the base. White areas pass through, and the amber channel has a floor. The same starter is available as [editable JSON](../examples/cable-box.features.json).
@@ -66,6 +97,6 @@ The routing request replaces the entire set. Copy the current plan's revision an
 
 请求按当前 plan 的 revision 整组替换，仅保留需要的组。全部移除只提交 revision 与 `"remove": true`。两者中心 X 为 (L+R)/2，窗口中心 Y 为圆心高度减下移量，槽中心 Y 为圆心高度加上移量。槽长为 R−L+两倍延伸量。所有启用尺寸都要填正长度字符串，不能另填坐标或槽长。间隙和槽底至少 1 mm，槽长大于槽宽。先移除关联开口才能删除双圆。
 
-Keep v9 and v10 originals. Save v11 separately even after undo because redo may contain routing. The v11 recovery slot is separate. ZIP contains only the active design. RC10 cannot open v10 or v11. These are fixed semantic roles on a dimensioned orthogonal plate. Rounded slots, arbitrary face naming, general sketch solving and structural validation are outside this workflow.
+Keep v9 and v10 originals. Save v11 separately even after undo because redo may contain routing. The v11 recovery slot is separate. ZIP contains only the active design. RC10 cannot open v10 or v11. These are fixed semantic roles on a dimensioned orthogonal plate. In RC11, rounded slots, arbitrary face naming, general sketch solving and structural validation are outside this workflow.
 
-保留 v9、v10 原件。撤销后仍可能含 v11 重做记录，务必另存完整 JSON。v11 使用独立恢复槽。ZIP 只含当前设计。RC10 无法打开 v10、v11。这里只支持标注尺寸的正交板上固定角色的组合，未实现圆端槽、任意实体面持久命名、通用草图求解或结构验证。
+保留 v9、v10 原件。撤销后仍可能含 v11 重做记录，务必另存完整 JSON。v11 使用独立恢复槽。ZIP 只含当前设计。RC10 无法打开 v10、v11。这里只支持标注尺寸的正交板上固定角色的组合，RC11 未实现圆端槽、任意实体面持久命名、通用草图求解或结构验证。

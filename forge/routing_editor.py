@@ -1,5 +1,5 @@
 """Live orthographic review of the linked cable cuts."""
-from PySide6.QtWidgets import (QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QPushButton, QVBoxLayout)
 
 from . import catalog, features, routing
@@ -28,8 +28,8 @@ class RoutingDialog(QDialog):
         self.notice.setWordWrap(True)
         self.notice.setMinimumHeight(75)
         left.addWidget(self.notice)
-        hint = QLabel(t("Both cuts follow the midpoint of L and R. Lengths default to mm. Save v11 separately.",
-                        "两处开口跟随 L、R 中点，长度默认 mm。请另存 v11 完整历史。"))
+        hint = QLabel(t("Both cuts follow the midpoint of L and R. Lengths default to mm. Save full JSON separately.",
+                        "两处开口跟随 L、R 中点，长度默认 mm。请另存完整 JSON 历史。"))
         hint.setWordWrap(True)
         right.addWidget(hint)
         if any(it["type"] == "pocket" for it in doc["features"]):
@@ -59,6 +59,14 @@ class RoutingDialog(QDialog):
                 self.fields[role+"."+name] = field
                 form.addRow(names[name], field)
                 field.textChanged.connect(self.review)
+            if role == "channel":
+                self.ends = QComboBox()
+                self.ends.addItem(t("Square", "方端"), "square")
+                self.ends.addItem(t("Round", "圆端"), "round")
+                values = active.get(role, previous.get(role, defaults))
+                self.ends.setCurrentIndex(int(values.get("ends") == "round"))
+                form.addRow(t("Ends", "端部"), self.ends)
+                self.ends.currentIndexChanged.connect(self.review)
             group.setChecked(role in active)
             group.toggled.connect(self.review)
             right.addWidget(group)
@@ -74,6 +82,8 @@ class RoutingDialog(QDialog):
         self.candidate, self.errors = None, ()
         request = {k: {n: self.fields[k+"."+n].text().strip() for n in routing.DEFAULT[k]}
                    for k, group in self.groups.items() if group.isChecked()}
+        if "channel" in request:
+            request["channel"]["ends"] = self.ends.currentData()
         if not request:
             request["remove"] = True
         bad = None
@@ -83,6 +93,10 @@ class RoutingDialog(QDialog):
             lines = []
             for key, (x, y, z, a, b, d) in self.candidate.get("routing", {}).get("xyz_lwd_mm", {}).items():
                 lines.append(f"{key}   ({x:g}, {y:g})   {a:g} × {b:g} × {d:g} mm   Z={z:g}")
+            if doc["format"] == features.V12:
+                x, y, _, a, b, _ = self.candidate["routing"]["xyz_lwd_mm"]["tie_channel"]
+                lines.append(self.t("Round ends", "圆端") +
+                             f"  R{b/2:g}   X={x+b/2:g}, {x+a-b/2:g}   Y={y+b/2:g}   · v12")
             msg = "\n".join(lines) or self.t("Remove all routing cuts", "移除全部理线开口")
         except catalog.DesignError as exc:
             bad, self.errors = exc.field, getattr(exc, "edges", ())

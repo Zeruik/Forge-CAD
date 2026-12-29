@@ -1,7 +1,10 @@
 """Two optional box cuts driven by semantic circle roles on a dimensioned plate."""
+import math
+
 from . import catalog, features as f, outline
 
 FORMAT = "forge.routing/1"
+ROUND = "forge.routing/2"
 DEFAULT = {"window": {"length": "34", "width": "12", "drop": "27"},
            "channel": {"extension": "10", "width": "6", "rise": "23", "depth": "3"}}
 
@@ -30,7 +33,9 @@ def dimensions(role, raw):
 def compile_layout(doc):
     source = doc.copy()
     graph = source.pop("routing", None)
-    require(type(graph) is dict and graph.get("format") == FORMAT
+    rounded = doc.get("format") == f.V12
+    require(type(graph) is dict and graph.get("format") == (ROUND if rounded else FORMAT)
+            and (not rounded or "channel" in graph)
             and set() < graph.keys()-{"format"} <= DEFAULT.keys() and "ports" in source,
             "Window or channel requires both ports.", "矩形窗或盲槽必须引用双圆。")
     source["format"] = f.V10
@@ -41,12 +46,18 @@ def compile_layout(doc):
     left, y0, _ = ports["port_left"]
     right = ports["port_right"][0]
     h = plan["bounds"][5]
-    cuts, saved = {}, {"format": FORMAT}
+    cuts, saved = {}, {"format": graph["format"]}
     for role in DEFAULT:
         if role not in graph:
             continue
         saved[role] = graph[role].copy() if type(graph[role]) is dict else None
-        d = dimensions(role, saved[role])
+        curved = rounded and role == "channel"
+        raw = saved[role]
+        if curved:
+            require(raw is not None and raw.get("ends") == "round",
+                    "v12 requires round ends.", "v12 必须明确指定圆端。")
+            raw = {k: v for k, v in raw.items() if k != "ends"}
+        d = dimensions(role, raw)
         through = role == "window"
         width = d["width"]
         if through:
@@ -62,12 +73,18 @@ def compile_layout(doc):
             require(length > width, "Channel length must exceed width.", "槽长必须大于槽宽。")
         require(key not in ref["owners"] and all(it["id"] != key for it in design["features"]),
                 key+" · reserved identifier.", key+" · 标识已占用。")
-        outline.require_room(points, key, x, y, length=length, width=width)
-        region = f.Region(x, y, length, width, h-depth)
+        # A round slot is the radius-neighbourhood of a horizontal segment.
+        radius = width/2 if curved else 0
+        if curved:
+            en, zh = "Round-ended blind channel", "圆端盲槽"
+            require(length-width >= 1, "channel.width · keep a straight span of at least 1 mm.",
+                    "channel.width · 须保留至少 1 mm 直段。", "channel.width")
+        region = f.Region(x+radius, y+radius, length-2*radius, width-2*radius, h-depth)
+        outline.require_room(points, key, region.x, region.y, radius, region.length, region.width)
 
         def clearance(gap, other):
             names = f"{key} ↔ {other}"
-            require(gap >= 1-1e-9, names+" · leave a 1 mm gap. Adjust offset or width.",
+            require(gap-radius >= 1-1e-9, names+" · leave a 1 mm gap. Adjust offset or width.",
                     names+" · 间隙需达 1 mm，请调整偏移或宽度。")
 
         for tag, bore in ref["bores"].items():
@@ -80,13 +97,18 @@ def compile_layout(doc):
         plan["ops"].append(catalog._box(key, en, zh, (x, y, -1 if through else h-depth),
                                         (length, width, depth+(2 if through else 1)), "cut"))
         plan["checks"].append({"en": en+" · web ≥ 1 mm", "zh": zh+" · 余量 ≥ 1 mm"})
-        v, removed = plan["volume"], length*width*depth
+        footprint, perimeter = length*width, 2*(length+width)
+        if curved:
+            plan["ops"][-1]["shape"] = "round_channel"
+            footprint = (length-width)*width + math.pi*radius**2
+            perimeter = 2*(length-width) + math.tau*radius
+        v, removed = plan["volume"], footprint*depth
         center = [x+length/2, y+width/2, h-depth/2]
         ref["centroid"] = [(v*c-removed*a)/(v-removed) for c, a in zip(ref["centroid"], center)]
-        ref["area"] += 2*(length+width)*depth - (2*length*width if through else 0)
+        ref["area"] += perimeter*depth - (2*length*width if through else 0)
         plan["volume"] -= removed
     require(len(plan["ops"]) <= 32, "Reduce cuts to 32 operations.", "请将操作总数减少至 32 以内。")
-    design.update(format=f.V11, routing=saved)
+    design.update(format=doc["format"], routing=saved)
     data = f.encode(design)
     f._check(len(data) <= f.DESIGN_LIMIT-256, "limit", "document")
     spec.update(fingerprint=f.sha(data), routing={**saved, "xyz_lwd_mm": cuts})
@@ -104,8 +126,65 @@ def apply(doc, request):
     else:
         require(set() < request.keys()-{"revision"} <= DEFAULT.keys(),
                 "Specify a window or channel.", "请指定矩形窗或盲槽。")
-        result.update(format=f.V11, routing={"format": FORMAT, **{k: request[k] for k in DEFAULT if k in request}})
+        groups = {k: request[k] for k in DEFAULT if k in request}
+        channel = groups.get("channel")
+        rounded = False
+        if type(channel) is dict and ("ends" in channel or doc["format"] == f.V12):
+            require(channel.get("ends") in ("round", "square"),
+                    "Choose round or square ends explicitly.", "请明确选择圆端或方端。")
+            rounded = channel["ends"] == "round"
+            if not rounded:
+                groups["channel"] = {k: v for k, v in channel.items() if k != "ends"}
+        result.update(format=f.V12 if rounded else f.V11,
+                      routing={"format": ROUND if rounded else FORMAT, **groups})
     return f.compile_design(result)["design"]
+
+
+def verify_channel_stl(spec, stl):
+    """Read the two actual slot rims in a Forge binary STL, without loading OCCT."""
+    import struct
+    x, y, floor, length, width, depth = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
+    r = width/2
+    left, right, cy, top = x+r, x+length-r, y+r, floor+depth
+    # Up to 600 mm in binary32. Filter out other cuts using the 1 mm web.
+    tol = .0001
+    points, edges = set(), set()
+    volumes = []
+    for facet in struct.iter_unpack("<12fH", memoryview(stl)[84:]):
+        a, b, c = facet[3:6], facet[6:9], facet[9:12]
+        u, v, w = b
+        i, j, k = c
+        volumes.append(a[0]*(v*k-w*j)+a[1]*(w*i-u*k)+a[2]*(u*j-v*i))
+        for p, q in ((a, b), (b, c), (c, a)):
+            px, py, pz = p
+            dx = max(left-px, px-right, 0)
+            if abs(math.hypot(dx, py-cy)-r) <= tol and min(abs(pz-floor), abs(pz-top)) <= tol:
+                points.add(p)
+                edges.add((p, q))
+    require(abs(math.fsum(volumes)/6/spec["plan"]["volume"]-1) <= .0005,
+            "Invalid channel STL volume.", "槽体网格体积错误。")
+
+    def check(valid):
+        require(valid, "Check the round channel rims, radius and depth.",
+                "请核对圆端槽边界、半径和深度。")
+
+    rims = []
+    for z in (floor, top):
+        arcs = []
+        for center, sign in ((left, -1), (right, 1)):
+            arc = sorted((p for p in points if abs(p[2]-z) <= tol and sign*(p[0]-center) >= -tol),
+                         key=lambda p: math.atan2(p[1]-cy, sign*(p[0]-center)))
+            check(len(arc) >= 3 and math.dist(arc[0], (center, y, z)) <= tol
+                  and math.dist(arc[-1], (center, y+width, z)) <= tol)
+            for p, q in zip(arc, arc[1:]):
+                check((p, q) in edges and math.dist(p, q) <= .31*r)
+            arcs.append(arc)
+        for index in (0, -1):
+            check((arcs[0][index], arcs[1][index]) in edges)
+        rims.append(arcs[0]+arcs[1])
+    check(len(rims[0]) == len(rims[1]) and len(points) == 2*len(rims[0]))
+    for low, high in zip(*rims):
+        check((low, high) in edges and math.dist(low[:2], high[:2]) <= tol)
 
 
 def cable_box():

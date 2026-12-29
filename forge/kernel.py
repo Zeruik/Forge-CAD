@@ -85,6 +85,11 @@ def _validate(plan):
         _require(_vector(op.get("origin")), "Invalid feature origin.")
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
+        elif op.get("shape") == "round_channel":
+            _require(key == "tie_channel" and action == "cut" and _vector(op.get("size"), lower=1)
+                     and op["size"][0]-op["size"][1] >= 1 and op["origin"][2] >= 1-1e-9
+                     and abs(op["origin"][2]+op["size"][2]-plan["bounds"][5]-1) < 1e-8
+                     and op["size"][2] >= 2, "Invalid round channel.")
         elif op.get("shape") == "outline":
             from .outline import analyze
             _require(i == 0 and _vector(op.get("size"), lower=1), "Invalid extrusion.")
@@ -129,6 +134,22 @@ def _primitive(op):
     origin = gp_Pnt(*op["origin"])
     if op["shape"] == "box":
         return BRepPrimAPI_MakeBox(origin, *op["size"]).Solid()
+    if op["shape"] == "round_channel":
+        from OCP.GC import GC_MakeArcOfCircle
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+        x, y, z = op["origin"]
+        length, width, height = op["size"]
+        radius = width/2
+        a, b = x+radius, x+length-radius
+        p, q = gp_Pnt(a, y, z), gp_Pnt(b, y, z)
+        u, v = gp_Pnt(b, y+width, z), gp_Pnt(a, y+width, z)
+        wire = BRepBuilderAPI_MakeWire()
+        for start, tangent, tip, end in ((p, q, x+length, u), (u, v, x, p)):
+            wire.Add(BRepBuilderAPI_MakeEdge(start, tangent).Edge())
+            arc = GC_MakeArcOfCircle(tangent, gp_Pnt(tip, y+radius, z), end)
+            wire.Add(BRepBuilderAPI_MakeEdge(arc.Value()).Edge())
+        face = BRepBuilderAPI_MakeFace(wire.Wire(), True).Face()
+        return _single(BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height)).Shape())
     if op["shape"] in ("taper", "outline"):
         x, y, z = op["origin"]
         length, width, height = op["size"]
@@ -246,17 +267,58 @@ def _describe(face, ids=None):
         origin = list(cylinder.Location().Coord())
         v0, v1 = surface.FirstVParameter(), surface.LastVParameter()
         depth = v1 - v0
-        _require(depth > 0 and math.isclose(info["area"], math.tau * cylinder.Radius() * depth,
+        u0, u1 = surface.FirstUParameter(), surface.LastUParameter()
+        half = math.isclose(u1-u0, math.pi, abs_tol=1e-8)
+        sweep = math.pi if half else math.tau
+        _require(depth > 0 and abs(u1-u0-sweep) < 1e-8
+                 and math.isclose(info["area"], sweep * cylinder.Radius() * depth,
                                              rel_tol=1e-8, abs_tol=1e-6),
-                 "Expected a complete cylindrical wall.")
+                 "Invalid cylindrical wall.")
         info.update(type="cylinder", axis=axis, origin=origin, radius=cylinder.Radius(),
                     depth=depth, center=_along(origin, axis, (v0 + v1) / 2),
                     inward=(reversed_face == cylinder.Direct()))
+        if half:
+            info.update(type="slot_end", tip=list(surface.Value((u0+u1)/2, (v0+v1)/2).Coord()))
     return info
 
 
 def _along(point, direction, distance):
     return [p + d * distance for p, d in zip(point, direction, strict=True)]
+
+
+def _check_channel(faces, plan, solid, *, native):
+    ends = [face for face in faces if face["type"] == "slot_end"]
+    tools = [op for op in plan["ops"] if op["shape"] == "round_channel"]
+    _require(len(ends) == 2*len(tools), "Unexpected or missing half-cylinder.")
+    if not tools:
+        return
+    tool, = tools
+    x, y, z = tool["origin"]
+    length, width, height = tool["size"]
+    r, depth = width/2, height-1
+    y += r
+    mid = z+depth/2
+    classifier = BRepClass3d_SolidClassifier(solid)
+
+    def sample(u, v, w, state):
+        classifier.Perform(gp_Pnt(u, v, w), 1e-7)
+        _require(classifier.State() == state, "Round channel wall or floor differs.")
+
+    for sign, face in zip((-1, 1), sorted(ends, key=lambda f: f["center"][0])):
+        tip = x if sign < 0 else x+length
+        center = tip-sign*r
+        _require((not native or face.get("op") == tool["id"]) and face["inward"]
+                 and abs(face["axis"][2]) >= 1-1e-9
+                 and abs(face["radius"]-r) < _BOUND_TOL and abs(face["depth"]-depth) < _BOUND_TOL
+                 and math.dist(face["center"], (center, y, mid)) < _BOUND_TOL
+                 and math.dist(face["tip"], (tip, y, mid)) < _BOUND_TOL,
+                 "Round channel end differs from its design.")
+        sample(tip-sign*.02, y, mid, TopAbs_OUT)
+        sample(tip+sign*.02, y, mid, TopAbs_IN)
+        sample(center, y, z-.02, TopAbs_IN)
+        sample(center, y, z+.02, TopAbs_OUT)
+        sample(x+length/2, y+sign*(r-.02), mid, TopAbs_OUT)
+        sample(x+length/2, y+sign*(r+.02), mid, TopAbs_IN)
 
 
 def _check_features(faces, plan):
@@ -409,7 +471,9 @@ def _read_step(data, plan, expected, original):
     _require(math.isclose(actual["area"], expected["area"], rel_tol=1e-8, abs_tol=1e-6)
              and _max_error(actual["centroid"], expected["centroid"]) <= _BOUND_TOL,
              "STEP surface area or centroid changed.")
-    circles = [f for f in map(_describe, _faces(solid)) if f["type"] == "cylinder"]
+    faces = list(map(_describe, _faces(solid)))
+    _check_channel(faces, plan, solid, native=False)
+    circles = [f for f in faces if f["type"] == "cylinder"]
     _check_step_features(circles, original)
     actual.update(_probe(solid, circles))
     return {"step_" + key: val for key, val in actual.items()}
@@ -529,6 +593,7 @@ def build(plan: dict, directory: Path) -> dict:
         mesh, quality = _mesh_for_export(solid, tags, metrics["volume"])
         metrics["mesh_quality"] = quality
         stage = "Feature verification"
+        _check_channel(mesh["faces"], plan, solid, native=True)
         circles = _check_features(mesh["faces"], plan)
         metrics.update(_probe(solid, circles))
         stage = "STEP export"

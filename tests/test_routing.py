@@ -64,7 +64,7 @@ class CablePlate(unittest.TestCase):
         self.assertEqual(json.loads(undone.pack())["format"], h.V11)
         with TemporaryDirectory() as directory:
             store = h.Checkpoints(Path(directory))
-            prior = store.latest.with_name(store.latest.name.replace("features.v11.", "features.v10."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v12.", "features.v11."))
             prior.write_bytes(old.pack())
             self.assertEqual(store.read(), (None, False))
             store.update(undone)
