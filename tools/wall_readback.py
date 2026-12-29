@@ -39,7 +39,7 @@ def check(folder, name, length, width, xs, ys, datum):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
-    check(root, "linked", 96, 64, [76, 100], [45, 65], (26, 22))
+    check(root, "wall-linked", 96, 64, [76, 100], [45, 65], (26, 22))
     check(root, "expanded", 108, 66, [76, 96, 116], [51, 71], (30, 26))
     for revision in ("resumed", "rebuilt"):
         check(root, revision, 104, 66, [72, 92, 112], [51, 71], (30, 26))

@@ -121,6 +121,9 @@ def preview(keep):
 
 
 def file_action(key, name):
+    if key not in ("load", "compare"):
+        assert not (out / name).exists(), ("duplicate test output", key, name)
+
     def respond():
         modal = app.activeModalWidget()
         assert isinstance(modal, QFileDialog)
@@ -206,7 +209,7 @@ def wall_session():
     preview(True)
     enter(2, cut1_x="16", cut1_y="10", cut1_length="96", cut1_width="64")
     preview(True)
-    verify("linked", (76, 100), (45, 65), (26, 22))
+    verify("wall-linked", (76, 100), (45, 65), (26, 22))
     file_action("save", "holder-linked.json")
     command(editor.tools["plate"])
     file_action("load", "holder-linked.json")
