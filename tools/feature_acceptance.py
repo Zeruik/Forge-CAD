@@ -276,6 +276,18 @@ def transfer_session():
     assert (out / "transfer-recovered.json").read_bytes() == (out / "row-transfer-redo.json").read_bytes()
     command(editor.tools["redo"])
     assert done == editor.timeline
+    # An old active revision can still have a v8 redo branch.
+    for _ in range(2):
+        command(editor.tools["undo"])
+    assert editor.timeline.current["format"] == "forge.features/6"
+    assert editor.history_hint.isVisible() and "v8" in editor.history_hint.text()
+    assert "RC7/8" in editor.history_hint.text()
+    file_action("save", "row-legacy-cursor.json")
+    file_action("load", "row-legacy-cursor.json")
+    assert editor.history_hint.text().startswith("v8")
+    for _ in range(2):
+        command(editor.tools["redo"])
+    assert done == editor.timeline
     file_action("save", "row-transfer-final.json")
     file_action("load", "row-transfer-final.json")
     file_action("zip", "transfer-final.zip")

@@ -758,3 +758,26 @@ The independent STL check reads both exported stages from the same folder. It ch
 python -I -B tools/feature_acceptance.py --transfer --out out/transfer
 python -I -B -S tools/wall_readback.py out/transfer --transfer
 ```
+
+## Keep an editable rollback · 保留可编辑的回退路径
+
+**Development branch.** Before switching versions, save full JSON under a fresh name and close the editor. Keep one backup per version. **Open copy** loads a working copy in memory. It does not create a backup on disk. Save As refuses existing files. Opening another file can replace this editor’s recovery checkpoint.
+
+**开发分支。** 切换版本前，请用新文件名另存完整 JSON，关闭编辑器。各版本分别保留备份。**打开副本** 将文件读入内存，不会自动创建磁盘备份。另存时若文件已存在会拒绝写入。打开其他文件可能替换当前版本的恢复快照。
+
+| Plate history / 板件历史 | RC7 | RC8 | Development / 开发版 |
+| --- | --- | --- | --- |
+| v4 · 14 mm stock / 14 mm 板厚 | ✓ | ✓ | ✓ |
+| v6 · top notch / 顶部凹口 | — | ✓ | ✓ |
+| v8 · two directed edges / 双定位边 | — | — | ✓ |
+| v8 · undo to v6 with redo / 撤销回 v6，仍可重做 | — | — | ✓ |
+
+A dash means the reader does not support the full history. The version beside the tree covers **all revisions**, including redo. Undo changes the cursor and keeps later revisions in the file. If RC7 or RC8 suggests exporting a compatible copy, return to the matching saved JSON instead. The active orthogonal plate cannot be flattened to an RC3 copy. STEP, STL and the active ZIP cannot restore the edit sequence.
+
+横线表示无法读取完整历史。特征树旁的版本取决于**所有修订**，包括重做分支。撤销只改变当前位置，之后的修订仍在文件里。即使 RC7 或 RC8 建议导出兼容副本，也请回到对应版本的原始 JSON。当前正交板件无法冻结为 RC3 副本，STEP、STL 和当前 ZIP 均无法恢复编辑过程。
+
+![Undo to revision three of four. The file still requires v8. 撤销至第 3 步后仍需 v8。Qt offscreen](images/history-undo.png)
+
+To reproduce with [the plate](../examples/clearance.features.json), change extrusion height from 12 to 14 mm in RC7. In RC8, open a copy and insert a notch on E3 of the rectangle. Save the 48 × 12 mm notch at X 48–96. In the development editor, open a copy, mark E4 and E6 as A and B, then set them to 102 and 54 mm in one preview. Undo, save, reopen and redo. The shifted opening has the same volume. Check both wall coordinates.
+
+使用[板件样例](../examples/clearance.features.json)复现。RC7 将拉伸高度从 12 改至 14 mm。RC8 打开副本，在矩形 E3 插入凹口，确认尺寸 48 × 12 mm、X 位置 48–96 mm 后另存。开发版打开副本，在一次预览中把 E4、E6 设为 A、B，分别移到 102、54 mm。撤销、另存、重开并重做。开口平移后体积相同，请核对两面槽壁的位置。

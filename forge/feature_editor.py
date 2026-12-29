@@ -49,7 +49,7 @@ class Editor(QDialog):
         for key, en, zh, fn in (
             ("plate", "Plate", "平板", lambda: self.new(features.plate())),
             ("case", "Case", "壳体", lambda: self.new(history.derived_case())),
-            ("load", "Open", "打开", self.load),
+            ("load", "Open copy", "打开副本", self.load),
             ("save", "Save as", "另存为", self.save),
             ("rc2", "RC2 copy", "RC2 副本", self.export_copy),
             ("undo", "Undo", "撤销", lambda: self.start(self.timeline.move(-1), "move")),
@@ -65,6 +65,8 @@ class Editor(QDialog):
         body.addWidget(left)
         self.revision = label("", "section")
         column.addWidget(self.revision)
+        self.history_hint = label("", "hint", wrap=True)
+        column.addWidget(self.history_hint)
         self.tree = QListWidget()
         self.tree.setObjectName("featureTree")
         self.tree.currentRowChanged.connect(self.select)
@@ -313,7 +315,7 @@ class Editor(QDialog):
                     i, token, _ = history.current_stop(candidate, role)
                     status = self.t("new", "新") if token != previous.get(role, {}).get("id") else self.t("kept", "保留")
                     labels.append(f"{letter} E{i+1} ({status})")
-                return " · ".join(labels) + self.t(" · Save v8 separately", " · 请单独保存 v8 历史")
+                return " · ".join(labels) + self.t(" · Save v8 separately (RC7/8 cannot open)", " · 请单独保存 v8 历史，RC7/8 无法打开")
             if "stop" in candidate:
                 i, token, _ = history.current_stop(candidate)
                 changed = token != previous.get("stop", {}).get("id")
@@ -419,6 +421,14 @@ class Editor(QDialog):
             self.viewer.set_view("interior")
         self.measure(product)
         self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
+        version = history.decode(timeline.pack(), history.LIMIT)["format"].split("/")[-1]
+        hint = self.t("Save full JSON. ZIP omits history.", "另存完整 JSON。ZIP 不含历史。")
+        if version in ("7", "8"):
+            hint = self.t("RC7/8 cannot open this history, even after undo. Keep the old JSON.",
+                          "撤销后仍含新历史，RC7/8 无法打开。请保留旧 JSON。")
+        elif version in ("5", "6"):
+            hint = self.t("RC7 cannot open this history. Keep the old JSON.", "RC7 无法打开此历史。请保留旧 JSON。")
+        self.history_hint.setText(f"v{version} · {hint}")
         self.tree.blockSignals(True)
         self.tree.clear()
         index = 0
@@ -876,7 +886,7 @@ class Editor(QDialog):
     def load(self):
         if not self.discard_ok():
             return
-        name, _ = QFileDialog.getOpenFileName(self, self.t("Open features", "打开特征"), "", "JSON (*.json)")
+        name, _ = QFileDialog.getOpenFileName(self, self.t("Open a working copy · keep the original JSON", "打开工作副本 · 保留原始 JSON"), "", "JSON (*.json)")
         if name:
             try:
                 self.start(history.History.unpack(read_limited(Path(name), history.LIMIT)), "open")
