@@ -66,15 +66,10 @@ def equation(text, index, axes):
     return coeff+[Fraction(str(value))], edges
 
 
-def solve(points, rules):
-    outline.analyze(points)
-    axes = [int(a[1] == b[1]) for a, b in zip(points, points[1:])]
-    if type(rules) is not list or len(rules) > 40:
-        raise ConstraintError("limit", "Use up to 40 equations.", "最多 40 条方程。")
+def eliminate(labels, equations, *, highlight=False):
     basis, refs = {}, []
     redundant = None
-    for i, text in enumerate(rules):
-        row, ids = equation(text, i, axes)
+    for i, (row, ids) in enumerate(equations):
         refs.append(ids)
         # Apply identical elimination to the source weights to identify conflicting rows.
         origins = {i: Fraction(1)}
@@ -95,18 +90,28 @@ def solve(points, rules):
         else:
             divisor = row[pivot]
             basis[pivot] = ([a/divisor for a in row], {k: v/divisor for k, v in origins.items()})
-    free = sorted(set(range(len(axes)))-basis.keys())
+    free = sorted(set(range(len(labels)))-basis.keys())
     if redundant:
         raise ConstraintError("redundant", f"Redundant constraints · {len(free)} free.",
                               f"约束冗余 · 仍有 {len(free)} 个自由度。", *redundant)
     if free:
-        names = ", ".join(f"E{i+1}" for i in free)
+        names = ", ".join(labels[i] for i in free)
         raise ConstraintError("free", f"Underconstrained · {len(free)} free · {names}",
-                              f"欠约束 · {len(free)} 个自由度 · {names}", edges=free)
-    values = [Fraction(0)]*len(axes)
-    for i in reversed(range(len(axes))):
+                              f"欠约束 · {len(free)} 个自由度 · {names}", edges=free if highlight else ())
+    values = [Fraction(0)]*len(labels)
+    for i in reversed(range(len(labels))):
         row = basis[i][0]
         values[i] = row[-1]-sum(a*b for a, b in zip(row[:-1], values))
+    return values
+
+
+def solve(points, rules):
+    outline.analyze(points)
+    axes = [int(a[1] == b[1]) for a, b in zip(points, points[1:])]
+    if type(rules) is not list or len(rules) > 40:
+        raise ConstraintError("limit", "Use up to 40 equations.", "最多 40 条方程。")
+    labels = [f"E{i+1}" for i in range(len(axes))]
+    values = eliminate(labels, (equation(s, i, axes) for i, s in enumerate(rules)), highlight=True)
     result = []
     for i, axis in enumerate(axes):
         xy = [0., 0.]
@@ -142,5 +147,6 @@ def apply(doc, rules):
             i = outline.stop_index(points, stop, profile["id"])
             stop.update(start=new[i][:], end=new[i+1][:])
     profile.update(points=new, source="manual")
-    result.update(format=features.V9, sketch=dict(format=FORMAT, directions=directions(points), rules=rules))
+    result.update(format=features.V10 if "ports" in result else features.V9,
+                  sketch=dict(format=FORMAT, directions=directions(points), rules=rules))
     return features.compile_design(result)["design"]

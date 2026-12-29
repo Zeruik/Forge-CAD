@@ -111,3 +111,9 @@ Split remaps equation tokens by insertion order. Four local equations drive shou
 Independent control: the opening removes 3840 mm³. Moving it 3 mm toward the left leaves volume unchanged. A standalone binary STL check must reject the missing top span from (150, 100) to (126, 100) at Z = 0. The 220 mm notched, 240 mm notched and merged plates measured 195932.035526, 215932.035526 and 219772.035526 mm³ in Gmsh STEP readback, sharing OCCT with the builder. Qt testing uses offscreen rendering.
 
 独立对照中，开口去除 3840 mm³。将它向左错移 3 mm 不改变体积。独立二进制 STL 检查须发现 Z = 0 处缺少 (150, 100) 至 (126, 100) 的顶边。220 mm 开口板、240 mm 开口板和合边后的 STEP 体积依次为 195932.035526、215932.035526 和 219772.035526 mm³。Gmsh 与建模端共用 OCCT，Qt 使用离屏渲染。
+
+## Development · 开发中
+
+[Twin circular ports / 双圆开口](Ports.md) adds an aligned pair of internal circles driven by the orthogonal ledge. Save v10 separately. RC10 reads through v9 only.
+
+可在已标注尺寸的轮廓上添加一对由凹台驱动的水平内圆。请另存 v10 历史，RC10 最高读取 v9。

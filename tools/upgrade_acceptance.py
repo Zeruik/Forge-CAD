@@ -114,6 +114,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS twin ports" in output, "Installed twin ports")
             require(b"PASS splice" in output, "Installed notch transaction")
             require(b"PASS dimensions" in output, "Installed dimension graph")
             require(b"PASS transfer" in output, "Installed combined edit")
@@ -176,6 +177,40 @@ def exercise(out, cache, fetch):
     evidence = run("shifted STL", sys.executable, "-I", "-S", "-B", ROOT / "tools/wall_readback.py",
                    wrong, "--shifted-notch")
     require(b"Rejected shifted top span" in evidence, "Missing exact span rejection")
+    desk = guide / "desk.json"
+    desk_rules = bundle / "examples/desk.ports.json"
+    require(desk.read_bytes() == (bundle / "examples/desk.features.json").read_bytes(), "Desk sample")
+    first_pair = guide / "pair-cli.json"
+    run("twin create", *cli, "features", "outline", desk, "--ports", desk_rules, "-o", first_pair)
+    shape = json.loads(desk.read_bytes())["sketch"]["rules"]
+    shape[1], shape[4] = "E2 = 21 cm", "E3 - E5 = 20"
+    frame = guide / "frame.json"
+    frame.write_text(json.dumps({"rules": shape}), encoding="utf8")
+    stretched = guide / "desk-wide-cli.json"
+    run("twin resize", *cli, "features", "outline", first_pair, "--dimensions", frame, "-o", stretched)
+    stale = guide / "stale-pair.json"
+    run("old port reference", *cli, "features", "outline", stretched, "--ports", desk_rules, "-o", stale, expected=2)
+    require(not stale.exists(), "Stale pair written")
+    revision = json.loads(run("twin refs", *cli, "features", "plan", stretched))["revision"]
+    for suffix, offset in (("final", "-34"), ("wrong", "-31")):
+        request = guide / ("pair-"+suffix+".json")
+        values = ["L + R = E4 + E6", "R - L = 62", "Y - E5 = "+offset, "DL = 26", "DR = 18"]
+        request.write_text(json.dumps(dict(revision=revision, rules=values)), encoding="utf8")
+        run("pair "+suffix, *cli, "features", "outline", stretched, "--ports", request,
+            "-o", guide / ("desk-"+suffix+"-cli.json"))
+    for stage in ("pair", "desk-wide", "desk-final"):
+        actual = guide / (stage+"-cli.json")
+        require(actual.read_bytes() == (guide / (stage+".json")).read_bytes(), stage+" history")
+        run("verify "+stage, *cli, "features", "check", guide / (stage+".zip"), "--against", actual)
+    offset_dir = guide / "offset-ports"
+    offset_dir.mkdir()
+    offset_zip = offset_dir / "desk-final.zip"
+    run("port control", *cli, "features", "build", guide / "desk-wrong-cli.json", "-o", offset_zip)
+    run("reject shifted ports", *cli, "features", "check", offset_zip, "--against", guide / "desk-final-cli.json", expected=1)
+    reader = ROOT / "tools/wall_readback.py"
+    print(run("port measurements", sys.executable, "-I", "-S", "-B", reader, guide, "--ports").decode("ascii"))
+    shifted_ports = run("wrong ports", sys.executable, "-I", "-S", "-B", reader, offset_dir, "--shifted-ports")
+    require(b"Rejected shifted left port" in shifted_ports, "Wrong port was accepted")
     source = guide / "transfer-start.json"
     refs = json.loads(run("row refs", *cli, "features", "plan", source))["revision_edges"]
     a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]

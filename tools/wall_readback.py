@@ -32,7 +32,7 @@ def measure(folder, name, bounds, circles, expected, tolerance):
             assert max(b-a for a, b in zip(angles, angles[1:]+[angles[0]+math.tau])) < 0.31
     measured = math.fsum(terms)/6
     assert abs(measured - expected) < tolerance, (name, measured, expected)
-    print(name, len(circles), round(measured, 6))
+    print(name, "volume mm3" if not circles else len(circles), round(measured, 6))
     return edges
 
 
@@ -48,6 +48,45 @@ def transfer(folder):
             assert ((*a, 0), (*a, 10)) in edges, ("corner", a)
             for z in (0, 10):
                 assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
+
+
+def ports(folder, shifted=False):
+    # Drawing dimensions only. Do not read the document or receipt.
+    cases = (("pair", 180, 86, 66, 114, 48, 12, 8),
+             ("desk-wide", 210, 80, 81, 129, 42, 12, 8),
+             ("desk-final", 210, 80, 74, 136, 46, 13, 9))
+    for name, w, floor, left, right, y, rl, rr in cases:
+        if shifted and name != "desk-final":
+            continue
+        outline = [(0, 0), (w, 0), (w, 100), (w/2+54, 100), (w/2+54, floor),
+                   (w/2-54, floor), (w/2-54, 100), (0, 100)]
+        volume = 8*(100*w - 108*(100-floor) - math.pi*(18+rl**2+rr**2))
+        edges = measure(folder, name, (w, 100, 8), [], volume, 6)
+        for a, b in zip(outline, outline[1:]+outline[:1]):
+            for z in (0, 8):
+                assert ((*a, z), (*b, z)) in edges
+        # Extract vertical generators without assuming a particular facet order.
+        rims = {(x, v) for (x, v, z), (X, V, Z) in edges
+                if (x, v, z, Z) == (X, V, 0, 8)}
+        assert set(outline) <= rims
+        rims -= set(outline)
+        if shifted:
+            assert not any(abs(math.dist(p, (74, 46))-13) < 0.0001 for p in rims)
+            y += 3
+        expected = [(12, 12, 3), (168, 12, 3), (left, y, rl), (right, y, rr)]
+        for x, v, radius in expected:
+            ring = {p for p in rims if abs(math.dist(p, (x, v))-radius) < 0.0001}
+            assert len(ring) >= 20, (name, x, v, radius)
+            angles = sorted(math.atan2(b-v, a-x) for a, b in ring)
+            assert max(b-a for a, b in zip(angles, angles[1:]+[angles[0]+math.tau])) < .31
+            for z in (0, 8):
+                assert sum(a[:2] in ring and b[:2] in ring and a[2] == b[2] == z
+                           for a, b in edges) == 2*len(ring)
+            rims -= ring
+        assert not rims
+        if shifted:
+            print("Rejected shifted left port and verified both at Y=49")
+        print("Ports verified", name, expected, "depth 8")
 
 
 def splice(folder):
@@ -164,6 +203,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] in (["--ports"], ["--shifted-ports"]):
+        ports(root, sys.argv[2] == "--shifted-ports")
+        sys.exit(0)
     if sys.argv[2:] == ["--shifted-notch"]:
         try:
             splice(root)

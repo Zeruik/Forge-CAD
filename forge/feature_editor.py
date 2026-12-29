@@ -33,7 +33,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
-        self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
+        self.ports_button = self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.timer = QTimer(self)
@@ -152,6 +152,8 @@ class Editor(QDialog):
             control.setEnabled(bool(valid and clean))
         self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
                                     and self.selected()["type"] in ("pocket", "hole", "array")))
+        if self.ports_button is not None:
+            self.ports_button.setEnabled(clean)
         if self.splice_button is not None:
             self.splice_button.setEnabled(clean)
         if self.dimension_button is not None:
@@ -297,6 +299,9 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if "ports" in candidate or "ports" in previous:
+            return self.t("Port edit · save full v10 history separately. RC10 cannot open it.",
+                          "双圆编辑 · 请另存 v10 完整历史，RC10 无法打开。")
         if "sketch" in candidate and self.tree.currentRow() == 0:
             return self.t("Solved sketch · save v9 separately. RC9 cannot open it.",
                           "尺寸约束已求解 · 请另存 v9，RC9 无法打开。")
@@ -422,7 +427,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -430,7 +435,10 @@ class Editor(QDialog):
         self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
         version = history.decode(timeline.pack(), history.LIMIT)["format"].split("/")[-1]
         hint = self.t("Save full JSON. ZIP omits history.", "另存完整 JSON。ZIP 不含历史。")
-        if version == "9":
+        if version == "10":
+            hint = self.t("RC10 cannot open this history, even after undo. Keep the original.",
+                          "即使撤销，RC10 也无法读取这份历史。请保留旧版原件。")
+        elif version == "9":
             hint = self.t("RC9 cannot open this history, even after undo. Keep the original.",
                           "RC9 无法读取此历史，即使已撤销。请保留原件。")
         elif version in ("7", "8"):
@@ -443,7 +451,10 @@ class Editor(QDialog):
         self.tree.clear()
         index = 0
         for i, f in enumerate(timeline.current["features"]):
-            self.tree.addItem(f"{self.t(*NAMES[f['type']])}   ·   {f['id']}")
+            label = self.t(*NAMES[f["type"]])
+            if i == 0 and "ports" in timeline.current:
+                label += self.t(" + twin ports", " + 双圆开口")
+            self.tree.addItem(f"{label}   ·   {f['id']}")
             if f["id"] == focus:
                 index = i
         self.tree.setCurrentRow(index)
@@ -472,7 +483,8 @@ class Editor(QDialog):
                 key = items[i+1]["id"]
                 break
         owners = features.compile_design(doc)["reference"]["owners"]
-        self.viewer.select_ops({op for op, owner in owners.items() if owner == key})
+        outline_id = items[0]["id"] if key == items[1]["id"] else None
+        self.viewer.select_ops({op for op, owner in owners.items() if owner in (key, outline_id)})
 
     def pick(self, face):
         if face < 0 or not self.tree.isEnabled():
@@ -492,7 +504,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
-        self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
+        self.ports_button = self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.follow = None
@@ -541,6 +553,9 @@ class Editor(QDialog):
                                            callback=self.edit_dimensions, role="line")
             self.form.addWidget(self.dimension_button)
             if "sketch" in doc:
+                self.ports_button = button("ports", self.t("Twin circular ports", "双圆开口"),
+                                           callback=self.edit_ports, role="line")
+                self.form.addWidget(self.ports_button)
                 self.splice_button = button("splice", self.t("Split / merge a notch", "拆边开口 / 合边"),
                                             callback=self.edit_splice, role="line")
                 self.form.addWidget(self.splice_button)
@@ -658,7 +673,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":
@@ -754,6 +769,10 @@ class Editor(QDialog):
             if field.text() == original:
                 self.inputs[key] = (field, str(value))
                 field.setText(str(value))
+
+    def edit_ports(self):
+        from .sketch_editor import DimensionDialog
+        self.preview_sketch(DimensionDialog(self, self.timeline.current, pair=True))
 
     def edit_splice(self):
         from .splice_editor import SpliceDialog

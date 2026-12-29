@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--ports", action="store_true", help="Twin circular openings")
 sessions.add_argument("--dimensions", action="store_true", help="Paired openings with linear constraints")
 sessions.add_argument("--transfer", action="store_true", help="Joint sketch and array edit")
 sessions.add_argument("--jaws", action="store_true", help="Two-edge locating slot")
@@ -36,7 +37,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -182,6 +183,118 @@ def file_action(key, name):
     assert (out / name).is_file(), editor.notice.text()
 
 
+def ports_session():
+    global editor
+    import json
+    src = Path(__file__).resolve().parents[1] / "examples"
+    original = (src / "desk.features.json").read_bytes()
+    (out / "desk.json").write_bytes(original)
+    file_action("load", "desk.json")
+    base = editor.timeline
+    assert state_file.name.startswith("features.v10.")
+    rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
+
+    def edit(action, keep=True):
+        select(0)
+        errors_seen = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                def write(i, value):
+                    box.table.setCurrentCell(i, 0)
+                    field = box.table.cellWidget(i, 0)
+                    field.setFocus()
+                    QTest.keyClick(field, Qt.Key_A, Qt.ControlModifier)
+                    QTest.keyClicks(field, value)
+                    assert field.text() == value
+
+                if action == "create":
+                    for i, value in enumerate(rules):
+                        write(i, value)
+                    assert box.candidate, box.notice.text()
+                    click(box.remove)
+                    assert not box.apply.isEnabled() and "DR" in box.notice.text()
+                    click(box.add)
+                    write(4, rules[4])
+                    click(box.add)
+                    for invalid in ("L = 66", "L = 69"):
+                        write(5, invalid)
+                        assert not box.apply.isEnabled() and "#6" in box.notice.text()
+                        print("Blocked", box.notice.text(), flush=True)
+                    click(box.remove)
+                    write(1, "R - L = 12")
+                    assert not box.apply.isEnabled() and "port_" in box.notice.text()
+                    write(1, rules[1])
+                elif action == "resize":
+                    write(1, "E2 = 21 cm")
+                    write(4, "E3 - E5 = 20")
+                    assert box.candidate["ports"]["x_y_d_mm"]["port_left"] == [81, 42, 24]
+                elif action == "adjust":
+                    for i, value in enumerate(("R - L = 62", "Y - E5 = -34", "DL = 26", "DR = 18"), 1):
+                        write(i, value)
+                    assert box.candidate["ports"]["x_y_d_mm"]["port_right"] == [136, 46, 18]
+                    if keep:
+                        assert box.grab().save(str(out / "ports.png"))
+                elif action == "drop":
+                    click(box.drop)
+                    return
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                errors_seen.append(exc)
+                box.reject()
+
+        QTimer.singleShot(130, drive)
+        click(editor.dimension_button if action == "resize" else editor.ports_button)
+        if errors_seen:
+            raise errors_seen[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+
+    edit("create")
+    first = editor.timeline
+    assert first.cursor == base.cursor+1
+    file_action("save", "pair.json")
+    file_action("zip", "pair.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == base.current and "RC10" in editor.history_hint.text()
+    file_action("save", "pair-redo.json")
+    command(editor.tools["redo"])
+    edit("resize")
+    wide = editor.timeline
+    file_action("save", "desk-wide.json")
+    file_action("zip", "desk-wide.zip")
+    before_data = state_file.read_bytes()
+    edit("adjust", False)
+    assert editor.timeline == wide and state_file.read_bytes() == before_data
+    edit("adjust")
+    final = editor.timeline
+    file_action("save", "desk-final.json")
+    file_action("zip", "desk-final.zip")
+    edit("drop")
+    assert "ports" not in editor.timeline.current and "RC10" in editor.history_hint.text()
+    command(editor.tools["undo"])
+    assert editor.timeline.current == final.current
+    command(editor.tools["undo"])
+    assert editor.timeline.current == wide.current
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == History.unpack(state_file.read_bytes())
+    command(editor.tools["redo"])
+    assert editor.timeline.current == final.current
+    file_action("save", "desk-resumed.json")
+    file_action("load", "desk-final.json")
+    assert editor.timeline == final
+    file_action("zip", "desk-reopen.zip")
+    assert (out / "desk-reopen.zip").read_bytes() == (out / "desk-final.zip").read_bytes()
+    assert (out / "desk.json").read_bytes() == original
+    print("PASS twin ports", flush=True)
+
+
 def dimensions_session():
     global editor
     src = Path(__file__).resolve().parents[1] / "examples"
@@ -191,7 +304,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v9.")
+    assert state_file.name.startswith("features.v10.")
 
     def edit(action):
         select(0)
@@ -597,7 +710,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v9.")
+    assert state_file.name.startswith("features.v10.")
 
     def sketch(action):
         select(0)
@@ -1353,8 +1466,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions:
-        if args.dimensions:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports:
+        if args.ports:
+            ports_session()
+        elif args.dimensions:
             dimensions_session()
         elif args.transfer:
             transfer_session()
@@ -1808,6 +1923,7 @@ try:
     jaws_session()
     transfer_session()
     dimensions_session()
+    ports_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

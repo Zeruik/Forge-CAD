@@ -42,7 +42,18 @@ class Plan(QWidget):
                         p.drawRect(QRectF(project(x, y+b), project(x+a, y)))
                     else:
                         radius = op["radius"]*scale
-                        p.drawEllipse(project(x, y), radius, radius)
+                        center = project(x, y)
+                        port = "ports" in box.candidate and op["id"] in box.candidate["ports"]["x_y_d_mm"]
+                        if port:
+                            p.save()
+                            p.setBrush(QColor("#ffffff"))
+                            p.setPen(QPen(QColor("#006c66"), 2))
+                        p.drawEllipse(center, radius, radius)
+                        if port:
+                            if radius >= 10:
+                                p.drawText(QRectF(center.x()-10, center.y()-10, 20, 20),
+                                           Qt.AlignCenter, "L" if op["id"] == "port_left" else "R")
+                            p.restore()
             self.lines = list(zip(poly, poly[1:]+poly[:1]))
             labels = []
             for i, (u, v) in enumerate(self.lines):

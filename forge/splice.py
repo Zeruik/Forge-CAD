@@ -94,6 +94,13 @@ def splice(doc, request):
             raise sk.ConstraintError("dependent", "Check the surviving side and dependent rows.",
                                      "请核对继承段及关联行。", blocked, range(i, i+5))
         new = pts[:i+1]+pts[i+5:]
+    if "ports" in result:
+        equations = result["ports"]["rules"]
+        for index, text in enumerate(equations):
+            if any(int(m[1])-1 not in mapping for m in TOKEN.finditer(text)):
+                raise sk.ConstraintError("dependent", "Port refers to a disappearing edge.",
+                                         "双圆引用了将删除的边。", [index], range(i, i+5))
+        result["ports"]["rules"] = [rewrite(r, mapping) for r in equations]
     solved = sk.solve(new, rows)
     # Reject movement of even one pre-existing corner, including closed-loop endpoints.
     preserved = solved[:i+1]+solved[i+5:] if split else solved
