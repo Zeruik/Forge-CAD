@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc7 · Release candidate / 候选版
+
+- Link or separate local hole diameters across pockets. / 跨仓联动或拆分局部孔径。
+- Find conflicting pairs before rebuilding and resize the receiving group in one revision. / 重建前标出冲突孔对，一次完成联动改径。
+- Check shared dimensions against the exported design. Keep full JSON backups when switching versions. / 对照导出设计核验共用尺寸。换版前请备份完整 JSON。
+
 ## 0.2.0rc6 · Release candidate / 候选版
 
 - Persist hole and pattern offsets through resizing and recovery. / 孔与阵列边距可随尺寸更新，恢复后仍然有效。

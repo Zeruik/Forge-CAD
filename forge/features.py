@@ -410,10 +410,24 @@ def _check_measurements(spec, m):
            "mismatch", "stl")
 
 
+def shared_diameters(spec):
+    """Derive the receipt from named references, never from numeric coincidence."""
+    from .diameters import groups
+    by_field = {}
+    for key, field in groups(spec["design"]).items():
+        by_field.setdefault(field, []).append(key)
+    return {field: {"members": sorted(keys), "mm": spec["solved"][field]["mm"]}
+            for field, keys in by_field.items() if len(keys) > 1}
+
+
 def check_claims(spec, info, stl):
     """Check the declared feature plan and binary facet count, without loading STEP."""
     plan = spec["plan"]
     try:
+        legacy = {f"Forge 0.2.0rc{i} · F14 prototype" for i in range(1, 7)}
+        if "shared_diameters" in info or info.get("application") not in legacy:
+            _check(encode(info["shared_diameters"]) == encode(shared_diameters(spec)),
+                   "mismatch", "shared_diameters")
         _check(info["unit"] == "mm" and info["kernel"] == spec["kernel"]
                and info["constraints"] == plan["checks"]
                and info["operations"] == [op["id"] for op in plan["ops"]]
@@ -477,6 +491,7 @@ def receipt(doc, product):
         "kernel": spec["kernel"], "operations": [op["id"] for op in plan["ops"]],
         "reference_volume": plan["volume"], "constraints": plan["checks"],
         **center_bindings(spec),
+        "shared_diameters": shared_diameters(spec),
         "metrics": decode(encode(product.metrics)),
         "sha256": {"design.forge": sha(encode(spec["design"])),
                    "model.step": sha(product.step), "model.stl": sha(product.stl)},

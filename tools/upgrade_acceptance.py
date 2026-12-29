@@ -9,6 +9,7 @@ import sys
 import tarfile
 import tomllib
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = sys.platform == "win32"
@@ -134,6 +135,20 @@ def exercise(out, cache, fetch):
         "-o", guide / "joined-cli.json")
     require((guide / "joined-cli.json").read_bytes() == (guide / "joined.json").read_bytes(),
             "The atomic link must produce the same history from both entry points")
+    # Same files and hashes, false grouping. A volume check cannot catch this.
+    wrong = guide / "incorrect-group.zip"
+    with zipfile.ZipFile(guide / "joined.zip") as source, zipfile.ZipFile(wrong, "x") as changed:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "receipt.json":
+                claims = json.loads(data)
+                group = claims["shared_diameters"]["cut1_diameter"]
+                require(group == {"members": ["cut1", "cut2"], "mm": 8}, "Wrong shared size")
+                group["members"][1] = "cut3"
+                data = json.dumps(claims).encode()
+            changed.writestr(name, data)
+    run("check shared size", *cli, "features", "check", guide / "joined.zip")
+    run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
                        ROOT / "tools/wall_readback.py", guide, "--organizer")

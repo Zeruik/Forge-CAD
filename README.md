@@ -1,12 +1,12 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc6 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc7 · [简体中文](README.zh-CN.md)
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**[0.2.0rc6 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc6).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+**[0.2.0rc7 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc7).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
 
-RC6 adds persistent wall offsets and **Compare ZIP**. Open the [seven-hole holder](examples/holder.features.json) in Feature editor. Save complete JSON history before switching. RC5 rejects v4. An RC3 copy freezes wall offsets and centering and omits history.
+RC7 links hole sizes across features and locates conflicts before rebuilding. Open the [alignment plate](examples/alignment.features.json) in Feature editor. Link cut2 to cut1 and enter 8 mm in the shared diameter field. Save full JSON history and close the other editor before switching. RC6 and RC7 can share a v4 recovery slot.
 
 ![Forge displaying a verified L bracket with editable dimensions and the construction tree](docs/images/bracket-en.png)
 

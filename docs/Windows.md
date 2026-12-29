@@ -1,8 +1,8 @@
-# Windows · Forge 0.2.0rc6
+# Windows · Forge 0.2.0rc7
 
-**RC5 → RC6 → RC5.** Save the original full JSON history and close the editor. Keep versions in separate folders. Open a copy in RC6 and save changes to a new JSON. RC5 cannot read v4. For rollback, export **RC3 copy** from RC6. This freezes wall offsets and centering and discards history in that copy. ZIP contains one revision. Keep the full v4 JSON for reopening in RC6. Recovery slots are separate.
+**RC6 → RC7 → RC6.** Save full JSON history under a new name before switching. Close the other editor. Separate installation folders can share the same v4 recovery slot under one profile. Open a copy. RC6 reads the shared fields but lacks group controls and conflict previews. Editing one diameter there may resize other features. Roll back with the original RC6 backup. An RC3 copy freezes wall and center positions and omits history. Shared diameter fields remain shared. ZIP stores only one revision.
 
-**换版本前**，将原工程完整历史另存为 JSON 并关闭编辑器。两版使用不同目录。在 RC6 打开备份，修改后另存新 JSON。RC5 无法读取 v4，回退前从 RC6 导出 **RC3 副本**。副本中的边距与居中坐标固定且没有历史。ZIP 仅含活动修订。请保留完整 v4 JSON 供再次升级后打开。两版恢复文件分开保存。
+**切换 RC6 与 RC7 前**，另存完整 JSON 历史并关闭另一编辑器。即使分目录安装，同一用户配置仍可能共用 v4 恢复位置。请在副本中编辑。RC6 能读取共用尺寸字段，但没有孔径组控件和联动预判，修改一个直径可能影响其他特征。回退请用原 RC6 备份。RC3 副本冻结边距和居中坐标，不含历史，共用孔径仍联动。ZIP 只保留当前版本。
 
 
 [English](#english) · [中文指南](Guide.zh-CN.md) · [Linux](Linux.md)
@@ -15,7 +15,7 @@
 
 ![简体中文安装向导，目录框已清空](images/setup-zh.png)
 
-1. 使用本地受信任的候选构建及其校验清单，核对 `Forge-0.2.0rc6-Setup-x64.exe` 和 `SHA256SUMS`。在该目录执行 `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc6-Setup-x64.exe`，逐字核对完整摘要。**程序未签名**。摘要可发现文件变化，不能单独证明来源。不要关闭系统保护。如果组织策略要求签名，请停止安装。
+1. 使用本地受信任的候选构建及其校验清单，核对 `Forge-0.2.0rc7-Setup-x64.exe` 和 `SHA256SUMS`。在该目录执行 `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc7-Setup-x64.exe`，逐字核对完整摘要。**程序未签名**。摘要可发现文件变化，不能单独证明来源。不要关闭系统保护。如果组织策略要求签名，请停止安装。
 2. 启动安装器，选择尚不存在的本地目录。可以选非系统盘，支持中文和空格。此版将完整目标路径限制为 100 字符，避免运行库子目录超出系统限制。给程序和暂存留出至少 1 GiB。安装器把五个经过锁定的原始发行文件下载到本机并校验，合计约 145 MB。
 3. 便携模式将会话数据留在安装目录的 `user-data`，关闭 Windows 集成。普通模式的恢复数据位于当前用户的本机应用数据目录下 `TechABJ\ForgeCAD`。程序由 `app`、`packages` 和 `runtime` 分开保存。选择的工程保存位置与程序无关。请将正式工程另存到个人工程目录。
 4. 桌面、开始菜单、登录时启动和添加到 .forge 打开方式均为可选项，默认关闭。只作用于当前用户，不抢占默认打开程序。请保留这份安装器，可重新运行原安装器，在「管理已有版本或卸载」中选择原目录，核验安装、修改选项或卸载。
@@ -45,7 +45,7 @@ python -I -B tools/cache_runtime.py dist/packages --verify
 
 Target Windows x64 with .NET Framework 4.8. The recorded host ran Windows 11 as a standard user on a secondary volume. Windows 10 and ARM64 are unverified. No system Python or graphics driver installation is required.
 
-1. Use the locally built candidate `Forge-0.2.0rc6-Setup-x64.exe` and `SHA256SUMS`. Compare the full SHA-256 using `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc6-Setup-x64.exe`. The program is **unsigned**. A digest detects changes, without establishing who published it. Respect system and organizational signing requirements.
+1. Use the locally built candidate `Forge-0.2.0rc7-Setup-x64.exe` and `SHA256SUMS`. Compare the full SHA-256 using `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc7-Setup-x64.exe`. The program is **unsigned**. A digest detects changes, without establishing who published it. Respect system and organizational signing requirements.
 2. Choose a fresh local directory of up to 100 characters. Non-system drives, spaces and Chinese names work in the recorded test. Allow at least 1 GiB for staging and installation. Setup verifies five pinned upstream archives, about 145 MB.
 3. **Portable** stores recovery in `user-data` inside the chosen directory and disables desktop integration. Standard installs use `TechABJ\ForgeCAD` under the current user's local application data directory. Program, runtime and packages stay separate. Save your own projects in a separate folder.
 4. Desktop shortcut, Start menu, sign-in launch and **Open With** for `.forge` are all off by default. They apply to the current user. Open With leaves the default handler alone. Keep and reopen the exact setup file and choose **Manage or uninstall** to verify, change these options or uninstall.
@@ -65,7 +65,7 @@ The following PowerShell example asks you to supply two absolute paths. Use an u
 ```powershell
 $target = Read-Host 'Fresh installation directory'
 $cache = Read-Host 'Offline packages directory'
-$setup = (Resolve-Path -LiteralPath .\Forge-0.2.0rc6-Setup-x64.exe).Path
+$setup = (Resolve-Path -LiteralPath .\Forge-0.2.0rc7-Setup-x64.exe).Path
 $job = Start-Process -FilePath $setup -ArgumentList @('--quiet','--target',('"'+$target+'"'),'--offline',('"'+$cache+'"'),'--portable') -Wait -PassThru
 $job.ExitCode
 ```

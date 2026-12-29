@@ -1,9 +1,17 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc6. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc6。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc7. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc7。0.1.0 安装包不包含此编辑器。
 
-## Check a link before rebuilding · 联动前检查（开发分支 / after RC6）
+**RC6 → RC7 → RC6.** Save full JSON history under a new name before switching. Close the other editor. Separate installation folders can share the same v4 recovery slot under one profile. Open a copy. RC6 reads the shared fields but lacks group controls and conflict previews. Editing one diameter there may resize other features. Roll back with the original RC6 backup. An RC3 copy freezes wall and center positions and omits history. Shared diameter fields remain shared. ZIP stores only one revision.
+
+**切换 RC6 与 RC7 前**，另存完整 JSON 历史并关闭另一编辑器。即使分目录安装，同一用户配置仍可能共用 v4 恢复位置。请在副本中编辑。RC6 能读取共用尺寸字段，但没有孔径组控件和联动预判，修改一个直径可能影响其他特征。回退请用原 RC6 备份。RC3 副本冻结边距和居中坐标，不含历史，共用孔径仍联动。ZIP 只保留当前版本。
+
+RC7 feature receipts list shared local diameter fields, feature IDs and sizes in millimetres. Checking a ZIP compares these claims with the active design. Older receipts may lack this list. These consistency checks cannot authenticate the author.
+
+RC7 组合特征收据列出联动字段、特征编号和毫米尺寸。检查 ZIP 时以当前设计核对，旧收据可能没有此清单。一致性检查无法认证作者身份。
+
+## Check a link before rebuilding · 联动前检查 (RC7)
 
 Open the [alignment plate](../examples/alignment.features.json). Select **cut2 → Share with cut1**. Both rows would collide at Ø12. The markers identify the affected holes on the last confirmed shape. The full group can reach Ø9 because both radii change together at 10 mm center spacing with a 1 mm gap. Changing only cut2 against a fixed Ø12 neighbor would allow just Ø6.
 
@@ -25,7 +33,7 @@ The first command reads the active revision only. Exit 1 means conflicts were fo
 
 首条命令只读当前版本，发现冲突时退出码为 1，本例即如此。退出码 0 表示通过固定孔位预检。第二条命令将通过重建校验的联动改径作为一次编辑另存。
 
-## Linked diameters · 跨仓孔径联动（开发分支 / after RC6）
+## Linked diameters · 跨仓孔径联动 (RC7)
 
 Open [the two-compartment organizer](../examples/organizer.features.json) in the feature editor. The floors are 6 and 8 mm thick. Select the three-hole array `cut4`, scroll to **Diameter group**, choose **Share with cut3**, rebuild and confirm. Only the selected feature joins the other group. A matching number alone leaves the holes independent.
 
@@ -196,7 +204,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc6. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc7. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.

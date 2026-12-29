@@ -1,8 +1,8 @@
-# Build and check a part in Forge 0.2.0rc6
+# Build and check a part in Forge 0.2.0rc7
 
-**RC5 → RC6 → RC5.** Save the original full JSON history and close the editor. Keep versions in separate folders. Open a copy in RC6 and save changes to a new JSON. RC5 cannot read v4. For rollback, export **RC3 copy** from RC6. This freezes wall offsets and centering and discards history in that copy. ZIP contains one revision. Keep the full v4 JSON for reopening in RC6. Recovery slots are separate.
+**RC6 → RC7 → RC6.** Save full JSON history under a new name before switching. Close the other editor. Separate installation folders can share the same v4 recovery slot under one profile. Open a copy. RC6 reads the shared fields but lacks group controls and conflict previews. Editing one diameter there may resize other features. Roll back with the original RC6 backup. An RC3 copy freezes wall and center positions and omits history. Shared diameter fields remain shared. ZIP stores only one revision.
 
-**换版本前**，将原工程完整历史另存为 JSON 并关闭编辑器。两版使用不同目录。在 RC6 打开备份，修改后另存新 JSON。RC5 无法读取 v4，回退前从 RC6 导出 **RC3 副本**。副本中的边距与居中坐标固定且没有历史。ZIP 仅含活动修订。请保留完整 v4 JSON 供再次升级后打开。两版恢复文件分开保存。
+**切换 RC6 与 RC7 前**，另存完整 JSON 历史并关闭另一编辑器。即使分目录安装，同一用户配置仍可能共用 v4 恢复位置。请在副本中编辑。RC6 能读取共用尺寸字段，但没有孔径组控件和联动预判，修改一个直径可能影响其他特征。回退请用原 RC6 备份。RC3 副本冻结边距和居中坐标，不含历史，共用孔径仍联动。ZIP 只保留当前版本。
 
 
 [中文](Guide.zh-CN.md) · [Windows](Windows.md) · [Linux](Linux.md) · [Project home](../README.md)
