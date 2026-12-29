@@ -1,10 +1,14 @@
 # Forge
 
-**离线参数化机械设计工作台** · 0.2.0rc8 · [English](README.md)
+**离线参数化机械设计工作台** · 0.2.0rc9 · [English](README.md)
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**[0.2.0rc8 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc8)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+**[0.2.0rc9 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc9)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+
+RC9 · [同步移动开口与孔阵列](docs/Features.md#transfer-the-opening-and-the-hole-row-together--同步移动开口与孔阵列)，预览最终布局，一步撤销。请保留 RC7/8 完整 JSON。即使只在重做分支保留 v7/v8，两版也无法打开。
+
+![Joint edit / 联合编辑](docs/images/transfer.png)
 
 RC8 · [编辑双向让位夹具或双斜边定位板](docs/Features.md)，确认前检查实体预览。请单独保留 RC7 备份，RC7 无法读取 v5/v6 历史。
 

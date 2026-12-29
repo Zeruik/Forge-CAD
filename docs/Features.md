@@ -1,9 +1,9 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc8. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc8。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc9. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc9。0.1.0 安装包不包含此编辑器。
 
-## Two locating edges · 双定位边（开发分支 / after RC8）
+## Two locating edges · 双定位边（RC9）
 
 Open [jaws.features.json](../examples/jaws.features.json). This 180 × 108 mm fixture has a 48 mm opening. Select **outline → Edit orthogonal sketch**. Assign the right wall E4 to A and the left wall E6 to B, preview and commit. In the feature form set extrusion height to 10 mm, then change cut1 to four columns, 36 mm pitch and Ø8 mm.
 
@@ -34,7 +34,7 @@ Replace E4_REF and E6_REF with the full current `ref` from the plan immediately 
 
 E4_REF、E6_REF 分别替换为上一步输出中对应边的完整 `ref`。在 two.json 的结果中，B 用 `guide_ref`，A 用 `stop_ref`。此命令行示例只移动两壁；若需要包含阵列变化，请使用从界面修改阵列后保存的历史。两条引用仅标识同一正交草图中的有向边，不约束孔位，也不标识实体面。指定 B 后使用 v8。请另存包含重做分支的完整 JSON，恢复位置按 v8 隔离。原始 v6 样例可由 RC8 打开，RC7 无法打开。两者都不能读取 v7/v8 历史。ZIP 不含历史。
 
-## Bench stop · 台面夹具定位边（开发分支 / after RC8）
+## Bench stop · 台面夹具定位边（RC9）
 
 Open [bench.features.json](../examples/bench.features.json) in the feature editor. On the orthogonal sketch pick the upper notch floor E5, then **Set selected edge as stop → Preview solid** and commit. Increase the cut1 array from three to four columns. Insert a notch on E2 and commit. Save and reopen. The stop now appears at E9 with the same identity. Enter 74 mm to move the stop down 8 mm. Splitting the stop itself blocks preview until you select a new edge or cancel. Select the new middle floor E11 at 62 mm to replace the stop. Undo restores the old reference and redo restores the replacement.
 
@@ -53,9 +53,9 @@ Replace REF with the current E5 `ref` from `revision_edges`. Replace STOP_REF wi
 
 将 REF 换成首次 `revision_edges` 中 E5 的完整 `ref`，将 STOP_REF 换成第二次输出的完整 `stop_ref`。每次指定都会生成新身份。此例仅指定 A，使用 v7；增加 B 后升级到 v8。设计改变后普通引用失效，定位边可随常规尺寸修改、阵列变更及其他位置的凹口编辑保留。分裂、合并或移除定位边时不会自动匹配邻边。禁止整圈替换。定位边仅用于草图选择，不标识实体面，也不驱动孔位。孔边距仍以外接矩形为准。
 
-Keep the original v6 file. RC8 opens the starting sketch. RC7 rejects it. Neither opens a history containing v7, including redo. Save complete JSON separately. The current development editor uses a separate v8 recovery slot. No frozen compatibility copy can preserve this stop.
+Keep the original v6 file. RC8 opens the starting sketch. RC7 rejects it. Neither opens a history containing v7, including redo. Save complete JSON separately. RC9 uses a separate v8 recovery slot. No frozen compatibility copy can preserve this stop.
 
-请保留原 v6 工程。RC8 能打开起始草图，RC7 不能。含 v7 的历史即使仅在重做分支也无法用 RC7 或 RC8 打开。请另存完整 JSON。当前开发版使用独立的 v8 恢复位置。冻结副本不能保留定位边。
+请保留原 v6 工程。RC8 能打开起始草图，RC7 不能。含 v7 的历史即使仅在重做分支也无法用 RC7 或 RC8 打开。请另存完整 JSON。RC9使用独立的 v8 恢复位置。冻结副本不能保留定位边。
 
 ## Two-access fixture · 双向让位夹具 (RC8)
 
@@ -317,7 +317,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc8. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc9. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
@@ -722,9 +722,9 @@ python -I -B -S tools/wall_readback.py out/walls
 
 ## Transfer the opening and the hole row together · 同步移动开口与孔阵列
 
-**Development branch only.** Keep the original full JSON from each version. The released RC8 reads this [v6 fixture](../examples/transfer.features.json). RC7 cannot open it. Neither reads v7 or v8 histories, including a v8 redo branch. Close the other editor before switching. This branch uses a separate versioned v8 recovery slot. Roll back by opening your original backup. A frozen copy drops history and cannot represent an active orthogonal profile. A ZIP contains only the selected revision.
+**RC9.** Keep the original full JSON from each version. The released RC8 reads this [v6 fixture](../examples/transfer.features.json). RC7 cannot open it. Neither reads v7 or v8 histories, including a v8 redo branch. Close the other editor before switching. This branch uses a separate versioned v8 recovery slot. Roll back by opening your original backup. A frozen copy drops history and cannot represent an active orthogonal profile. A ZIP contains only the selected revision.
 
-**仅开发分支提供。** 请分版本另存完整历史 JSON。RC8 可读[原始 v6 夹具](../examples/transfer.features.json)，RC7 无法读取。两者均拒绝 v7 和 v8 历史，即使只有重做分支包含 v8。切换前关闭另一编辑器。开发分支使用独立的 v8 版本恢复槽。回退时打开旧版原始备份。冻结副本丢失历史，也无法表示当前正交轮廓。ZIP 只包含当前版本。
+**RC9。** 请分版本另存完整历史 JSON。RC8 可读[原始 v6 夹具](../examples/transfer.features.json)，RC7 无法读取。两者均拒绝 v7 和 v8 历史，即使只有重做分支包含 v8。切换前关闭另一编辑器。开发分支使用独立的 v8 版本恢复槽。回退时打开旧版原始备份。冻结副本丢失历史，也无法表示当前正交轮廓。ZIP 只包含当前版本。
 
 1. Open the fixture and edit the orthogonal sketch. Set E4 (right wall) to A and E6 (left wall) to B. Preview, commit and save as `transfer-start.json`.
 2. Reopen the sketch. Enter **A = 144, B = 96** in mm. The opening now cuts into the first hole. Moving the row first would also fail because the old opening occupies the new hole positions.
@@ -761,11 +761,11 @@ python -I -B -S tools/wall_readback.py out/transfer --transfer
 
 ## Keep an editable rollback · 保留可编辑的回退路径
 
-**Development branch.** Before switching versions, save full JSON under a fresh name and close the editor. Keep one backup per version. **Open copy** loads a working copy in memory. It does not create a backup on disk. Save As refuses existing files. Opening another file can replace this editor’s recovery checkpoint.
+**RC9.** Before switching versions, save full JSON under a fresh name and close the editor. Keep one backup per version. **Open copy** loads a working copy in memory. It does not create a backup on disk. Save As refuses existing files. Opening another file can replace this editor’s recovery checkpoint.
 
-**开发分支。** 切换版本前，请用新文件名另存完整 JSON，关闭编辑器。各版本分别保留备份。**打开副本** 将文件读入内存，不会自动创建磁盘备份。另存时若文件已存在会拒绝写入。打开其他文件可能替换当前版本的恢复快照。
+**RC9。** 切换版本前，请用新文件名另存完整 JSON，关闭编辑器。各版本分别保留备份。**打开副本** 将文件读入内存，不会自动创建磁盘备份。另存时若文件已存在会拒绝写入。打开其他文件可能替换当前版本的恢复快照。
 
-| Plate history / 板件历史 | RC7 | RC8 | Development / 开发版 |
+| Plate history / 板件历史 | RC7 | RC8 | RC9 |
 | --- | --- | --- | --- |
 | v4 · 14 mm stock / 14 mm 板厚 | ✓ | ✓ | ✓ |
 | v6 · top notch / 顶部凹口 | — | ✓ | ✓ |
@@ -778,6 +778,6 @@ A dash means the reader does not support the full history. The version beside th
 
 ![Undo to revision three of four. The file still requires v8. 撤销至第 3 步后仍需 v8。Qt offscreen](images/history-undo.png)
 
-To reproduce with [the plate](../examples/clearance.features.json), change extrusion height from 12 to 14 mm in RC7. In RC8, open a copy and insert a notch on E3 of the rectangle. Save the 48 × 12 mm notch at X 48–96. In the development editor, open a copy, mark E4 and E6 as A and B, then set them to 102 and 54 mm in one preview. Undo, save, reopen and redo. The shifted opening has the same volume. Check both wall coordinates.
+To reproduce with [the plate](../examples/clearance.features.json), change extrusion height from 12 to 14 mm in RC7. In RC8, open a copy and insert a notch on E3 of the rectangle. Save the 48 × 12 mm notch at X 48–96. In RC9, open a copy, mark E4 and E6 as A and B, then set them to 102 and 54 mm in one preview. Undo, save, reopen and redo. The shifted opening has the same volume. Check both wall coordinates.
 
-使用[板件样例](../examples/clearance.features.json)复现。RC7 将拉伸高度从 12 改至 14 mm。RC8 打开副本，在矩形 E3 插入凹口，确认尺寸 48 × 12 mm、X 位置 48–96 mm 后另存。开发版打开副本，在一次预览中把 E4、E6 设为 A、B，分别移到 102、54 mm。撤销、另存、重开并重做。开口平移后体积相同，请核对两面槽壁的位置。
+使用[板件样例](../examples/clearance.features.json)复现。RC7 将拉伸高度从 12 改至 14 mm。RC8 打开副本，在矩形 E3 插入凹口，确认尺寸 48 × 12 mm、X 位置 48–96 mm 后另存。RC9 打开副本，在一次预览中把 E4、E6 设为 A、B，分别移到 102、54 mm。撤销、另存、重开并重做。开口平移后体积相同，请核对两面槽壁的位置。

@@ -1,4 +1,8 @@
-# 用 Forge 0.2.0rc8 做一个零件
+# 用 Forge 0.2.0rc9 做一个零件
+
+**RC9 ⇄ RC8/7** · Save full JSON separately before switching. Close the other editor. Open copy reads into memory. Keep the original backup. RC9 uses its own v8 recovery slot. RC7 and RC8 reject history containing v7 or v8, even in redo. An active orthogonal sketch has no frozen RC3 copy. ZIP, STEP and STL cannot restore undo history.
+
+**RC9 与 RC8/7 切换** · 先分版本另存完整 JSON，关闭另一编辑器。打开副本只读入内存，务必保留原版备份。RC9 使用独立 v8 恢复槽。即使仅重做分支含 v7 或 v8，RC7 和 RC8 也会拒绝。当前正交轮廓不能冻结为 RC3 副本。ZIP、STEP、STL 均不能恢复撤销历史。
 
 **RC7 ⇄ RC8** · Before switching, close the other editor and save full feature JSON under a new name. RC8 has its own versioned v6 feature recovery slot. Open an explicit copy of your RC7 file. RC7 rejects histories containing v5 or v6, even in redo. Return to the original RC7 backup. A frozen copy loses history and cannot represent an active shaped profile. ZIP, STEP and STL are current exports only.
 

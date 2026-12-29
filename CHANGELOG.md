@@ -1,5 +1,10 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc9 · Release candidate / 候选版
+
+- Move two directed orthogonal edges and a single base row together. Reassign lost edges explicitly. / 同步修改两条正交定位边与底板单排孔，失效边须明确重选。
+- Show the full history version even after undo. Keep RC7 and RC8 backups before saving v7/v8. / 撤销后仍显示完整历史版本。保存 v7/v8 前请保留 RC7、RC8 备份。
+
 ## 0.2.0rc8 · Release candidate / 候选版
 
 - Extrude tapered and concave orthogonal sketches. Check pocket and bore clearance. / 双斜边与正交凹轮廓拉伸，检查孔腔余量。
