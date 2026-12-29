@@ -1,10 +1,14 @@
 # Forge
 
-**离线参数化机械设计工作台** · 0.2.0rc7 · [English](README.md)
+**离线参数化机械设计工作台** · 0.2.0rc8 · [English](README.md)
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**[0.2.0rc7 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc7)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+**[0.2.0rc8 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc8)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+
+RC8 · [编辑双向让位夹具或双斜边定位板](docs/Features.md)，确认前检查实体预览。请单独保留 RC7 备份，RC7 无法读取 v5/v6 历史。
+
+![Orthogonal sketch / 正交草图](docs/images/outline.png)
 
 RC7 新增跨特征等径联动、拆分与冲突预判。在组合特征中打开[五孔定位板](examples/alignment.features.json)，将 cut2 联动至 cut1，在联动直径栏输入 8 mm。换版前关闭另一编辑器，另存完整 JSON。RC6 与 RC7 可能共用 v4 恢复位置。
 

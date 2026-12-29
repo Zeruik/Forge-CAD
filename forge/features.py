@@ -625,7 +625,11 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
         doc, _ = append(doc, "pocket", None, values, adopt=True)
     if action == "plan":
         spec = compile_design(doc)
-        return {"stage": "analytical_only", "fields": spec["solved"],
+        extra = {}
+        if spec["design"]["format"] == V6:
+            from .outline import edge_table
+            extra["revision_edges"] = edge_table(spec)
+        return {"stage": "analytical_only", "fields": spec["solved"], **extra,
                 "reference": spec["reference"], "operations": spec["plan"]["ops"]}
     if action != "build" or out is None or out.suffix.lower() != ".zip":
         raise catalog.DesignError("Choose a new ZIP file.", "请选择新的 ZIP 文件。")

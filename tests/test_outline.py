@@ -67,6 +67,23 @@ class OutlineTests(unittest.TestCase):
         with self.assertRaises(catalog.DesignError):
             f.compile_design(dict(design, format=f.V5))
 
+    def test_stale_number_cannot_target_a_different_edge(self):
+        doc = h.set_outline(self.original, self.points)
+        table = outline.edge_table(f.compile_design(doc))
+        ref = table[3]["ref"]
+        moved = h.move_edge(doc, (ref, "11.8 cm"))
+        self.assertEqual(moved["features"][0]["points"][3:5], [[118, 30], [118, 60]])
+        for stale in (ref, "E4", ref + "0"):
+            with self.assertRaisesRegex(catalog.DesignError, "Stale"):
+                h.move_edge(moved, (stale, "110"))
+        top = h.set_outline(doc, self.points[:2]+self.points[6:])
+        with self.assertRaisesRegex(catalog.DesignError, "Stale"):
+            h.move_edge(top, (ref, "110"))
+        restored = h.History.first(doc).change(moved).move(-1)
+        self.assertEqual(h.move_edge(restored.current, (ref, "118")), moved)
+        with self.assertRaises(outline.OutlineError):
+            h.move_edge(doc, (ref, "95"))
+
     def test_no_implicit_detach(self):
         for doc in (h.derived_case(), h.taper(f.plate(), [10]*4)):
             before = f.dumps(doc)

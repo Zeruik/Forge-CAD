@@ -170,6 +170,26 @@ def set_outline(doc, points):
     return features.compile_design(result)["design"]
 
 
+def move_edge(doc, request):
+    from .outline import edge_table
+    spec = features.compile_design(doc)
+    if spec["design"]["format"] != features.V6:
+        reject("Select an orthogonal sketch first.", "仅正交草图支持按边修改。")
+    ref, value = request
+    for i, edge in enumerate(edge_table(spec)):
+        if edge["ref"] == ref:
+            pts = spec["design"]["features"][0]["points"]
+            axis = "XY".index(edge["axis"])
+            pts[i][axis] = pts[i+1][axis] = catalog.length_mm(value)
+            if i == 0:
+                pts[-1] = pts[0][:]
+            elif i == len(pts)-2:
+                pts[0] = pts[-1][:]
+            return set_outline(doc, pts)
+    reject("Stale or unknown edge. Run features plan again and select the current ref.",
+           "边引用失效或未知。请重新运行 features plan 并选择当前引用。")
+
+
 def save_sketch(source, out, values, transform=taper):
     from .jobs import Runner
     if out.suffix.lower() != ".json" or out.exists() or out.is_symlink():

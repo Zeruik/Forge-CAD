@@ -71,6 +71,17 @@ def clearance(points, x, y, length=0, width=0):
     return (gap if inside else -gap), edge
 
 
+def edge_table(spec):
+    """References name one directed segment of one canonical design only."""
+    loop = spec["plan"]["ops"][0]["points"]
+    rows = []
+    for i, (a, b) in enumerate(zip(loop, loop[1:])):
+        axis = int(a[1] == b[1])
+        rows.append({"ref": f"{spec['fingerprint']}:E{i+1}", "axis": "XY"[axis],
+                     "mm": a[axis], "start": a[:], "end": b[:]})
+    return rows
+
+
 def require_room(points, key, x, y, radius=0, length=0, width=0):
     dist, edge = clearance(points, x, y, length, width)
     if dist-radius < 1-1e-9:

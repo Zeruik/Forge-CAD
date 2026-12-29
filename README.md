@@ -1,10 +1,14 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc7 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc8 · [简体中文](README.zh-CN.md)
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**[0.2.0rc7 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc7).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+**[0.2.0rc8 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc8).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+
+RC8 · [Edit the two-access fixture](docs/Features.md) or the six-sided locating plate. Check the solid preview before committing. Keep a separate RC7 backup. RC7 cannot read v5/v6 histories.
+
+![Orthogonal sketch / 正交草图](docs/images/outline.png)
 
 RC7 links hole sizes across features and locates conflicts before rebuilding. Open the [alignment plate](examples/alignment.features.json) in Feature editor. Link cut2 to cut1 and enter 8 mm in the shared diameter field. Save full JSON history and close the other editor before switching. RC6 and RC7 can share a v4 recovery slot.
 

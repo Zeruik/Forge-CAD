@@ -126,6 +126,15 @@ def exercise(out, cache, fetch):
             bundle / ("examples/clearance." + stage + ".json"), "-o", target)
         require(target.read_bytes() == (guide / (stage + ".json")).read_bytes(), "Sketch history mismatch")
         source = target
+    edges = json.loads(run("inspect side", *cli, "features", "plan", source))["revision_edges"]
+    ref = edges[3]["ref"]
+    edited = guide / "access-cli.json"
+    run("move edge", *cli, "features", "outline", source, "--move-edge", ref, "118", "-o", edited)
+    require(edited.read_bytes() == (guide / "access.json").read_bytes(), "Edge edit mismatch")
+    stale = guide / "stale.json"
+    run("reject stale edge", *cli, "features", "outline", edited, "--move-edge", ref, "110",
+        "-o", stale, expected=2)
+    require(not stale.exists(), "Stale edit saved")
     run("check outline", *cli, "features", "check", guide / "access.zip", "--against", guide / "access.json")
     saddle = bundle / "examples/saddle.features.json"
     run("invalid taper", *cli, "features", "taper", saddle, "--setbacks", "42", "30", "26", "26",

@@ -85,8 +85,8 @@ class OutlineDialog(QDialog):
         self.notice.setWordWrap(True)
         self.notice.setMinimumHeight(62)
         left.addWidget(self.notice)
-        hint = QLabel(t("Pick an edge. Set its absolute X or Y. Wall offsets use the bounding box.",
-                        "点选边，输入绝对 X 或 Y。孔位边距以外接矩形为准。"))
+        hint = QLabel(t("Set absolute X or Y. Edge numbers change after insert/delete. Hole offsets use the bounding box.",
+                        "点选边，输入绝对 X 或 Y。增删后边号会变化，请重新选边。孔位边距以外接矩形为准。"))
         hint.setWordWrap(True)
         right.addWidget(hint)
         self.edges = QListWidget()

@@ -1,5 +1,10 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc8 · Release candidate / 候选版
+
+- Extrude tapered and concave orthogonal sketches. Check pocket and bore clearance. / 双斜边与正交凹轮廓拉伸，检查孔腔余量。
+- Reject stale edge edits. Preserve v5/v6 history in separate files when switching to RC7. / 拒绝过期边引用，切换 RC7 前另存 v5/v6 完整历史。
+
 ## 0.2.0rc7 · Release candidate / 候选版
 
 - Link or separate local hole diameters across pockets. / 跨仓联动或拆分局部孔径。

@@ -1,9 +1,9 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc7. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc7。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc8. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc8。0.1.0 安装包不包含此编辑器。
 
-## Two-access fixture · 双向让位夹具（开发分支 / after RC7）
+## Two-access fixture · 双向让位夹具 (RC8)
 
 Open [clearance.features.json](../examples/clearance.features.json) in the feature editor. Select **outline → Edit orthogonal sketch**. Pick E3, insert a notch and enter `5.4 cm` on its floor. At 52 mm the edge touches bore cut3. At 53 mm exactly 1 mm remains. Preview the solid and commit. Reopen the sketch, insert a notch on E2 and set its floor to X = 110 mm. At X = 95 mm the notches intersect. Cancel the sketch or discard the solid preview to keep the last committed state. Save the full JSON, reopen and move E4 to 118 mm to narrow the side opening.
 
@@ -25,7 +25,17 @@ python -m forge features check side.zip --against side.json
 - Save full v6 history separately, even after undo with redo pending. RC7 cannot read v6. Keep original RC7 and v5 files. Recovery uses a new v6 slot per app version. No older-format snapshot for an active orthogonal sketch. STEP/STL and ZIP omit edit history.
 - 含 v6 的历史请完整另存，即使已撤销到旧形状。RC7 无法读取 v6。保留 RC7 和 v5 原件，恢复文件使用按应用版本隔离的 v6 位置。当前正交草图无法导出旧版兼容副本。STEP、STL 和 ZIP 均不含编辑历史。
 
-## Six-sided locating plate · 双斜边定位板（开发分支 / after RC7）
+### Edit a specific edge · 指定边修改
+
+Run `python -m forge features plan side.json`. Find E4 in `revision_edges`, check its endpoints, then replace REF below with its entire `ref`. The reference is scoped to the canonical design. After any design change, select a fresh reference. Undoing to the identical design restores its validity. A bare edge number cannot be used. No persistent topological naming is implied.
+
+运行 `python -m forge features plan side.json`，在 `revision_edges` 中核对 E4 的端点，用完整 `ref` 替换下面的 REF。设计内容变化后旧引用失效，必须重新选择。撤销到完全相同的设计后可复用。仅写边号无效。此功能不提供跨改形的持久拓扑命名。
+
+```sh
+python -m forge features outline side.json --move-edge REF 118 -o access.json
+```
+
+## Six-sided locating plate · 双斜边定位板 (RC8)
 
 Open the [rectangular starting plate](../examples/saddle.features.json) in Feature editor. Select **outline → Trim right corners**. Enter the lower X and Y setbacks, then the upper X and Y setbacks. X runs left from the right edge. Y runs inward from the bottom or top. The four dimensions describe a convex six-sided base extruded along Z. Each setback and each remaining straight edge must be at least 1 mm.
 
@@ -44,9 +54,13 @@ python -m forge features build trimmed.json -o trimmed.zip
 python -m forge features check trimmed.zip
 ```
 
-Keep the original JSON. Any history containing this profile, even in redo, requires v5. RC7 rejects it. The editor refuses to flatten a tapered profile to an old rectangle. STEP and STL preserve the active shape without its editable history. This development build uses separate versioned v5 feature checkpoints. Open a saved JSON to migrate from v4. After recovery, save a full copy before switching documents. This constrained sketch supports only two right-side slopes. The clearances are geometric checks only.
+Keep the original JSON. Any history containing this profile, even in redo, requires v5. RC7 rejects it. The editor refuses to flatten a tapered profile to an old rectangle. STEP and STL preserve the active shape without its editable history. RC8 saves feature checkpoints in a versioned v6 slot. Open a saved JSON to migrate from v4. After recovery, save a full copy before switching documents. This constrained sketch supports only two right-side slopes. The clearances are geometric checks only.
 
-保留原 JSON。即使仅重做历史中含此轮廓，整份历史仍需 v5，RC7 会拒绝。编辑器拒绝将双斜边误存为旧版矩形。STEP 和 STL 只传递当前形状，不含编辑历史。开发版组合特征恢复文件按版本单独保存，从 v4 迁移时请主动打开原先另存的 JSON，恢复后先备份完整历史再切换文档。当前支持右侧两条斜边，余量检查仅针对几何。
+保留原 JSON。即使仅重做历史中含此轮廓，整份历史仍需 v5，RC7 会拒绝。编辑器拒绝将双斜边误存为旧版矩形。STEP 和 STL 只传递当前形状，不含编辑历史。RC8 的组合特征恢复文件按版本单独保存，从 v4 迁移时请主动打开原先另存的 JSON，恢复后先备份完整历史再切换文档。当前支持右侧两条斜边，余量检查仅针对几何。
+
+**RC7 ⇄ RC8** · Before switching, close the other editor and save full feature JSON under a new name. RC8 has its own versioned v6 feature recovery slot. Open an explicit copy of your RC7 file. RC7 rejects histories containing v5 or v6, even in redo. Return to the original RC7 backup. A frozen copy loses history and cannot represent an active shaped profile. ZIP, STEP and STL are current exports only.
+
+**RC7 与 RC8 切换** · 先另存完整特征历史 JSON，关闭另一编辑器。RC8 使用按版本独立的 v6 特征恢复位置，请手动打开 RC7 文件副本。即使仅重做分支含 v5/v6，RC7 也会拒绝。回退时使用原 RC7 备份。冻结副本丢失历史，也无法表示当前双斜边或正交草图。ZIP、STEP、STL 仅导出当前版本。
 
 **RC6 → RC7 → RC6.** Save full JSON history under a new name before switching. Close the other editor. Separate installation folders can share the same v4 recovery slot under one profile. Open a copy. RC6 reads the shared fields but lacks group controls and conflict previews. Editing one diameter there may resize other features. Roll back with the original RC6 backup. An RC3 copy freezes wall and center positions and omits history. Shared diameter fields remain shared. ZIP stores only one revision.
 
@@ -249,7 +263,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc7. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc8. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
