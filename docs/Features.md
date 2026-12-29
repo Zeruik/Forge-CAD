@@ -1,5 +1,9 @@
 # Feature editor · 组合特征
 
+RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+
+RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+
 RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
 
 RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯穿窗和方端盲槽。打开副本仅载入内存，切换前请分别另存 v8 至 v11 完整 JSON 原件。RC10 最高读取 v9，撤销仍保留重做记录，无法降级。ZIP、STEP、STL 不保留编辑历史。RC11 使用独立恢复槽。
@@ -8,8 +12,8 @@ RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯�
 
 **RC10 与 RC9 切换** · 先另存完整 RC9 JSON 并关闭另一编辑器。打开副本只读入内存，请用新名称另存。RC10 可以读取 v8。RC9 无法打开 v9，即使只在重做分支含尺寸草图。恢复槽独立。本地 JSON 历史不依赖二维码、账号或联网。ZIP、STEP、STL 不含撤销历史。参见[双槽板实操](Sketch.md)。
 
-Forge 0.2.0rc11. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc11。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc12. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc12。0.1.0 安装包不包含此编辑器。
 
 ## Two locating edges · 双定位边（RC9）
 
@@ -325,7 +329,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc11. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc12. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.

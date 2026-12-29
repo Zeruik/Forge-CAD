@@ -1,16 +1,20 @@
 # Cable plate · 理线板
 
-RC11 workflow for a synthetic desktop cable plate. The rectangular window passes through the plate. The amber channel has a flat bottom and square ends. Choose either or both. The existing two mounting holes stay fixed.
+RC12 · Cable box and change impact. Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
 
-RC11 桌面理线板示例使用合成尺寸。矩形窗贯穿全板，橙色盲槽为直线、平底、方端。可单选或组合，两处安装孔位置保持不变。
+RC12 · 理线盒与变更影响。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+
+RC11 and RC12 starter for a synthetic desktop cable plate. The rectangular window passes through the plate. The amber channel has a flat bottom and square ends. Choose either or both. The existing two mounting holes stay fixed.
+
+RC11 和 RC12 桌面理线板示例使用合成尺寸。矩形窗贯穿全板，橙色盲槽为直线、平底、方端。可单选或组合，两处安装孔位置保持不变。
 
 ![Qt offscreen editing / Qt 离屏编辑](images/cable-routing.png)
 
-## Round ends · 圆端盲槽（开发分支）
+## Round ends · 圆端盲槽（RC12）
 
-This development build adds a single horizontal blind channel with semicircular ends. The published RC11 supports square ends only. Keep v8–v11 originals. Use a fresh JSON name for v12 and close the other editor first. The previous horizontal-only build used a separate v12 slot. RC11 rejects a v12 history even when only redo contains the rounded cut. Switching back to square ends changes the active design only. A geometry ZIP does not preserve undo history.
+RC12 adds a single horizontal blind channel with semicircular ends. The published RC11 supports square ends only. Keep v8–v11 originals. Use a fresh JSON name for v12 and close the other editor first. The previous horizontal-only build used a separate v12 slot. RC11 rejects a v12 history even when only redo contains the rounded cut. Switching back to square ends changes the active design only. A geometry ZIP does not preserve undo history.
 
-开发分支支持一条水平、平底、两端为半圆的盲槽。已发行 RC11 仅支持方端。关闭另一编辑器，保留 v8 至 v11 原件，v12 请另存完整 JSON。此前仅支持水平槽的开发版使用 v12 恢复槽。即使只有重做分支含圆端，RC11 仍拒绝整份 v12 历史。切回方端只改变当前设计。几何 ZIP 不保留撤销记录。
+RC12 支持一条水平、平底、两端为半圆的盲槽。已发行 RC11 仅支持方端。关闭另一编辑器，保留 v8 至 v11 原件，v12 请另存完整 JSON。此前仅支持水平槽的开发版使用 v12 恢复槽。即使只有重做分支含圆端，RC11 仍拒绝整份 v12 历史。切回方端只改变当前设计。几何 ZIP 不保留撤销记录。
 
 ![Round channel on the desktop tray, Qt offscreen / 桌面收纳盒圆端槽，Qt 离屏](images/round-channel.png)
 
@@ -55,9 +59,9 @@ In the feature editor, click **New cable box**. This starts a single 200 × 150 
 3. 取消勾选矩形窗，预览保留。再关闭盲槽并保留。撤销、重做，另存完整 JSON，重开后重新勾选两组。程序从当前分支仍保留的早期修订中分别取回上次尺寸，确认数值再保留。删除双圆会中断继承。不会使用重做分支。单独设计没有这些历史时只能使用默认值。
 4. 重新导出。窗口起点 (77,73,0)，尺寸 46 × 12 × 24。槽起点 (48,124,18)，尺寸 104 × 6 × 6。仓起点 (8,8,4)，尺寸 184 × 56 × 20。单位均为 mm。
 
-**Keep the originals.** Open copy loads a working document into memory. Automatic recovery does not create a named backup. Save As to a fresh JSON path for each of RC9 v8, RC10 v9 and development v10/v11. Undo leaves redo in history and cannot downgrade the file. ZIP, STEP and STL cannot restore the editable timeline.
+**Keep the originals.** Open copy loads a working document into memory. Automatic recovery does not create a named backup. Save As to a fresh JSON path for each of RC9 v8, RC10 v9 and RC11 v10/v11 and RC12 v12/v13. Undo leaves redo in history and cannot downgrade the file. ZIP, STEP and STL cannot restore the editable timeline.
 
-**保留原件。** 打开副本只把工作文档载入内存。自动恢复不能代替具名备份。RC9 v8、RC10 v9、开发版 v10 和 v11 的完整历史应分别另存为新 JSON。撤销仍留有重做记录，无法降级。ZIP、STEP、STL 均不能恢复完整编辑历史。
+**保留原件。** 打开副本只把工作文档载入内存。自动恢复不能代替具名备份。RC9 v8、RC10 v9、RC11 v10/v11 和 RC12 v12/v13 的完整历史应分别另存为新 JSON。撤销仍留有重做记录，无法降级。ZIP、STEP、STL 均不能恢复完整编辑历史。
 
 ### Measurement / 测量
 
@@ -97,11 +101,11 @@ The routing request replaces the entire set. Copy the current plan's revision an
 
 请求按当前 plan 的 revision 整组替换，仅保留需要的组。全部移除只提交 revision 与 `"remove": true`。两者中心 X 为 (L+R)/2，窗口中心 Y 为圆心高度减下移量，槽中心 Y 为圆心高度加上移量。槽长为 R−L+两倍延伸量。所有启用尺寸都要填正长度字符串，不能另填坐标或槽长。间隙和槽底至少 1 mm，槽长大于槽宽。先移除关联开口才能删除双圆。
 
-Keep v9 and v10 originals. Save v11 separately even after undo because redo may contain routing. The v11 recovery slot is separate. ZIP contains only the active design. RC10 cannot open v10 or v11. These are fixed semantic roles on a dimensioned orthogonal plate. In RC11, rounded slots, arbitrary face naming, general sketch solving and structural validation are outside this workflow.
+Keep v9 and v10 originals. Save v11 separately even after undo because redo may contain routing. RC11 uses its own recovery slot. ZIP contains only the active design. RC10 cannot open v10 or v11. These are fixed semantic roles on a dimensioned orthogonal plate. In RC11, rounded slots, arbitrary face naming, general sketch solving and structural validation are outside this workflow.
 
-保留 v9、v10 原件。撤销后仍可能含 v11 重做记录，务必另存完整 JSON。v11 使用独立恢复槽。ZIP 只含当前设计。RC10 无法打开 v10、v11。这里只支持标注尺寸的正交板上固定角色的组合，RC11 未实现圆端槽、任意实体面持久命名、通用草图求解或结构验证。
+保留 v9、v10 原件。撤销后仍可能含 v11 重做记录，务必另存完整 JSON。RC11 使用独立恢复槽。ZIP 只含当前设计。RC10 无法打开 v10、v11。这里只支持标注尺寸的正交板上固定角色的组合，RC11 未实现圆端槽、任意实体面持久命名、通用草图求解或结构验证。
 
-## Vertical pencil recess · 竖向笔槽（开发分支）
+## Vertical pencil recess · 竖向笔槽（RC12）
 
 ![Vertical channel with E2 selected, Qt offscreen / 竖槽选中 E2，Qt 离屏](images/vertical-channel.png)
 

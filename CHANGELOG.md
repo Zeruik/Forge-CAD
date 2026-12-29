@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc12 · Release candidate / 候选版
+
+- Inspect how moving a datum, splitting an edge or selecting the other wall affects cable cuts. / 预览基准移动、拆边和换边对开口的影响。
+- Keep the horizontal square end or choose a horizontal or vertical round channel. Verify actual slot rims in STL even when a displaced mesh carries a matching file digest. / 保留水平方端槽，新增横竖圆端槽。核对实际 STL 槽壁，识别重新计算摘要的错位网格。
+- Save v8–v13 full histories separately. RC11 rejects v12 and v13. / v8 至 v13 完整历史分别另存，RC11 拒绝 v12 和 v13。
+
 ## 0.2.0rc11 · Release candidate / 候选版
 
 - Start a cable box with two driven circles, a window and a blind channel. Restore prior cut sizes from retained history. / 新建理线盒，双圆驱动矩形窗和盲槽，可从保留历史取回尺寸。
