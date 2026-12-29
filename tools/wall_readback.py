@@ -1,4 +1,4 @@
-"""Independent binary STL checks for the wall fixture only. No Forge or CAD imports."""
+"""Independent binary STL checks for wall and organizer fixtures. No Forge or CAD imports."""
 from collections import Counter
 import math
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 
-def check(folder, name, length, width, xs, ys, datum):
+def measure(folder, name, bounds, circles, expected, tolerance):
     with zipfile.ZipFile(folder / (name + ".zip")) as z:
         assert z.getinfo("model.stl").file_size <= 4_000_000
         data = z.read("model.stl")
@@ -23,22 +23,38 @@ def check(folder, name, length, width, xs, ys, datum):
         i, j, k = c
         terms.append(x*(v*k-w*j) + y*(w*i-u*k) + z*(u*j-v*i))
     assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
-    assert [fn(axis) for fn in (min, max) for axis in zip(*points)] == [0, 0, 0, 160, 98, 16]
-    circles = [(x, y, 2) for x in xs for y in ys] + [(*datum, 3)]
-    for x, y, radius in circles:
-        for z in (0, 10):
+    assert [fn(axis) for fn in (min, max) for axis in zip(*points)] == [0, 0, 0, *bounds]
+    for x, y, radius, depth in circles:
+        for z in (0, depth):
             angles = sorted(math.atan2(b-y, a-x) for a, b, c in points
                             if c == z and abs(math.hypot(a-x, b-y)-radius) < 0.0001)
             assert len(angles) > 20, (name, x, y, z)
             assert max(b-a for a, b in zip(angles, angles[1:]+[angles[0]+math.tau])) < 0.31
-    expected = 160*98*16 - length*width*6 - 10*math.pi*sum(r*r for _, _, r in circles)
     measured = math.fsum(terms)/6
-    assert abs(measured - expected) < 1.1, (name, measured, expected)
+    assert abs(measured - expected) < tolerance, (name, measured, expected)
     print(name, len(circles), round(measured, 6))
+
+
+def check(folder, name, length, width, xs, ys, datum):
+    circles = [(x, y, 2, 10) for x in xs for y in ys] + [(*datum, 3, 10)]
+    expected = 160*98*16 - length*width*6 - 10*math.pi*sum(r*r for _, _, r, _ in circles)
+    measure(folder, name, (160, 98, 16), circles, expected, 1.1)
+
+
+def organizer(folder):
+    for name, right in (("matched", 4), ("split", 2.5)):
+        circles = [(x, y, 4, 6) for x in (22, 60) for y in (26, 64)]
+        circles.extend((x, 30, right, 8) for x in (90, 100, 110))
+        circles.append((130, 55, 3, 8))
+        expected = 150*90*20 - 62*70*14 - 60*70*12 - math.pi*(384 + 24*right**2 + 72)
+        # Allow for inscribed triangulated cylinders. Check both rings independently.
+        measure(folder, name, (150, 90, 20), circles, expected, 3.0)
 
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--organizer" in sys.argv[2:]:
+        organizer(root)
     check(root, "wall-linked", 96, 64, [76, 100], [45, 65], (26, 22))
     check(root, "expanded", 108, 66, [76, 96, 116], [51, 71], (30, 26))
     for revision in ("resumed", "rebuilt"):

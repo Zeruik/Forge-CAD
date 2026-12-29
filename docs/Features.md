@@ -3,6 +3,30 @@
 Forge 0.2.0rc6. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc6。0.1.0 安装包不包含此编辑器。
 
+## Linked diameters · 跨仓孔径联动（开发分支 / after RC6）
+
+Open [the two-compartment organizer](../examples/organizer.features.json) in the feature editor. The floors are 6 and 8 mm thick. Select the three-hole array `cut4`, scroll to **Diameter group**, choose **Share with cut3**, rebuild and confirm. Only the selected feature joins the other group. A matching number alone leaves the holes independent.
+
+Save the JSON and reopen it. On `cut3`, try **9.001 mm**. The first two holes in the right compartment are 10 mm apart. The editor requires 1 mm between holes, so 9 mm is the largest shared diameter at these positions. Markers show the limiting pair on the last confirmed geometry. Type **0.8 cm** in the same field, preview seven Ø8 holes and confirm. The separate Ø6 hole stays unchanged. Choose **Make independent** on `cut4`, confirm, then change it to 5 mm in a separate edit. Undo twice to restore the link. Save as JSON to keep the revision history. The ZIP contains the active revision only.
+
+打开[双仓收纳盒](../examples/organizer.features.json)，左右仓底厚分别为 6 和 8 mm。选中三孔阵列 `cut4`，向下滚动到**孔径组**，选**联动至 cut3**，重建预览并确认。只有选中的特征加入目标组，数值相同的独立孔仍可单独编辑。
+
+保存 JSON 并重开。在左仓 `cut3` 输入 **9.001 mm**。右仓前两孔中心距为 10 mm，编辑器要求至少保留 1 mm 间隔，因此当前上限为 9 mm。标记显示在上次确认的几何上。直接改填 **0.8 cm**，预览七个 Ø8 孔后确认，独立的 Ø6 孔保持原样。在 `cut4` 选择**解除孔径联动**并确认，再单独改为 5 mm。撤销两次可恢复联动。保存 JSON 保留历史，ZIP 只含当前版本。
+
+![Qt offscreen • 左仓修改时标出右仓限制孔](images/diameter-limit.png)
+
+```sh
+python -m forge features diameter examples/organizer.features.json --share cut4 cut3 -o linked.json
+python -m forge features diameter linked.json --size cut4 "8 mm" -o matched.json
+python -m forge features build matched.json -o matched.zip
+python -m forge features diameter matched.json --detach cut4 -o separate.json
+python -m forge features diameter separate.json --size cut4 5 -o split.json
+```
+
+Use new output names. Linking reuses the local diameter field. Dimensions driven by the parameter graph or reused for position or spacing are excluded. The displayed limit assumes fixed centers and hosts. It is a modeling rule only. Keep full JSON backups before switching versions. A frozen compatibility copy omits history.
+
+输出请用新文件名。联动复用局部孔径字段，排除参数图驱动或兼作位置、间距等用途的尺寸。上限以孔位和宿主不变为前提，仅用于几何检查。切换版本前请单独备份完整 JSON，冻结兼容副本会丢失历史。
+
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
 Run `python -m forge gui` and choose **Feature editor** below the part library.

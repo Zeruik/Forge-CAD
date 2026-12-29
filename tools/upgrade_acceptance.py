@@ -108,20 +108,31 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS shared diameters" in output, "Installed linked diameters")
             require(b"PASS wall bindings" in output, "Installed wall constraints")
             require(b"PASS edge fit" in output, "Installed opposing edge workflow")
             require((out / "feature/narrow.zip").read_bytes() == (out / "feature/restored.zip").read_bytes(),
                     "Export changed after history replay")
     guide = out / "feature"
+    bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    sample = bundle / "examples/organizer.features.json"
+    require(json.loads(sample.read_bytes()) == json.loads((guide / "organizer.json").read_bytes()),
+            "Installed organizer must match the GUI fixture")
+    run("diameter link", *cli, "features", "diameter", sample,
+        "--share", "cut4", "cut3", "-o", guide / "group-cli.json")
+    run("diameter edit", *cli, "features", "diameter", guide / "group-cli.json",
+        "--size", "cut4", "8 mm", "-o", guide / "matched-cli.json")
+    require((guide / "matched-cli.json").read_bytes() == (guide / "matched.json").read_bytes(),
+            "Resizing from the other compartment must produce the same history")
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
-    measurements = run("independent wall STL", sys.executable, "-I", "-S", "-B", ROOT / "tools/wall_readback.py", guide)
+    measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
+                       ROOT / "tools/wall_readback.py", guide, "--organizer")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",
                                 "--against", guide / "guide-history.json", expected=expected))
         require(report["matches"] == (stage == "c") and len(report["changed_stl_rims"]) == expected * 4,
                 "Installed geometry comparison")
-    bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     tray = bundle / "examples/tray.features.json"
     require(tray.read_text("utf8") == (ROOT / "examples/tray.features.json").read_text("utf8"),
             "Tray missing or stale")

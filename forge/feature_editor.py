@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QSpinBox, QVBoxLayout,
 )
 
-from . import catalog, features, feature_history as history
+from . import catalog, diameters, features, feature_history as history
 from .delivery import archive_data, check_bundle
 from .jobs import JobError
 from .projects import atomic_write, read_limited
@@ -31,6 +31,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
+        self.diameter_choice = None
         self.release = self.adopt = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -127,7 +128,8 @@ class Editor(QDialog):
 
     def dirty(self):
         resized = self.array_counts and self.array_counts != tuple(spin.value() for spin in self.counts)
-        return bool(self.mode or resized or any(
+        relation = self.diameter_choice is not None and self.diameter_choice.currentIndex() > 0
+        return bool(self.mode or resized or relation or any(
             e.text().strip() != initial for e, initial in self.inputs.values()))
 
     def sync(self, *_):
@@ -244,6 +246,21 @@ class Editor(QDialog):
             self.viewer.select_ops(shifted | {target})
             summary = f"{target} · {pose(old)} → {pose(new)} mm"
             return summary + self.t(f" · {len(shifted)} holes moved", f" · {len(shifted)} 个孔移位")
+        if self.diameter_choice is not None:
+            key = self.selected()["id"]
+            old, new = diameters.groups(previous), diameters.groups(candidate)
+            if key in new and (old[key] != new[key] or
+                               previous["fields"][old[key]] != candidate["fields"][new[key]]):
+                peers = diameters.members(candidate, key)
+                ref = features.compile_design(candidate)["reference"]
+                tags = {op for op, owner in ref["owners"].items() if owner in peers}
+                self.viewer.select_ops(tags)
+                a, b = previous["fields"][old[key]]["mm"], candidate["fields"][new[key]]["mm"]
+                action = ""
+                if old[key] != new[key]:
+                    action = self.t("Link · ", "联动 · ") if len(peers) > 1 else self.t("Separate · ", "解除联动 · ")
+                return (action + f"Ø{a:g} → Ø{b:g} mm · " + ", ".join(peers)
+                        + self.t(f" · {len(tags)} holes in this size group", f" · 同组共 {len(tags)} 孔"))
         hosts = {f["id"]: f["target"] for f in previous["features"] if "target" in f}
         moved = [f for f in candidate["features"] if f["id"] in hosts and f.get("target") != hosts[f["id"]]]
         if not moved:
@@ -356,6 +373,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
+        self.diameter_choice = None
         self.release = self.adopt = None
         self.follow = None
         self.edge_buttons = {}
@@ -459,6 +477,26 @@ class Editor(QDialog):
                 self.form.addWidget(control)
             if driver:
                 self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+        eligible = diameters.groups(doc)
+        if key in eligible and len(eligible) > 1:
+            peers = diameters.members(doc, key)
+            maximum, cause = diameters.limit(features.compile_design(doc), peers)
+            self.form.addWidget(label(self.t("Diameter group", "孔径组") + " · " + ", ".join(peers) +
+                                      self.t(" · Fixed centers", " · 当前孔位") + f" Ø ≤ {maximum:.9g} mm · {cause}",
+                                      "hint", wrap=True))
+            choice = QComboBox()
+            choice.setObjectName("diameter_group")
+            choice.addItem(self.t("Keep diameter group", "保持当前孔径组"))
+            if len(peers) > 1:
+                choice.addItem(self.t("Make independent", "解除孔径联动"), "")
+            seen = {eligible[key]}
+            for other, dimension in eligible.items():
+                if dimension not in seen:
+                    seen.add(dimension)
+                    choice.addItem(self.t("Share with ", "联动至 ") + f"{other} · Ø{solved[dimension]['mm']:g}", other)
+            self.diameter_choice = choice
+            choice.currentIndexChanged.connect(self.sync)
+            self.form.addWidget(choice)
         for name in history.indirect_inputs(doc, item):
             driver = doc["driver"]
             expr = driver["relations"].get(name)
@@ -590,7 +628,16 @@ class Editor(QDialog):
                     if counts != self.array_counts:
                         pitches = {prop: field.text().strip() for prop, field in self.new_pitches.items()}
                         resize = (self.tree.currentRow(), *counts, pitches)
-                if self.follow is not None and self.follow.isChecked():
+                choice = self.diameter_choice
+                if choice is not None and choice.currentIndex() > 0:
+                    if changes or resize:
+                        history.reject("Preview the diameter link separately from size changes.",
+                                       "请将孔径联动和尺寸变化分开预览。")
+                    peer = choice.currentData()
+                    result = diameters.change(doc, self.selected()["id"], "share" if peer else "detach", peer)
+                elif choice is not None and not resize and changes.keys() == {self.selected()["diameter"]}:
+                    result = diameters.change(doc, self.selected()["id"], "size", next(iter(changes.values())))
+                elif self.follow is not None and self.follow.isChecked():
                     sketch = self.selected()
                     props = ("x", "y", "length", "width")
                     if changes.keys() - {sketch[k] for k in props}:
@@ -605,6 +652,11 @@ class Editor(QDialog):
             self.start(self.timeline.change(result), "preview", focus)
         except catalog.DesignError as exc:
             self.error(exc)
+            if isinstance(exc, diameters.DiameterLimit):
+                holes = features.compile_design(self.timeline.current)["reference"]["bores"]
+                self.viewer.mark_rims({
+                    tag: dict(xy_mm=b["center"][:2], depth_mm=b["depth"], diameter_mm=2*b["radius"])
+                    for tag, b in holes.items() if tag in exc.targets})
             if isinstance(exc, features.Conflict) and exc.pitch:
                 prop = "pitch_" + exc.pitch[0].lower()
                 item = self.selected()

@@ -41,7 +41,7 @@ def main(argv=None):
     from . import graph_cli
     graph_cli.register(commands)
     features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
-    features.add_argument("action", choices=["plan", "build", "check", "rc2-copy", "rc3-copy"],
+    features.add_argument("action", choices=["plan", "build", "check", "diameter", "rc2-copy", "rc3-copy"],
                           help="compatibility copies freeze unsupported constraints and omit history")
     features.add_argument("file", type=Path)
     binding = features.add_mutually_exclusive_group()
@@ -54,9 +54,12 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--share", nargs=2, metavar=("ID", "WITH"), help="diameter: join the other group")
+    binding.add_argument("--detach", nargs=1, metavar="ID", help="diameter: make this group independent")
+    binding.add_argument("--size", nargs=2, metavar=("ID", "MM"), help="diameter: resize all linked groups")
     binding.add_argument("--against", type=Path, metavar="REFERENCE",
                          help="check: compare a ZIP with a rebuilt feature design or active history revision")
-    features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for a compatibility copy")
+    features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for diameter edits or compatibility copies")
     args = parser.parse_args(argv)
     try:
         if args.command in (None, "gui"):
@@ -66,6 +69,16 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            for action in ("share", "detach", "size"):
+                edit = getattr(args, action)
+                if edit:
+                    if args.action != "diameter" or not args.out:
+                        parser.error("Use features diameter with -o NEW.json")
+                    from .diameters import save
+                    _print(save(args.file, args.out, action, edit))
+                    return 0
+            if args.action == "diameter":
+                parser.error("Choose --share, --detach or --size")
             if args.against is not None:
                 if args.action != "check" or args.out is not None:
                     parser.error("--against requires features check without --out")
