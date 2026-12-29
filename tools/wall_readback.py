@@ -77,6 +77,54 @@ def slot_walls(edges, left, right, y, radius, floor, top):
             assert ((left, v, z), (right, v, z)) in edges, ("tangent", v, z)
 
 
+def inclined_wall(edges):
+    """Recover the two tangents from the floor boundary, independent of Forge."""
+    # This fixture has only one blind cut with a floor above the storage pocket.
+    z = max(a[2] for a, b in edges if 4 < a[2] < 24)
+    rim = {(a, b) for a, b in edges if a[2] == b[2] == z and (a, (*a[:2], 24)) in edges
+           and (b, (*b[:2], 24)) in edges and ((*a[:2], 24), (*b[:2], 24)) in edges}
+    tangents = [(a, b) for a, b in rim if a[0] < b[0] and math.dist(a, b) > 10]
+    assert len(tangents) == 2, "missing straight walls"
+    def midpoint(a, b):
+        return tuple((v+w)/2 for v, w in zip(a, b))
+    left, right = [midpoint(a, b) for a, b in zip(*tangents)]
+    r = math.dist(tangents[0][0], left)
+    span = math.dist(left, right)
+    u, v = ((b-a)/span for a, b in zip(left[:2], right[:2]))
+    points = {a for a, b in rim}
+    arcs = set()
+    for sign, centre in ((-1, left), (1, right)):
+        samples = []
+        for p in points:
+            x, y = p[0]-centre[0], p[1]-centre[1]
+            forward = sign*(x*u+y*v)
+            if forward >= -.0001:
+                assert abs(math.hypot(x, y)-r) < .0001
+                samples.append((math.atan2(y*u-x*v, forward), p))
+                arcs.add(p)
+        samples.sort()
+        assert len(samples) > 12
+        assert abs(samples[0][0]+math.pi/2) < .0001 and abs(samples[-1][0]-math.pi/2) < .0001
+        for (a, p), (b, q) in zip(samples, samples[1:]):
+            assert b-a < .31 and (p, q) in rim
+    assert points == arcs and len(rim) == 2*len(points)
+    return (*midpoint(left, right)[:2], u, v, r, 24-z, span+2*r)
+
+
+def inclined_slots(folder):
+    volume = 200*150*24-184*56*20-(34*12+225*math.pi)*24-(500+25*math.pi)*6
+    first = (170, 108, .6, .8, 5, 6, 60)
+    for name, cx, vy in (("rise", 170, .8), ("fall", 170, -.8), ("translate", 167, .8), ("replay", 170, -.8)):
+        edges = measure(folder, name, (200, 150, 24), [(70, 104, 12, 24), (130, 104, 9, 24)], volume, 15)
+        check_cuts(edges, [(8, 8, 4, 184, 56), (83, 71, 0, 34, 12)], 24)
+        actual = inclined_wall(edges)
+        print(name, "centre / unit vector / radius / depth / length", actual)
+        assert math.dist(actual, (cx, 108, .6, vy, 5, 6, 60)) < .0001
+        if name in ("fall", "translate"):
+            assert math.dist(actual, first) > 1
+            print("Rejected inclined substitute", name)
+
+
 def inherited_slots(folder):
     volume = (216*150-5*10-34*12-225*math.pi)*24 - 184*56*20 - (54*10+25*math.pi)*6
     path = [(0, 0), (216, 0), (216, 24), (211, 24), (211, 34), (216, 34), (216, 150), (0, 150)]
@@ -356,6 +404,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--inclined"]:
+        inclined_slots(root)
+        sys.exit(0)
     if sys.argv[2:] == ["--vertical"]:
         vertical_slots(root)
         inherited_slots(root)

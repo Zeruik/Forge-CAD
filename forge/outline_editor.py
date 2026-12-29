@@ -37,7 +37,7 @@ class Plan(QWidget):
             if box.candidate:
                 for op in box.candidate["plan"]["ops"][1:]:
                     x, y = op["origin"][:2]
-                    if op["shape"] in ("box", "round_channel", "vertical_channel"):
+                    if op["shape"] in ("box", "round_channel", "vertical_channel", "inclined_channel"):
                         a, b = op["size"][:2]
                         p.save()
                         if op["id"] in box.candidate.get("routing", {}).get("xyz_lwd_mm", {}):
@@ -46,7 +46,15 @@ class Plan(QWidget):
                         elif "ports" in box.candidate:
                             p.setBrush(QColor("#a3cde6"))
                         rect = QRectF(project(x, y+b), project(x+a, y))
-                        if op["shape"] in ("round_channel", "vertical_channel"):
+                        if op["shape"] in ("round_channel", "vertical_channel", "inclined_channel"):
+                            if op["shape"] == "inclined_channel":
+                                import math
+                                from .inclined import direction
+                                u, v = direction(op["slope"])
+                                pivot = rect.center()
+                                p.translate(pivot)
+                                p.rotate(-math.degrees(math.atan2(v, u)))
+                                p.translate(-pivot)
                             radius = min(rect.height(), rect.width())/2
                             p.drawRoundedRect(rect, radius, radius)
                         else:

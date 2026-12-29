@@ -34,7 +34,7 @@ class SpliceDialog(QDialog):
             a, b = entry["start"], entry["end"]
             flags = (" A" if "stop_ref" in entry else "") + (" B" if "guide_ref" in entry else "")
             if datum and all(datum[k] == entry[k] for k in ("start", "end")):
-                flags += t(" · slot", " · 竖槽")
+                flags += t(" · slot", " · 槽")
             self.edge.addItem(f"E{j+1}{flags}   {a[0]:g},{a[1]:g} → {b[0]:g},{b[1]:g}")
         self.keep.addItems([t("Choose explicitly", "请明确重选"), t("First segment", "前段"),
                             t("Last segment", "后段")])
@@ -117,5 +117,5 @@ class SpliceDialog(QDialog):
         link = doc.get("routing", {}).get("channel", {}).get("datum")
         if link:
             index = outline.stop_index(doc["features"][0]["points"], link, doc["features"][0]["id"])
-            self.rows.insertItem(0, t("Vertical channel", "竖槽基准")+f"   E{index+1}")
+            self.rows.insertItem(0, t("Channel datum", "槽基准")+f"   E{index+1}")
         self.canvas.update()

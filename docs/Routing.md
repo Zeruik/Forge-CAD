@@ -157,3 +157,34 @@ python -m forge features plan side.json --impact grown-side.json
 Brackets give exact coefficients of resolved edge coordinates for the paired ports and linked cuts, holding the other coordinates fixed. They can cancel. Changing pitch alone does not move a centred window. Read the actual values for simultaneous edits. Pocket rows identify immediate dimension fields. This report covers the named cuts only. It does not certify the outer profile, unrelated holes or exported solids. The two Qt offscreen views use saved synthetic revisions.
 
 方括号给出其余边坐标固定时，双圆及关联开口对已求解边坐标的精确系数。贡献可抵消，例如只改孔距时，居中窗不移动。多项同时改动时应核对实际前后值。收纳仓列出直接尺寸字段。报告只覆盖所列开口，外轮廓、其他孔和导出实体须分别检查。两张图由保存的合成修订在 Qt 离屏视图中生成。
+
+## One inclined recess · 单条斜向笔槽（开发分支）
+
+![Qt offscreen · inclined pencil recess / Qt 离屏斜槽预览](images/inclined.png)
+
+Open **New cable box**, select the outline and edit routing. Choose **Inclined 3:4**, then E2 at X 200. Enter inward offset 30, centre Y 108, tip-to-tip length 60, width 10 and depth 6 mm. Preview and cancel once. Preview again and keep. Save a fresh full JSON. Change to **3:-4** and open **Impact** before keeping. The end-centre displacement changes from (30, 40) to (30, −40) mm while volume and the 40 × 50 mm envelope stay fixed. Check the direction before exporting.
+
+打开**新建理线盒**，选中轮廓并编辑理线开口。选**斜向 3:4** 和 X 为 200 的 E2，输入内偏距 30、中心 Y 108、总长 60、宽 10、深 6 mm。先预览并取消，再预览并确认，另存完整 JSON。改选 **3:-4** 后打开**变更影响**。两端圆心的位移从 (30, 40) 变成 (30, −40) mm，体积和 40 × 50 mm 外接范围都不变。导出前请核对方向。
+
+```sh
+python -m forge features outline examples/cable-box.features.json --routing examples/cable-box.inclined.json -o rise.json
+python -m forge features plan rise.json
+python -m forge features build rise.json -o rise.zip
+python -m forge features check rise.zip --against rise.json
+```
+
+To edit again, use the new plan's revision and directed edge ref in a copy of the [request](../examples/cable-box.inclined.json). Use `axis = inclined` with `slope` set to the string `3:4` or `3:-4`. Each direction runs left to right. Missing sign selection, extra angle inputs, square ends, stale references or a disappearing segment block the edit. Retain a long enough segment explicitly or cancel and reselect before merging.
+
+继续编辑时请复制[请求文件](../examples/cable-box.inclined.json)，更新为本次修订及对应的有向边引用。指定 `axis = inclined`，`slope` 字符串只能为 `3:4` 或 `3:-4`，统一从左向右读。方向缺失、重复给角度、方端、失效引用或基准段消失都会阻止提交。拆边须明确保留足够长的段，合并前可取消并重新选边。
+
+**Constraint model.** A planar capsule needs five continuous values (centre X and Y, angle, length, width) plus cut depth. The directed vertical datum and inward distance fix X. Y is absolute. A 3-to-4 magnitude alone admits two mirror solutions. The selected sign fixes the final direction, leaving zero continuous freedom when the dimensions are valid. The unit vector is (3, ±4)/5. End centres are the centre plus and minus half of (length − width) times this vector. The example gives (155, 88) and (185, 128), R5, floor Z18. Local tool dimensions are rotated about the centre. The receipt's xyz_lwd_mm reports the world envelope.
+
+**约束模型。** 平面槽有中心 X、Y、角度、长、宽五个连续量，另加切深。有向竖边与内偏距确定 X，Y 为绝对值。只给方向比的绝对值有两个镜像解，指定符号并给齐合法尺寸后连续自由度为零。单位方向向量为 (3, ±4)/5，端心为中心加减 (总长 − 宽度) 的一半乘该向量。样例端心为 (155, 88)、(185, 128)，R5，底面 Z18。建模使用绕中心旋转的局部尺寸，收据 xyz_lwd_mm 记录世界坐标外接范围。
+
+Straight span, floor thickness, projected end margins and material gaps must each reach 1 mm. Clearance is measured from the finite centre segment to the outline, bores and rectangles with radii subtracted. The independent STL reader recovers the axis from the floor tangents and checks both rims and depth. STEP readback shares OCCT. This subset supports one recess on a dimensioned orthogonal cable layout. No free angle, general sketch solver or structural validation.
+
+直段、底厚、沿基准边的投影端距和实体间隙均须至少 1 mm。净距按有限轴段到轮廓、圆孔和矩形的最短距离扣除相应半径。独立 STL 读取器从槽底切线恢复方向，并核对上下弧和深度。STEP 回读共享 OCCT。此子集仅支持正交理线盒上的一条笔槽，不支持任意角度、通用草图求解或结构验证。
+
+**Development history v14** uses a separate recovery slot. Keep full v8–v13 JSON originals. RC12 rejects v14 even if only redo contains the inclined slot. Open Copy remains in memory until saved. Undo cannot downgrade history. Geometry exports omit history.
+
+**开发版 v14 历史**使用独立恢复槽。请保留 v8 至 v13 各自的完整 JSON 原件。仅重做分支含斜槽时 RC12 也拒绝 v14。打开副本未保存时仅在内存，撤销不能降级，几何导出不含编辑历史。

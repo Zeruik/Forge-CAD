@@ -15,6 +15,8 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--inclined", action="store_true")
+sessions.add_argument("--resume-inclined", action="store_true")
 sessions.add_argument("--vertical", action="store_true")
 sessions.add_argument("--resume-vertical", action="store_true")
 sessions.add_argument("--round", action="store_true", help="Round channel")
@@ -46,8 +48,8 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical:
-    out.mkdir(parents=True, exist_ok=args.resume_round or args.resume_vertical)
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
+    out.mkdir(parents=True, exist_ok=args.resume_round or args.resume_vertical or args.resume_inclined)
 elif args.tray:
     out.mkdir(parents=True)
     (out / "tray.json").write_bytes(args.tray.read_bytes())
@@ -230,6 +232,9 @@ def inspect_impact(name):
             if name == "swap":
                 assert slot["after"]["drivers"]["cx"] == "E8 + offset"
                 assert [key for key, row in rows.items() if row["state"] != "same"] == ["tie_channel"]
+            if name == "fall":
+                assert slot["state"] == "geometry"
+                assert slot["before"]["mm"]["dy"] == 40 and slot["after"]["mm"]["dy"] == -40
             if name == "round":
                 assert slot["after"]["shape"] == "round_channel"
             if name in ("grow", "notch", "swap"):
@@ -250,7 +255,7 @@ def inspect_impact(name):
 
 
 def round_session(resume):
-    assert state_file.name.startswith("features.v13.")
+    assert state_file.name.startswith("features.v14.")
 
     def edit(action, keep=True):
         select(0)
@@ -259,7 +264,28 @@ def round_session(resume):
         def drive():
             box = app.activeModalWidget()
             try:
-                if action == "notch":
+                if action == "rise":
+                    for _ in range(2):
+                        QTest.keyClick(box.axis, Qt.Key_Down)
+                    assert not box.apply.isEnabled()
+                    QTest.keyClick(box.datum, Qt.Key_Down)
+                    for key, bad, good in (("offset", "70", "30"), ("center_y", "80", "108"),
+                                           ("width", "60", "10"), ("depth", "24", "6")):
+                        field = box.fields["channel."+key]
+                        type_into(field, bad)
+                        assert not box.apply.isEnabled(), box.notice.text()
+                        type_into(field, good)
+                    assert "3:4" in box.notice.text(), box.notice.text()
+                    if keep:
+                        assert box.grab().save(str(out / "inclined.png"))
+                elif action in ("fall", "shift-axis"):
+                    assert box.axis.currentData() == "3:4" and box.datum.currentText().startswith("E2 ")
+                    if action == "fall":
+                        QTest.keyClick(box.axis, Qt.Key_End)
+                        assert "3:-4" in box.notice.text()
+                    else:
+                        type_into(box.fields["channel.offset"], "33")
+                elif action == "notch":
                     QTest.keyClick(box.edge, Qt.Key_Home)
                     for _ in range(2):
                         QTest.keyClick(box.edge, Qt.Key_Down)
@@ -274,7 +300,7 @@ def round_session(resume):
                     QTest.keyClick(box.datum, Qt.Key_End)
                     assert box.datum.currentText().startswith("E8 ")
                 elif action == "side":
-                    QTest.keyClick(box.axis, Qt.Key_End)
+                    QTest.keyClick(box.axis, Qt.Key_Down)
                     assert not box.apply.isEnabled()
                     QTest.keyClick(box.datum, Qt.Key_Down)
                     type_into(box.fields["channel.width"], "8")
@@ -337,10 +363,46 @@ def round_session(resume):
             raise failed[0]
         wait(lambda: not editor.pending)
         assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
-        if action in ("grow", "notch", "swap", "round") and keep:
+        if action in ("grow", "notch", "swap", "round", "fall") and keep:
             inspect_impact(action)
         click(editor.commit if keep else editor.cancel)
 
+    if args.inclined:
+        command(editor.tools["cable"])
+        file_action("save", "base.json")
+        original = (out / "base.json").read_bytes()
+        before = editor.timeline.pack(), state_file.read_bytes()
+        edit("rise", False)
+        assert before == (editor.timeline.pack(), state_file.read_bytes())
+        edit("rise")
+        file_action("save", "rise.json")
+        file_action("zip", "rise.zip")
+        command(editor.tools["undo"])
+        assert editor.timeline.current == History.unpack(original).current
+        assert "RC12" in editor.history_hint.text()
+        file_action("save", "redo.json")
+        command(editor.tools["redo"])
+        edit("shift-axis")
+        file_action("zip", "translate.zip")
+        command(editor.tools["undo"])
+        edit("fall")
+        file_action("save", "fall.json")
+        file_action("zip", "fall.zip")
+        command(editor.tools["undo"])
+        file_action("save", "pending.json")
+        assert (out / "base.json").read_bytes() == original
+        print("PASS inclined edit", flush=True)
+        return
+    if args.resume_inclined:
+        assert editor.timeline.pack() == state_file.read_bytes() == (out / "pending.json").read_bytes()
+        command(editor.tools["redo"])
+        assert editor.timeline.pack() == (out / "fall.json").read_bytes()
+        file_action("save", "recovered.json")
+        file_action("load", "fall.json")
+        file_action("zip", "replay.zip")
+        assert (out / "replay.zip").read_bytes() == (out / "fall.zip").read_bytes()
+        print("PASS inclined replay", flush=True)
+        return
     if args.vertical:
         command(editor.tools["cable"])
         file_action("save", "base.json")
@@ -531,7 +593,7 @@ def routing_session():
     (out / "cable.json").write_bytes(original)
     file_action("load", "cable.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v13.")
+    assert state_file.name.startswith("features.v14.")
 
     def edit(action, keep=True):
         select(0)
@@ -647,7 +709,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v13.")
+    assert state_file.name.startswith("features.v14.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -760,7 +822,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v13.")
+    assert state_file.name.startswith("features.v14.")
 
     def edit(action):
         select(0)
@@ -1166,7 +1228,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v13.")
+    assert state_file.name.startswith("features.v14.")
 
     def sketch(action):
         select(0)
@@ -1922,8 +1984,8 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical:
-        if args.round or args.resume_round or args.vertical or args.resume_vertical:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
+        if args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
             round_session(args.resume_round or args.resume_vertical)
         elif args.cable:
             if args.copy_set:

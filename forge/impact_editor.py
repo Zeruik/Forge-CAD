@@ -19,10 +19,10 @@ class ImpactDialog(QDialog):
                                          "   /   双圆、矩形窗、盲槽与收纳仓 · mm")))
         names = dict(circle=t("Port", "圆孔"), window=t("Window", "矩形窗"), pocket=t("Pocket", "收纳仓"),
                      vertical_channel=t("Vertical round", "竖向圆端"), round_channel=t("Horizontal round", "横向圆端"),
-                     box=t("Horizontal square", "横向方端"))
+                     inclined_channel=t("Inclined round", "斜向圆端"), box=t("Horizontal square", "横向方端"))
         states = dict(geometry=t("Geometry", "几何变化"), reference=t("Source only", "仅来源变化"),
                       same=t("Same", "无变化"), added=t("Added", "新增"), removed=t("Removed", "移除"))
-        labels = dict(cx="X", cy="Y", diameter="Ø", radius="R", length=t("L", "长"), width=t("W", "宽"),
+        labels = dict(dx="ΔX", dy="ΔY", cx="X", cy="Y", diameter="Ø", radius="R", length=t("L", "长"), width=t("W", "宽"),
                       depth=t("D", "深"), floor="Z", x="X₀", y="Y₀")
 
         def describe(row):

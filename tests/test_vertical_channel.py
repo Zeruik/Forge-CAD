@@ -67,7 +67,7 @@ class VerticalChannel(unittest.TestCase):
         self.assertEqual(h.History.unpack(b.pack()).move(1).current, self.side)
         with TemporaryDirectory() as root:
             store = h.Checkpoints(Path(root))
-            prior = store.latest.with_name(store.latest.name.replace("features.v13.", "features.v12."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v14.", "features.v12."))
             prior.write_bytes(a.pack())
             store.update(b)
             store.update(b.move(1))

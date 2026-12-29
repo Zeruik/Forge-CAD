@@ -2,7 +2,7 @@
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QPushButton, QVBoxLayout)
 
-from . import catalog, features, outline, routing
+from . import catalog, features, inclined, outline, routing
 from .outline_editor import Plan
 
 
@@ -28,8 +28,8 @@ class RoutingDialog(QDialog):
         self.notice.setWordWrap(True)
         self.notice.setMinimumHeight(75)
         left.addWidget(self.notice)
-        hint = QLabel(t("Horizontal follows L/R. Vertical follows a side edge and absolute Y (mm). Save full JSON separately.",
-                        "横向跟随双圆，竖向由侧边和绝对 Y 定位，默认 mm。请另存完整 JSON 历史。"))
+        hint = QLabel(t("Horizontal follows L/R. Other axes follow a side edge and absolute Y (mm). Save full JSON separately.",
+                        "横向跟随双圆，竖向及斜向由侧边和绝对 Y 定位，默认 mm。请另存完整 JSON 历史。"))
         hint.setWordWrap(True)
         right.addWidget(hint)
         if any(it["type"] == "pocket" for it in doc["features"]):
@@ -70,7 +70,10 @@ class RoutingDialog(QDialog):
                 self.form = form
                 self.axis = QComboBox()
                 self.axis.addItems([t("Horizontal", "水平"), t("Vertical · round", "竖直 · 圆端")])
-                self.axis.setCurrentIndex(int(values.get("axis") == "vertical"))
+                for slope, angle in zip(inclined.SLOPES, ("+53.13°", "−53.13°")):
+                    self.axis.addItem(t("Inclined", "斜向")+f"  {slope}  ({angle})", slope)
+                self.axis.setCurrentIndex(self.axis.findData(values["slope"]) if "slope" in values
+                                          else int(values.get("axis") == "vertical"))
                 form.addRow(t("Direction", "方向"), self.axis)
                 self.datum = QComboBox()
                 self.datum.addItem(t("Select side…", "请选侧边…"))
@@ -107,17 +110,19 @@ class RoutingDialog(QDialog):
         self.candidate, self.errors = None, ()
         request = {k: {n: self.fields[k+"."+n].text().strip() for n in routing.DEFAULT[k]}
                    for k, group in self.groups.items() if group.isChecked()}
-        vertical = self.axis.currentIndex() == 1
+        side_bound = self.axis.currentIndex() >= 1
         for key in ("extension", "rise"):
-            self.form.setRowVisible(self.fields["channel."+key], not vertical)
-        self.form.setRowVisible(self.ends, not vertical)
-        self.form.setRowVisible(self.datum, vertical)
+            self.form.setRowVisible(self.fields["channel."+key], not side_bound)
+        self.form.setRowVisible(self.ends, not side_bound)
+        self.form.setRowVisible(self.datum, side_bound)
         for key in ("offset", "center_y", "length"):
-            self.form.setRowVisible(self.fields["channel."+key], vertical)
+            self.form.setRowVisible(self.fields["channel."+key], side_bound)
         if "channel" in request:
-            if vertical:
+            if side_bound:
                 values = {k: self.fields["channel."+k].text().strip() for k in routing.SIDE}
                 request["channel"] = dict(values, axis="vertical", ends="round", edge=self.datum.currentData())
+                if self.axis.currentData():
+                    request["channel"].update(axis="inclined", slope=self.axis.currentData())
             else:
                 request["channel"]["ends"] = self.ends.currentData()
         if not request:
@@ -128,6 +133,12 @@ class RoutingDialog(QDialog):
             self.candidate = features.compile_design(doc)
             lines = []
             for key, (x, y, z, a, b, d) in self.candidate.get("routing", {}).get("xyz_lwd_mm", {}).items():
+                if key == "tie_channel" and doc["format"] == features.V14:
+                    op = self.candidate["plan"]["ops"][-1]
+                    length, width = op["size"][:2]
+                    lines.append(self.t("Envelope", "外接范围")+f" {a:g} × {b:g}   Z={z:g}")
+                    lines.append(f'{op["slope"]}   X={x+a/2:g}   Y={y+b/2:g}   L{length:g}   R{width/2:g}   · v14')
+                    continue
                 lines.append(f"{key}   ({x:g}, {y:g})   {a:g} × {b:g} × {d:g} mm   Z={z:g}")
             if doc["format"] == features.V13:
                 x, y, _, a, b, _ = self.candidate["routing"]["xyz_lwd_mm"]["tie_channel"]

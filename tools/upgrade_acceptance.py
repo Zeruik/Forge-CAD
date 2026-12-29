@@ -237,6 +237,46 @@ def exercise(out, cache, fetch):
                    ROOT / "tools/wall_readback.py", side, "--vertical")
     require(b"Rejected shifted vertical slot" in measured and b"Rejected opposite datum" in measured, "Vertical control")
     print(measured.decode("ascii"))
+    tilt = out / "inclined"
+    for option, success in (("--inclined", b"PASS inclined edit"), ("--resume-inclined", b"PASS inclined replay")):
+        result = run("installed "+option, python, "-I", "-B", "-X", "utf8",
+                     ROOT / "tools/feature_acceptance.py", "--installed", packages, option, "--out", tilt)
+        require(success in result and ("Installed Forge " + CURRENT).encode() in result, "Inclined GUI")
+    rise = tilt / "cli-rise.json"
+    fall = tilt / "cli-fall.json"
+    source = example / "examples/cable-box.inclined.json"
+    run("inclined rise", *cli, "features", "outline", tilt / "base.json", "--routing", source, "-o", rise)
+    require(rise.read_bytes() == (tilt / "rise.json").read_bytes(), "Inclined history")
+    axis_request = json.loads(source.read_bytes())
+    axis_request["revision"] = json.loads(run("inclined plan", *cli, "features", "plan", rise))["revision"]
+    axis_request["channel"]["edge"] = axis_request["revision"]+":E2"
+    for slope, code in (("3:0", 2), ("3:-4", 0)):
+        axis_request["channel"]["slope"] = slope
+        path = tilt / f"axis-{code}.json"
+        path.write_text(json.dumps(axis_request), encoding="utf8")
+        run("inclined "+slope, *cli, "features", "outline", rise, "--routing", path, "-o", fall, expected=code)
+        require(fall.exists() == (code == 0), "Direction rejection wrote a file")
+    require(fall.read_bytes() == (tilt / "fall.json").read_bytes(), "Mirrored history")
+    report = run("inclined impact", *cli, "features", "plan", rise, "--impact", fall)
+    require(json.loads(report) == json.loads((tilt / "fall-impact.json").read_bytes()), "Axis impact")
+    run("inclined replay", *cli, "features", "check", tilt / "replay.zip", "--against", fall)
+    for label in ("fall", "translate"):
+        run("inclined wrong "+label, *cli, "features", "check", tilt / (label+".zip"), "--against", rise, expected=1)
+        wrong = tilt / (label+"-substitute.zip")
+        with zipfile.ZipFile(tilt / "rise.zip") as a, zipfile.ZipFile(tilt / (label+".zip")) as b:
+            data = {k: a.read(k) for k in a.namelist()}
+            data["model.stl"] = b.read("model.stl")
+        receipt = json.loads(data["receipt.json"])
+        receipt["sha256"]["model.stl"] = sha256(data["model.stl"]).hexdigest()
+        data["receipt.json"] = json.dumps(receipt).encode()
+        with zipfile.ZipFile(wrong, "x") as archive:
+            for key, value in data.items():
+                archive.writestr(key, value)
+        run("inclined substituted "+label, *cli, "features", "check", wrong, expected=2)
+    evidence = run("inclined walls", sys.executable, "-I", "-S", "-B",
+                   ROOT / "tools/wall_readback.py", tilt, "--inclined")
+    require(evidence.count(b"Rejected inclined substitute") == 2, "Inclined controls")
+    print(evidence.decode("ascii"))
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     require((bundle / "examples/transfer.features.json").read_bytes() == (guide / "transfer.json").read_bytes(),

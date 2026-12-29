@@ -85,12 +85,15 @@ def _validate(plan):
         _require(_vector(op.get("origin")), "Invalid feature origin.")
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
-        elif op.get("shape") in ("round_channel", "vertical_channel"):
+        elif op.get("shape") in ("round_channel", "vertical_channel", "inclined_channel"):
             _require(key == "tie_channel" and action == "cut" and _vector(op.get("size"), lower=1)
                      and (op["size"][0]-op["size"][1]) * (-1 if op["shape"] == "vertical_channel" else 1) >= 1
                      and op["origin"][2] >= 1-1e-9
                      and abs(op["origin"][2]+op["size"][2]-plan["bounds"][5]-1) < 1e-8
                      and op["size"][2] >= 2, "Invalid round channel.")
+            if op["shape"] == "inclined_channel":
+                from .inclined import SLOPES
+                _require(op.get("slope") in SLOPES, "Invalid channel direction.")
         elif op.get("shape") == "outline":
             from .outline import analyze
             _require(i == 0 and _vector(op.get("size"), lower=1), "Invalid extrusion.")
@@ -135,7 +138,7 @@ def _primitive(op):
     origin = gp_Pnt(*op["origin"])
     if op["shape"] == "box":
         return BRepPrimAPI_MakeBox(origin, *op["size"]).Solid()
-    if op["shape"] in ("round_channel", "vertical_channel"):
+    if op["shape"] in ("round_channel", "vertical_channel", "inclined_channel"):
         from OCP.GC import GC_MakeArcOfCircle
         from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
         x, y, z = op["origin"]
@@ -145,6 +148,9 @@ def _primitive(op):
             x, y, length, width = y, x, width, length
 
         def point(a, b, c):
+            if op["shape"] == "inclined_channel":
+                from .inclined import rotate
+                return gp_Pnt(*rotate(op, a, b, c))
             return gp_Pnt(b, a, c) if vertical else gp_Pnt(a, b, c)
 
         radius = width/2
@@ -296,7 +302,7 @@ def _along(point, direction, distance):
 
 def _check_channel(faces, plan, solid, *, native):
     ends = [face for face in faces if face["type"] == "slot_end"]
-    tools = [op for op in plan["ops"] if op["shape"] in ("round_channel", "vertical_channel")]
+    tools = [op for op in plan["ops"] if op["shape"] in ("round_channel", "vertical_channel", "inclined_channel")]
     _require(len(ends) == 2*len(tools), "Unexpected or missing half-cylinder.")
     if not tools:
         return
@@ -308,6 +314,9 @@ def _check_channel(faces, plan, solid, *, native):
         x, y, length, width = y, x, width, length
 
     def world(a, b, c):
+        if tool["shape"] == "inclined_channel":
+            from .inclined import rotate
+            return rotate(tool, a, b, c)
         return (b, a, c) if vertical else (a, b, c)
 
     r, depth = width/2, height-1

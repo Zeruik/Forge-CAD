@@ -77,7 +77,12 @@ def snapshot(doc):
                     depth=depth, floor=z)
         if shape in ("round_channel", "vertical_channel"):
             size["radius"] = size["width"]/2
-        if vertical:
+        if shape == "inclined_channel":
+            from .inclined import direction
+            length, width = ops[key]["size"][:2]
+            u, v = direction(ops[key]["slope"])
+            size.update(length=length, width=width, radius=width/2, dx=(length-width)*u, dy=(length-width)*v)
+        if vertical or shape == "inclined_channel":
             link = graph["channel"]["datum"]
             edge = "E"+str(1+outline.stop_index(points, link, profile["id"]))
             sign = "-" if link["end"][1] > link["start"][1] else "+"

@@ -27,7 +27,8 @@ V10 = "forge.features/10"
 V11 = "forge.features/11"
 V12 = "forge.features/12"
 V13 = "forge.features/13"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13)
+V14 = "forge.features/14"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14)
 TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
@@ -403,7 +404,7 @@ def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
     if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
         _check(doc["format"] in VERSIONS, "version", "format")
-    if type(doc) is dict and doc.get("format") in (V11, V12, V13):
+    if type(doc) is dict and doc.get("format") in (V11, V12, V13, V14):
         from .routing import compile_layout
         return compile_layout(doc)
     if type(doc) is dict and doc.get("format") == V10:
@@ -555,7 +556,7 @@ def check_claims(spec, info, stl):
         facets = info["metrics"]["stl_facets"]
         _check(len(stl) == 84 + 50 * facets and int.from_bytes(stl[80:84], "little") == facets,
                "mismatch", "stl_facets")
-        if spec["design"]["format"] in (V12, V13):
+        if spec["design"]["format"] in (V12, V13, V14):
             from .routing import verify_channel_stl
             verify_channel_stl(spec, stl)
     except Conflict:
@@ -571,9 +572,15 @@ def _verify(spec, product):
     _check(len(mesh["triangles"]) == m["stl_facets"], "mismatch", "metrics")
     vertical = spec["design"]["format"] == V13
     ends = sorted((f for f in mesh["faces"] if f["type"] == "slot_end"), key=lambda f: f["center"][int(vertical)])
-    _check(len(ends) == (2 if spec["design"]["format"] in (V12, V13) else 0), "mismatch", "tie_channel")
+    _check(len(ends) == (2 if spec["design"]["format"] in (V12, V13, V14) else 0), "mismatch", "tie_channel")
     if ends:
         x, y, z, length, width, depth = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
+        angled = spec["design"]["format"] == V14
+        if angled:
+            from .inclined import rotate
+            tool = spec["plan"]["ops"][-1]
+            x, y = tool["origin"][:2]
+            length, width = tool["size"][:2]
         if vertical:
             x, y, length, width = y, x, width, length
         r = width/2
@@ -581,6 +588,8 @@ def _verify(spec, product):
             tip = x if sign < 0 else x+length
             center = [tip-sign*r, y+r, z+depth/2]
             end = [tip, *center[1:]]
+            if angled:
+                center, end = rotate(tool, *center), rotate(tool, *end)
             if vertical:
                 center[:2], end[:2] = center[1::-1], end[1::-1]
             _check(face["op"] == "tie_channel" and face["inward"] and abs(face["axis"][2]) >= 1-1e-9
@@ -602,12 +611,12 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13):
+    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] in (V4, V5, V6, V7, V8, V9, V10, V11, V12, V13):
-        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12, V13):
+    if spec["design"]["format"] in (V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14):
+        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12, V13, V14):
             if "stop" in spec["design"]:
                 result["locating_stop"] = spec["design"]["stop"]
             if "guide" in spec["design"]:
@@ -702,7 +711,7 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
             extra["ports"] = spec["ports"]
         if "routing" in spec:
             extra["routing"] = spec["routing"]
-        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12, V13):
+        if spec["design"]["format"] in (V6, V7, V8, V9, V10, V11, V12, V13, V14):
             from .outline import edge_table
             extra["revision_edges"] = edge_table(spec)
             if "sketch" in spec["design"]:
