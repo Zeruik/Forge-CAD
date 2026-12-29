@@ -295,10 +295,20 @@ def run():
 
         if args.faults:
             previous = w.timeline
+            # A warm worker can publish a valid reply before the click returns.
+            # Start cold and verify the fault happened before publication.
+            assert not w.runner.busy
+            w.runner.close()
             click(w.part_buttons["fixture"])
-            w.runner._child.kill()  # This test owns the just-created CAD process.
+            assert w.runner.busy and w.runner.ledger.events[-1]["state"] == "running"
+            reply = Path(w.runner._work.name) / (w.runner._id + ".reply")
+            child = w.runner._child
+            assert child.poll() is None
+            child.kill()
+            assert child.wait(timeout=10) != 0 and not reply.exists(), "Fault missed the running request"
             wait_for(lambda: not w.runner.busy)
-            assert w.runner.ledger.events[-1]["state"] == "crashed"
+            state = w.runner.ledger.events[-1]["state"]
+            assert state == "crashed", state
             assert previous == w.timeline and w.retry.isVisible()
             click(w.retry)
             passed("cad_process_loss_last_good_retry")
