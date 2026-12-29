@@ -183,6 +183,9 @@ def file_action(key, name):
 
 def transfer_session():
     global editor
+    # This session also runs after the pocket transfer in the same output directory.
+    for name in ("row-transfer.png", "reassign.png", "transfer.json"):
+        assert not (out / name).exists(), "duplicate transfer output"
     original = (Path(__file__).resolve().parents[1] / "examples/transfer.features.json").read_bytes()
     (out / "transfer.json").write_bytes(original)
     file_action("load", "transfer.json")
@@ -231,7 +234,7 @@ def transfer_session():
                         type_into(field, value)
                     assert not box.apply.isEnabled()
                     type_into(box.row_inputs[-1], "4")
-                    assert box.grab().save(str(out / "transfer.png"))
+                    assert box.grab().save(str(out / "row-transfer.png"))
                 assert box.apply.isEnabled(), box.notice.text()
                 click(box.apply)
             except BaseException as exc:
@@ -263,18 +266,18 @@ def transfer_session():
         assert done.current[role]["id"] == prior.current[role]["id"]
     command(editor.tools["undo"])
     assert editor.timeline.current == prior.current
-    file_action("save", "transfer-redo.json")
+    file_action("save", "row-transfer-redo.json")
     editor.reject()
     click(window.feature_button)
     editor = app.activeModalWidget()
     wait(lambda: not editor.pending)
     assert editor.timeline == done.move(-1) == History.unpack(state_file.read_bytes())
     file_action("save", "transfer-recovered.json")
-    assert (out / "transfer-recovered.json").read_bytes() == (out / "transfer-redo.json").read_bytes()
+    assert (out / "transfer-recovered.json").read_bytes() == (out / "row-transfer-redo.json").read_bytes()
     command(editor.tools["redo"])
     assert done == editor.timeline
-    file_action("save", "transfer-final.json")
-    file_action("load", "transfer-final.json")
+    file_action("save", "row-transfer-final.json")
+    file_action("load", "row-transfer-final.json")
     file_action("zip", "transfer-final.zip")
     assert (out / "transfer.json").read_bytes() == original
     print("PASS transfer", flush=True)

@@ -43,6 +43,11 @@ def exercise(out, cache, fetch):
         records.append({"stage": stage, "code": job.returncode, "expected": expected})
         (out / "steps.json").write_text(json.dumps(records, indent=2), encoding="utf8")
         print(stage, job.returncode, flush=True)
+        if job.returncode != expected and stage == "installed GUI feature":
+            # Report only source line numbers, never paths, user input or raw stderr.
+            import re
+            lines = re.findall(rb'feature_acceptance[.]py", line ([0-9]{1,6}),', job.stderr)
+            print("Feature GUI lines", [int(n) for n in lines[-8:]], flush=True)
         require(job.returncode == expected, stage)
         return job.stdout
 
@@ -133,7 +138,7 @@ def exercise(out, cache, fetch):
     require(not path.exists(), "Invalid intermediate written")
     run("row joint", *cli, "features", "outline", source, "--fit-row", b, "96", a, "144",
         "cut1", "14", "84", "22", "4", "-o", path)
-    require(path.read_bytes() == (guide / "transfer-final.json").read_bytes(), "Combined history mismatch")
+    require(path.read_bytes() == (guide / "row-transfer-final.json").read_bytes(), "Combined history mismatch")
     run("row export", *cli, "features", "check", guide / "transfer-final.zip", "--against", path)
     require((bundle / "examples/jaws.features.json").read_bytes() == (guide / "jaws.json").read_bytes(),
             "Missing two-edge fixture")
