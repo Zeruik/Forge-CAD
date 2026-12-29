@@ -1,4 +1,8 @@
-# Build and check a part in Forge 0.2.0rc9
+# Build and check a part in Forge 0.2.0rc10
+
+**RC10 ⇄ RC9** · Close the other editor. Save a complete RC9 JSON backup first. Open a copy, then save under a new name. RC10 can read v8. RC9 cannot read v9, even when only redo contains a solved sketch. Recovery slots are separate. History is local JSON and needs no QR code, account or network. ZIP, STEP and STL omit undo history. Follow the [two-slot plate walkthrough](Sketch.md).
+
+**RC10 与 RC9 切换** · 先另存完整 RC9 JSON 并关闭另一编辑器。打开副本只读入内存，请用新名称另存。RC10 可以读取 v8。RC9 无法打开 v9，即使只在重做分支含尺寸草图。恢复槽独立。本地 JSON 历史不依赖二维码、账号或联网。ZIP、STEP、STL 不含撤销历史。参见[双槽板实操](Sketch.md)。
 
 **RC9 ⇄ RC8/7** · Save full JSON separately before switching. Close the other editor. Open copy reads into memory. Keep the original backup. RC9 uses its own v8 recovery slot. RC7 and RC8 reject history containing v7 or v8, even in redo. An active orthogonal sketch has no frozen RC3 copy. ZIP, STEP and STL cannot restore undo history.
 

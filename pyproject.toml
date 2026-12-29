@@ -5,7 +5,7 @@ backend-path = ["packaging"]
 
 [project]
 name = "forge-cad"
-version = "0.2.0rc9"
+version = "0.2.0rc10"
 description = "Forge | Offline, editable parametric CAD with verified STEP and STL output"
 requires-python = ">=3.12,<3.13"
 authors = [{name = "TechABJ", email = "zeruik@qq.com"}]

@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc10 · Release candidate / 候选版
+
+- Solve orthogonal edge positions, distances, alignments and shared midpoints. Locate conflicting, redundant and missing equations. / 联立求解正交边位置、间距、对齐与共用中线，定位矛盾、冗余及自由变量。
+- Insert a rectangular inward notch or merge five segments. Select the successor explicitly. Extra dependencies block deletion. / 矩形开口与五段合边须明确选择继承段。存在额外依赖时拒绝删除。
+- Preserve full v8 backups before editing. RC9 rejects v9 history including redo. / 编辑前保留完整 v8 备份。RC9 拒绝包含 v9 重做分支的历史。
+
 ## 0.2.0rc9 · Release candidate / 候选版
 
 - Move two directed orthogonal edges and a single base row together. Reassign lost edges explicitly. / 同步修改两条正交定位边与底板单排孔，失效边须明确重选。

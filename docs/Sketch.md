@@ -1,8 +1,8 @@
 # Orthogonal dimension graph · 正交草图尺寸图
 
-Development milestone F16.1. RC9 edits individual coordinates directly. Changing a plate span leaves its notches in place. A directed dependency tree could calculate a distance from a fixed side, but two unknown walls sharing a width and a midpoint form simultaneous equations. An iterative nonlinear solver would require initial guesses, convergence rules and a larger test surface. This editor instead solves a bounded linear system. It keeps the existing outline and solid checks.
+RC10 · F16.1 and F16.2. RC9 edits individual coordinates directly. Changing a plate span leaves its notches in place. A directed dependency tree could calculate a distance from a fixed side, but two unknown walls sharing a width and a midpoint form simultaneous equations. An iterative nonlinear solver would require initial guesses, convergence rules and a larger test surface. This editor instead solves a bounded linear system. It keeps the existing outline and solid checks.
 
-开发里程碑 F16.1。RC9 直接修改边坐标，改变板宽时凹口不会自动保持对称。单向依赖树适合从基准边推算间距，但共用一个宽度和中线的两条未知边需要联立求解。非线性迭代需要初值和收敛策略。这里选择有界线性系统，沿用原有轮廓和实体检查。
+RC10 · F16.1 与 F16.2。RC9 直接修改边坐标，改变板宽时凹口不会自动保持对称。单向依赖树适合从基准边推算间距，但共用一个宽度和中线的两条未知边需要联立求解。非线性迭代需要初值和收敛策略。这里选择有界线性系统，沿用原有轮廓和实体检查。
 
 ## Contract · 约定
 

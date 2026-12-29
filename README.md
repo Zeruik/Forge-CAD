@@ -1,10 +1,14 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc9 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc10 · [简体中文](README.zh-CN.md)
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**[0.2.0rc9 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc9).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+**[0.2.0rc10 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc10).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+
+RC10 · [Constrain a two-slot plate](docs/Sketch.md). Set the width and symmetry, split a rim, choose which segment inherits the equations and merge it again. Keep the original RC9 JSON. RC9 rejects v9 history even after undo.
+
+![Notch preview / 拆边预览](docs/images/sketch-splice.png)
 
 RC9 · [Move a slot and its hole row together](docs/Features.md#transfer-the-opening-and-the-hole-row-together--同步移动开口与孔阵列). Preview the final layout and undo both changes in one step. Keep your full RC7/8 JSON. Neither version can reopen v7/v8 history, even after undo.
 
