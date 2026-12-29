@@ -179,6 +179,44 @@ def exercise(out, cache, fetch):
                    ROOT / "tools/wall_readback.py", round_dir, "--round")
     require(b"Rejected shifted round channel" in evidence, "Round wall control")
     print(evidence.decode("ascii"))
+    side = out / "vertical"
+    for option, success in (("--vertical", b"PASS vertical edit"), ("--resume-vertical", b"PASS vertical replay")):
+        result = run("installed "+option, python, "-I", "-B", "-X", "utf8",
+                     ROOT / "tools/feature_acceptance.py", "--installed", packages, option, "--out", side)
+        require(success in result and ("Installed Forge " + CURRENT).encode() in result, "Vertical GUI")
+
+    def side_edit(source, target, sizes, expected=0):
+        revision = json.loads(run("side refs", *cli, "features", "plan", source))["revision"]
+        request = dict(revision=revision, window=dict(length="34", width="12", drop="27"),
+                       channel=dict(axis="vertical", ends="round", edge=revision+":E2", **sizes))
+        path = side / ("request-"+target.name)
+        path.write_text(json.dumps(request), encoding="utf8")
+        run("side "+target.stem, *cli, "features", "outline", source, "--routing", path,
+            "-o", target, expected=expected)
+        if expected:
+            require(not target.exists(), "Invalid vertical channel was saved")
+        return request
+
+    side_start = side / "first.json"
+    wide = side / "wide.json"
+    last = side / "last.json"
+    side_request = side_edit(side / "base.json", side_start,
+                      dict(offset="20", center_y="106", length="60", width="8", depth="5"))
+    require(side_request == json.loads((example / "examples/cable-box.vertical.json").read_bytes()), "Side example")
+    rules = side / "dimensions.json"
+    rules.write_text(json.dumps(dict(rules=["E1 = 0 mm", "E2 = 216", "E3 = 150 mm", "E4 = 0 mm"])),
+                     encoding="utf8")
+    run("side grow", *cli, "features", "outline", side_start, "--dimensions", rules, "-o", wide)
+    sizes = dict(offset="22", center_y="108", length="64", width="10", depth="6")
+    side_edit(wide, last, sizes)
+    require(last.read_bytes() == (side / "vertical.json").read_bytes(), "Vertical GUI and CLI history")
+    side_edit(last, side / "overlap.json", dict(sizes, offset="78"), expected=2)
+    run("side check", *cli, "features", "check", side / "vertical.zip", "--against", last)
+    run("side shifted", *cli, "features", "check", side / "displaced.zip", "--against", last, expected=1)
+    measured = run("vertical walls", sys.executable, "-I", "-S", "-B",
+                   ROOT / "tools/wall_readback.py", side, "--vertical")
+    require(b"Rejected shifted vertical slot" in measured, "Vertical control")
+    print(measured.decode("ascii"))
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     require((bundle / "examples/transfer.features.json").read_bytes() == (guide / "transfer.json").read_bytes(),

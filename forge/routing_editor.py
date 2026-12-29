@@ -2,7 +2,7 @@
 from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QPushButton, QVBoxLayout)
 
-from . import catalog, features, routing
+from . import catalog, features, outline, routing
 from .outline_editor import Plan
 
 
@@ -28,8 +28,8 @@ class RoutingDialog(QDialog):
         self.notice.setWordWrap(True)
         self.notice.setMinimumHeight(75)
         left.addWidget(self.notice)
-        hint = QLabel(t("Both cuts follow the midpoint of L and R. Lengths default to mm. Save full JSON separately.",
-                        "两处开口跟随 L、R 中点，长度默认 mm。请另存完整 JSON 历史。"))
+        hint = QLabel(t("Horizontal follows L/R. Vertical follows a side edge and absolute Y (mm). Save full JSON separately.",
+                        "横向跟随双圆，竖向由侧边和绝对 Y 定位，默认 mm。请另存完整 JSON 历史。"))
         hint.setWordWrap(True)
         right.addWidget(hint)
         if any(it["type"] == "pocket" for it in doc["features"]):
@@ -53,7 +53,7 @@ class RoutingDialog(QDialog):
             group.setCheckable(True)
             form = QFormLayout(group)
             for name in defaults:
-                value = active.get(role, previous.get(role, defaults))[name]
+                value = active.get(role, previous.get(role, defaults)).get(name, defaults[name])
                 field = QLineEdit(value)
                 field.setMaxLength(32)
                 self.fields[role+"."+name] = field
@@ -67,6 +67,31 @@ class RoutingDialog(QDialog):
                 self.ends.setCurrentIndex(int(values.get("ends") == "round"))
                 form.addRow(t("Ends", "端部"), self.ends)
                 self.ends.currentIndexChanged.connect(self.review)
+                self.form = form
+                self.axis = QComboBox()
+                self.axis.addItems([t("Horizontal", "水平"), t("Vertical · round", "竖直 · 圆端")])
+                self.axis.setCurrentIndex(int(values.get("axis") == "vertical"))
+                form.addRow(t("Direction", "方向"), self.axis)
+                self.datum = QComboBox()
+                self.datum.addItem(t("Select side…", "请选侧边…"))
+                link = active.get(role, {}).get("datum")
+                for i, edge in enumerate(outline.edge_table(features.compile_design(doc))):
+                    if edge["axis"] != "X":
+                        continue
+                    self.datum.addItem(f'E{i+1}   X {edge["mm"]:g}   Y {edge["start"][1]:g} → {edge["end"][1]:g}',
+                                       edge["ref"])
+                    if link and all(link[k] == edge[k] for k in ("start", "end")):
+                        self.datum.setCurrentIndex(self.datum.count()-1)
+                form.addRow(t("Reference", "基准边"), self.datum)
+                for name, label in (("offset", t("Inward to axis", "内偏至轴线")),
+                                    ("center_y", t("Centre Y", "中心 Y")), ("length", t("Tip to tip", "总长"))):
+                    field = QLineEdit(values.get(name, routing.SIDE[name]))
+                    field.setMaxLength(32)
+                    self.fields["channel."+name] = field
+                    form.addRow(label, field)
+                    field.textChanged.connect(self.review)
+                self.axis.currentIndexChanged.connect(self.review)
+                self.datum.currentIndexChanged.connect(self.review)
             group.setChecked(role in active)
             group.toggled.connect(self.review)
             right.addWidget(group)
@@ -82,8 +107,19 @@ class RoutingDialog(QDialog):
         self.candidate, self.errors = None, ()
         request = {k: {n: self.fields[k+"."+n].text().strip() for n in routing.DEFAULT[k]}
                    for k, group in self.groups.items() if group.isChecked()}
+        vertical = self.axis.currentIndex() == 1
+        for key in ("extension", "rise"):
+            self.form.setRowVisible(self.fields["channel."+key], not vertical)
+        self.form.setRowVisible(self.ends, not vertical)
+        self.form.setRowVisible(self.datum, vertical)
+        for key in ("offset", "center_y", "length"):
+            self.form.setRowVisible(self.fields["channel."+key], vertical)
         if "channel" in request:
-            request["channel"]["ends"] = self.ends.currentData()
+            if vertical:
+                values = {k: self.fields["channel."+k].text().strip() for k in routing.SIDE}
+                request["channel"] = dict(values, axis="vertical", ends="round", edge=self.datum.currentData())
+            else:
+                request["channel"]["ends"] = self.ends.currentData()
         if not request:
             request["remove"] = True
         bad = None
@@ -93,6 +129,10 @@ class RoutingDialog(QDialog):
             lines = []
             for key, (x, y, z, a, b, d) in self.candidate.get("routing", {}).get("xyz_lwd_mm", {}).items():
                 lines.append(f"{key}   ({x:g}, {y:g})   {a:g} × {b:g} × {d:g} mm   Z={z:g}")
+            if doc["format"] == features.V13:
+                x, y, _, a, b, _ = self.candidate["routing"]["xyz_lwd_mm"]["tie_channel"]
+                lines.append(self.t("Vertical", "竖直") +
+                             f"  R{a/2:g}   X={x+a/2:g}   Y={y+b/2:g}    · v13")
             if doc["format"] == features.V12:
                 x, y, _, a, b, _ = self.candidate["routing"]["xyz_lwd_mm"]["tie_channel"]
                 lines.append(self.t("Round ends", "圆端") +

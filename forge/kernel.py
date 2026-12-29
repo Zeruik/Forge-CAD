@@ -85,9 +85,10 @@ def _validate(plan):
         _require(_vector(op.get("origin")), "Invalid feature origin.")
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
-        elif op.get("shape") == "round_channel":
+        elif op.get("shape") in ("round_channel", "vertical_channel"):
             _require(key == "tie_channel" and action == "cut" and _vector(op.get("size"), lower=1)
-                     and op["size"][0]-op["size"][1] >= 1 and op["origin"][2] >= 1-1e-9
+                     and (op["size"][0]-op["size"][1]) * (-1 if op["shape"] == "vertical_channel" else 1) >= 1
+                     and op["origin"][2] >= 1-1e-9
                      and abs(op["origin"][2]+op["size"][2]-plan["bounds"][5]-1) < 1e-8
                      and op["size"][2] >= 2, "Invalid round channel.")
         elif op.get("shape") == "outline":
@@ -134,19 +135,26 @@ def _primitive(op):
     origin = gp_Pnt(*op["origin"])
     if op["shape"] == "box":
         return BRepPrimAPI_MakeBox(origin, *op["size"]).Solid()
-    if op["shape"] == "round_channel":
+    if op["shape"] in ("round_channel", "vertical_channel"):
         from OCP.GC import GC_MakeArcOfCircle
         from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
         x, y, z = op["origin"]
         length, width, height = op["size"]
+        vertical = op["shape"] == "vertical_channel"
+        if vertical:
+            x, y, length, width = y, x, width, length
+
+        def point(a, b, c):
+            return gp_Pnt(b, a, c) if vertical else gp_Pnt(a, b, c)
+
         radius = width/2
         a, b = x+radius, x+length-radius
-        p, q = gp_Pnt(a, y, z), gp_Pnt(b, y, z)
-        u, v = gp_Pnt(b, y+width, z), gp_Pnt(a, y+width, z)
+        p, q = point(a, y, z), point(b, y, z)
+        u, v = point(b, y+width, z), point(a, y+width, z)
         wire = BRepBuilderAPI_MakeWire()
         for start, tangent, tip, end in ((p, q, x+length, u), (u, v, x, p)):
             wire.Add(BRepBuilderAPI_MakeEdge(start, tangent).Edge())
-            arc = GC_MakeArcOfCircle(tangent, gp_Pnt(tip, y+radius, z), end)
+            arc = GC_MakeArcOfCircle(tangent, point(tip, y+radius, z), end)
             wire.Add(BRepBuilderAPI_MakeEdge(arc.Value()).Edge())
         face = BRepBuilderAPI_MakeFace(wire.Wire(), True).Face()
         return _single(BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height)).Shape())
@@ -288,30 +296,37 @@ def _along(point, direction, distance):
 
 def _check_channel(faces, plan, solid, *, native):
     ends = [face for face in faces if face["type"] == "slot_end"]
-    tools = [op for op in plan["ops"] if op["shape"] == "round_channel"]
+    tools = [op for op in plan["ops"] if op["shape"] in ("round_channel", "vertical_channel")]
     _require(len(ends) == 2*len(tools), "Unexpected or missing half-cylinder.")
     if not tools:
         return
     tool, = tools
     x, y, z = tool["origin"]
     length, width, height = tool["size"]
+    vertical = tool["shape"] == "vertical_channel"
+    if vertical:
+        x, y, length, width = y, x, width, length
+
+    def world(a, b, c):
+        return (b, a, c) if vertical else (a, b, c)
+
     r, depth = width/2, height-1
     y += r
     mid = z+depth/2
     classifier = BRepClass3d_SolidClassifier(solid)
 
     def sample(u, v, w, state):
-        classifier.Perform(gp_Pnt(u, v, w), 1e-7)
+        classifier.Perform(gp_Pnt(*world(u, v, w)), 1e-7)
         _require(classifier.State() == state, "Round channel wall or floor differs.")
 
-    for sign, face in zip((-1, 1), sorted(ends, key=lambda f: f["center"][0])):
+    for sign, face in zip((-1, 1), sorted(ends, key=lambda f: f["center"][int(vertical)])):
         tip = x if sign < 0 else x+length
         center = tip-sign*r
         _require((not native or face.get("op") == tool["id"]) and face["inward"]
                  and abs(face["axis"][2]) >= 1-1e-9
                  and abs(face["radius"]-r) < _BOUND_TOL and abs(face["depth"]-depth) < _BOUND_TOL
-                 and math.dist(face["center"], (center, y, mid)) < _BOUND_TOL
-                 and math.dist(face["tip"], (tip, y, mid)) < _BOUND_TOL,
+                 and math.dist(face["center"], world(center, y, mid)) < _BOUND_TOL
+                 and math.dist(face["tip"], world(tip, y, mid)) < _BOUND_TOL,
                  "Round channel end differs from its design.")
         sample(tip-sign*.02, y, mid, TopAbs_OUT)
         sample(tip+sign*.02, y, mid, TopAbs_IN)

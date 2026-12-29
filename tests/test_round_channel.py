@@ -38,7 +38,7 @@ class RoundChannel(unittest.TestCase):
         self.assertEqual(h.History.unpack(b.pack()).move(1).current, self.curved)
         with TemporaryDirectory() as root:
             store = h.Checkpoints(Path(root))
-            prior = store.latest.with_name(store.latest.name.replace("features.v12.", "features.v11."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v13.", "features.v11."))
             prior.write_bytes(a.pack())
             self.assertEqual(store.read(), (None, False))
             store.update(b)

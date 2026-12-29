@@ -15,6 +15,8 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--vertical", action="store_true")
+sessions.add_argument("--resume-vertical", action="store_true")
 sessions.add_argument("--round", action="store_true", help="Round channel")
 sessions.add_argument("--resume-round", action="store_true", help="Resume round channel in a fresh process")
 sessions.add_argument("--cable", action="store_true", help="Cable box")
@@ -44,8 +46,8 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round:
-    out.mkdir(parents=True, exist_ok=args.resume_round)
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical:
+    out.mkdir(parents=True, exist_ok=args.resume_round or args.resume_vertical)
 elif args.tray:
     out.mkdir(parents=True)
     (out / "tray.json").write_bytes(args.tray.read_bytes())
@@ -207,7 +209,7 @@ def backup_session(paths):
 
 
 def round_session(resume):
-    assert state_file.name.startswith("features.v12.")
+    assert state_file.name.startswith("features.v13.")
 
     def edit(action, keep=True):
         select(0)
@@ -216,7 +218,30 @@ def round_session(resume):
         def drive():
             box = app.activeModalWidget()
             try:
-                if action == "pitch":
+                if action == "side":
+                    QTest.keyClick(box.axis, Qt.Key_End)
+                    assert not box.apply.isEnabled()
+                    QTest.keyClick(box.datum, Qt.Key_Down)
+                    type_into(box.fields["channel.width"], "8")
+                    type_into(box.fields["channel.depth"], "5")
+                elif action == "grow":
+                    type_into(box.table.cellWidget(1, 0), "E2 = 216")
+                elif action in ("slide", "misplace"):
+                    assert box.datum.currentText().startswith("E2 ")
+                    if action == "slide":
+                        for key, bad, good in (("offset", "78", "22"), ("center_y", "90", "108"),
+                                               ("length", "8", "64"), ("width", "64", "10"),
+                                               ("depth", "24", "6")):
+                            field = box.fields["channel."+key]
+                            type_into(field, bad)
+                            assert not box.apply.isEnabled(), box.notice.text()
+                            type_into(field, good)
+                        assert "X=194" in box.notice.text(), box.notice.text()
+                        if keep:
+                            assert box.grab().save(str(out / "vertical.png"))
+                    else:
+                        type_into(box.fields["channel.offset"], "19")
+                elif action == "pitch":
                     type_into(box.table.cellWidget(1, 0), "R - L = 76")
                 elif action == "round":
                     assert box.ends.currentData() == "square"
@@ -250,13 +275,49 @@ def round_session(resume):
                 box.reject()
 
         QTimer.singleShot(140, drive)
-        click(editor.ports_button if action == "pitch" else editor.route_button)
+        click(editor.dimension_button if action == "grow" else
+              editor.ports_button if action == "pitch" else editor.route_button)
         if failed:
             raise failed[0]
         wait(lambda: not editor.pending)
         assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
         click(editor.commit if keep else editor.cancel)
 
+    if args.vertical:
+        command(editor.tools["cable"])
+        file_action("save", "base.json")
+        original = (out / "base.json").read_bytes()
+        edit("side")
+        file_action("zip", "side.zip")
+        command(editor.tools["undo"])
+        assert editor.history_hint.text().startswith("v13")
+        assert editor.timeline.current == History.unpack(original).current
+        command(editor.tools["redo"])
+        edit("grow")
+        before, recovery = editor.timeline.pack(), state_file.read_bytes()
+        edit("slide", False)
+        assert editor.timeline.pack() == before and state_file.read_bytes() == recovery
+        edit("slide")
+        file_action("save", "vertical.json")
+        file_action("zip", "vertical.zip")
+        edit("misplace")
+        file_action("zip", "displaced.zip")
+        command(editor.tools["undo"])
+        command(editor.tools["undo"])
+        file_action("save", "pending.json")
+        assert (out / "base.json").read_bytes() == original
+        print("PASS vertical edit", flush=True)
+        return
+    if args.resume_vertical:
+        assert editor.timeline.pack() == state_file.read_bytes() == (out / "pending.json").read_bytes()
+        command(editor.tools["redo"])
+        assert editor.timeline.current == History.unpack((out / "vertical.json").read_bytes()).current
+        file_action("save", "recovered.json")
+        file_action("load", "vertical.json")
+        file_action("zip", "replay.zip")
+        assert (out / "replay.zip").read_bytes() == (out / "vertical.zip").read_bytes()
+        print("PASS vertical replay", flush=True)
+        return
     if resume:
         assert editor.timeline.pack() == state_file.read_bytes() == (out / "round-pending.json").read_bytes()
         command(editor.tools["redo"])
@@ -397,7 +458,7 @@ def routing_session():
     (out / "cable.json").write_bytes(original)
     file_action("load", "cable.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v12.")
+    assert state_file.name.startswith("features.v13.")
 
     def edit(action, keep=True):
         select(0)
@@ -513,7 +574,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v12.")
+    assert state_file.name.startswith("features.v13.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -626,7 +687,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v12.")
+    assert state_file.name.startswith("features.v13.")
 
     def edit(action):
         select(0)
@@ -1032,7 +1093,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v12.")
+    assert state_file.name.startswith("features.v13.")
 
     def sketch(action):
         select(0)
@@ -1788,9 +1849,9 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round:
-        if args.round or args.resume_round:
-            round_session(args.resume_round)
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical:
+        if args.round or args.resume_round or args.vertical or args.resume_vertical:
+            round_session(args.resume_round or args.resume_vertical)
         elif args.cable:
             if args.copy_set:
                 backup_session(args.copy_set)

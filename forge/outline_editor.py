@@ -37,7 +37,7 @@ class Plan(QWidget):
             if box.candidate:
                 for op in box.candidate["plan"]["ops"][1:]:
                     x, y = op["origin"][:2]
-                    if op["shape"] in ("box", "round_channel"):
+                    if op["shape"] in ("box", "round_channel", "vertical_channel"):
                         a, b = op["size"][:2]
                         p.save()
                         if op["id"] in box.candidate.get("routing", {}).get("xyz_lwd_mm", {}):
@@ -46,8 +46,9 @@ class Plan(QWidget):
                         elif "ports" in box.candidate:
                             p.setBrush(QColor("#a3cde6"))
                         rect = QRectF(project(x, y+b), project(x+a, y))
-                        if op["shape"] == "round_channel":
-                            p.drawRoundedRect(rect, rect.height()/2, rect.height()/2)
+                        if op["shape"] in ("round_channel", "vertical_channel"):
+                            radius = min(rect.height(), rect.width())/2
+                            p.drawRoundedRect(rect, radius, radius)
                         else:
                             p.drawRect(rect)
                         p.restore()

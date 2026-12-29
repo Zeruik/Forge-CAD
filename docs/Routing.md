@@ -8,9 +8,9 @@ RC11 桌面理线板示例使用合成尺寸。矩形窗贯穿全板，橙色盲
 
 ## Round ends · 圆端盲槽（开发分支）
 
-This development build adds a single horizontal blind channel with semicircular ends. The published RC11 supports square ends only. Keep v8–v11 originals. Use a fresh JSON name for v12 and close the other editor first. Recovery uses a separate v12 slot. RC11 rejects a v12 history even when only redo contains the rounded cut. Switching back to square ends changes the active design only. A geometry ZIP does not preserve undo history.
+This development build adds a single horizontal blind channel with semicircular ends. The published RC11 supports square ends only. Keep v8–v11 originals. Use a fresh JSON name for v12 and close the other editor first. The previous horizontal-only build used a separate v12 slot. RC11 rejects a v12 history even when only redo contains the rounded cut. Switching back to square ends changes the active design only. A geometry ZIP does not preserve undo history.
 
-开发分支支持一条水平、平底、两端为半圆的盲槽。已发行 RC11 仅支持方端。关闭另一编辑器，保留 v8 至 v11 原件，v12 请另存完整 JSON。恢复槽独立。即使只有重做分支含圆端，RC11 仍拒绝整份 v12 历史。切回方端只改变当前设计。几何 ZIP 不保留撤销记录。
+开发分支支持一条水平、平底、两端为半圆的盲槽。已发行 RC11 仅支持方端。关闭另一编辑器，保留 v8 至 v11 原件，v12 请另存完整 JSON。此前仅支持水平槽的开发版使用 v12 恢复槽。即使只有重做分支含圆端，RC11 仍拒绝整份 v12 历史。切回方端只改变当前设计。几何 ZIP 不保留撤销记录。
 
 ![Round channel on the desktop tray, Qt offscreen / 桌面收纳盒圆端槽，Qt 离屏](images/round-channel.png)
 
@@ -100,3 +100,30 @@ The routing request replaces the entire set. Copy the current plan's revision an
 Keep v9 and v10 originals. Save v11 separately even after undo because redo may contain routing. The v11 recovery slot is separate. ZIP contains only the active design. RC10 cannot open v10 or v11. These are fixed semantic roles on a dimensioned orthogonal plate. In RC11, rounded slots, arbitrary face naming, general sketch solving and structural validation are outside this workflow.
 
 保留 v9、v10 原件。撤销后仍可能含 v11 重做记录，务必另存完整 JSON。v11 使用独立恢复槽。ZIP 只含当前设计。RC10 无法打开 v10、v11。这里只支持标注尺寸的正交板上固定角色的组合，RC11 未实现圆端槽、任意实体面持久命名、通用草图求解或结构验证。
+
+## Vertical pencil recess · 竖向笔槽（开发分支）
+
+![Vertical channel with E2 selected, Qt offscreen / 竖槽选中 E2，Qt 离屏](images/vertical-channel.png)
+
+Open the cable box, select its outline and edit cable routing. Choose **Vertical · round**, then select E2 at X 200. Set inward distance 20, centre Y 106, total length 60, width 8 and depth 5 mm. Preview and commit. Change the sketch rule to `E2 = 216`. The centre moves from X 180 to 196 while Y stays fixed. Try offset 78 to see the right port conflict. Change to 22, Y 108, length 64, width 10 and depth 6. Cancel the solid preview to keep the previous state, or commit to obtain the illustrated result.
+
+打开理线盒，选中轮廓，进入理线开口。选择**竖直 · 圆端**，选 X 为 200 的 E2。内偏至轴线 20，中心 Y 106，总长 60，宽 8，深 5 mm。预览并确认。草图改为 `E2 = 216` 后，中心 X 从 180 跟到 196，Y 不变。试填偏距 78 可看到右圆冲突。改为偏距 22、Y 108、长 64、宽 10、深 6。取消实体预览会保留原状态，确认则得到图中结果。
+
+```sh
+python -m forge features outline examples/cable-box.features.json --routing examples/cable-box.vertical.json -o side.json
+python -m forge features plan side.json
+python -m forge features build side.json -o side.zip
+python -m forge features check side.zip --against side.json
+```
+
+The [request](../examples/cable-box.vertical.json) produces the first step. Use the current plan revision and its vertical edge reference for each new request. One channel replaces the previous channel. The two placement inputs are inward X distance and absolute Y. The axis is fixed to 90°, and radius is half the width. Together with tip-to-tip length, width and depth this fully defines the recess. Allow at least 1 mm for straight span, floor, wall gaps and both projected end margins. An upward edge offsets left, a downward edge right. The stored reference includes the profile and directed endpoints. A split follows only the explicitly retained segment. A missing or too-short segment blocks the change. Reselect before merging away a reference. The reference defines a coordinate, without promising continuous material between the edge and slot.
+
+[请求文件](../examples/cable-box.vertical.json)生成第一步。再编辑须使用当前修订和对应竖边引用。仅有一条槽，新方向替换原槽。位置由向内的 X 距离和绝对 Y 决定，方向固定 90°，半径为宽度的一半。给出两端总长、宽和深后无剩余自由度。直段、底厚、周围间隙和两端在基准边投影内的余量均至少 1 mm。上行边向左偏，下行边向右偏。保存轮廓和有向端点，拆分仅继承明确保留段。段消失或过短时拒绝修改，合并前请先重选。基准只定义坐标，不保证槽与基准之间全为实体。
+
+The final two cap centres are (194, 81) and (194, 135), R5, floor Z18. The separate STL reader checks both rims, tangents, depth, ports, cuts and volume. A 3 mm translation has the same volume. STEP readback shares OCCT. This is a constrained orthogonal feature, without free rotation, arbitrary face naming or physical validation.
+
+最终端心 (194, 81) 和 (194, 135)，R5，底 Z18。独立 STL 读取器检查上下弧、切线、深度、双圆、开口和体积。平移 3 mm 的错件体积相同。STEP 回读共用 OCCT。本功能限正交方向，不提供任意旋转、通用实体面命名或实物验证。
+
+Keep separate full JSON originals for v8 through v12. This editor uses its own v13 recovery slot. Save a new JSON even after opening a copy. Undo retains redo and cannot downgrade a v13 history for v12 or RC11. Geometry exports omit history.
+
+v8 到 v12 各自保留完整 JSON 原件。本编辑器使用独立 v13 恢复槽。打开副本后仍需另存新 JSON。撤销保留重做记录，不能将 v13 历史降级给 v12 或 RC11。几何导出不含历史。

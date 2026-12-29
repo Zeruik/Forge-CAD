@@ -1,10 +1,13 @@
 """Two optional box cuts driven by semantic circle roles on a dimensioned plate."""
+from copy import deepcopy
 import math
 
 from . import catalog, features as f, outline
 
 FORMAT = "forge.routing/1"
 ROUND = "forge.routing/2"
+VERTICAL = "forge.routing/3"
+SIDE = {"offset": "20", "center_y": "106", "length": "60", "width": "8", "depth": "5"}
 DEFAULT = {"window": {"length": "34", "width": "12", "drop": "27"},
            "channel": {"extension": "10", "width": "6", "rise": "23", "depth": "3"}}
 
@@ -14,8 +17,8 @@ def require(ok, en, zh, field=None):
         raise catalog.DesignError(en, zh, field)
 
 
-def dimensions(role, raw):
-    require(type(raw) is dict and raw.keys() == DEFAULT[role].keys(),
+def dimensions(role, raw, vertical=False):
+    require(type(raw) is dict and raw.keys() == (SIDE if vertical else DEFAULT[role]).keys(),
             f"{role} · supply exactly the driving dimensions.",
             f"{role} · 请仅提供完整驱动尺寸。")
     result = {}
@@ -33,8 +36,9 @@ def dimensions(role, raw):
 def compile_layout(doc):
     source = doc.copy()
     graph = source.pop("routing", None)
-    rounded = doc.get("format") == f.V12
-    require(type(graph) is dict and graph.get("format") == (ROUND if rounded else FORMAT)
+    vertical = doc.get("format") == f.V13
+    rounded = vertical or doc.get("format") == f.V12
+    require(type(graph) is dict and graph.get("format") == (VERTICAL if vertical else ROUND if rounded else FORMAT)
             and (not rounded or "channel" in graph)
             and set() < graph.keys()-{"format"} <= DEFAULT.keys() and "ports" in source,
             "Window or channel requires both ports.", "矩形窗或盲槽必须引用双圆。")
@@ -50,14 +54,22 @@ def compile_layout(doc):
     for role in DEFAULT:
         if role not in graph:
             continue
-        saved[role] = graph[role].copy() if type(graph[role]) is dict else None
+        saved[role] = deepcopy(graph[role]) if type(graph[role]) is dict else None
         curved = rounded and role == "channel"
         raw = saved[role]
         if curved:
             require(raw is not None and raw.get("ends") == "round",
-                    "v12 requires round ends.", "v12 必须明确指定圆端。")
+                    "Specify round ends.", "必须明确指定圆端。")
             raw = {k: v for k, v in raw.items() if k != "ends"}
-        d = dimensions(role, raw)
+        side = curved and vertical
+        if side:
+            require(raw.pop("axis", None) == "vertical", "Select vertical.", "请选择竖向。")
+            link = raw.pop("datum", None)
+            i = outline.stop_index(points, link, design["features"][0]["id"])
+            a, b = points[i:i+2]
+            require(a[0] == b[0] and link["id"] == datum_id(link["profile"]),
+                    "Reselect a vertical channel edge.", "请重新选择竖向槽基准边。")
+        d = dimensions(role, raw, side)
         through = role == "window"
         width = d["width"]
         if through:
@@ -66,19 +78,32 @@ def compile_layout(doc):
             x, y = (left+right-length)/2, y0-d["drop"]-width/2
         else:
             key, en, zh = "tie_channel", "Blind channel", "平底盲槽"
-            length, depth = right-left+2*d["extension"], d["depth"]
-            x, y = left-d["extension"], y0+d["rise"]-width/2
+            depth = d["depth"]
+            if side:
+                length = d["length"]
+                x = a[0] + (-1 if b[1] > a[1] else 1)*d["offset"] - width/2
+                y = d["center_y"] - length/2
+                low, high = sorted((a[1], b[1]))
+                require(low+1 <= y+1e-9 and y+length <= high-1+1e-9,
+                        f"E{i+1} · keep both tips 1 mm inside the selected segment. Reselect or shorten.",
+                        f"E{i+1} · 两端须在所选边段内各留 1 mm。请重选或缩短。", "channel.center_y")
+            else:
+                length = right-left+2*d["extension"]
+                x, y = left-d["extension"], y0+d["rise"]-width/2
             require(h-depth >= 1-1e-9, "channel.depth · leave at least 1 mm of floor.",
                     "channel.depth · 槽底至少保留 1 mm。", "channel.depth")
             require(length > width, "Channel length must exceed width.", "槽长必须大于槽宽。")
         require(key not in ref["owners"] and all(it["id"] != key for it in design["features"]),
                 key+" · reserved identifier.", key+" · 标识已占用。")
-        # A round slot is the radius-neighbourhood of a horizontal segment.
+        # A round slot is the radius-neighbourhood of an axial segment.
         radius = width/2 if curved else 0
         if curved:
             en, zh = "Round-ended blind channel", "圆端盲槽"
             require(length-width >= 1, "channel.width · keep a straight span of at least 1 mm.",
                     "channel.width · 须保留至少 1 mm 直段。", "channel.width")
+            span = length-width
+            if side:
+                length, width = width, length
         region = f.Region(x+radius, y+radius, length-2*radius, width-2*radius, h-depth)
         outline.require_room(points, key, region.x, region.y, radius, region.length, region.width)
 
@@ -99,9 +124,9 @@ def compile_layout(doc):
         plan["checks"].append({"en": en+" · web ≥ 1 mm", "zh": zh+" · 余量 ≥ 1 mm"})
         footprint, perimeter = length*width, 2*(length+width)
         if curved:
-            plan["ops"][-1]["shape"] = "round_channel"
-            footprint = (length-width)*width + math.pi*radius**2
-            perimeter = 2*(length-width) + math.tau*radius
+            plan["ops"][-1]["shape"] = "vertical_channel" if side else "round_channel"
+            footprint = span*2*radius + math.pi*radius**2
+            perimeter = 2*span + math.tau*radius
         v, removed = plan["volume"], footprint*depth
         center = [x+length/2, y+width/2, h-depth/2]
         ref["centroid"] = [(v*c-removed*a)/(v-removed) for c, a in zip(ref["centroid"], center)]
@@ -113,6 +138,10 @@ def compile_layout(doc):
     f._check(len(data) <= f.DESIGN_LIMIT-256, "limit", "document")
     spec.update(fingerprint=f.sha(data), routing={**saved, "xyz_lwd_mm": cuts})
     return spec
+
+
+def datum_id(profile):
+    return "stop:"+f.sha(f.encode(["tie_channel", profile]))[:32]
 
 
 def apply(doc, request):
@@ -129,14 +158,27 @@ def apply(doc, request):
         groups = {k: request[k] for k in DEFAULT if k in request}
         channel = groups.get("channel")
         rounded = False
-        if type(channel) is dict and ("ends" in channel or doc["format"] == f.V12):
+        if type(channel) is dict and ("ends" in channel or doc["format"] in (f.V12, f.V13)):
             require(channel.get("ends") in ("round", "square"),
                     "Choose round or square ends explicitly.", "请明确选择圆端或方端。")
             rounded = channel["ends"] == "round"
             if not rounded:
                 groups["channel"] = {k: v for k, v in channel.items() if k != "ends"}
-        result.update(format=f.V12 if rounded else f.V11,
-                      routing={"format": ROUND if rounded else FORMAT, **groups})
+        if rounded and channel.get("axis") == "vertical":
+            edge = next((e for e in outline.edge_table(spec)
+                         if e["axis"] == "X" and e["ref"] == channel.get("edge")), None)
+            require(edge is not None and "datum" not in channel,
+                    "Select a vertical edge of this revision.", "请选择当前修订的竖直边。")
+            profile = result["features"][0]["id"]
+            values = channel.copy()
+            del values["edge"]
+            values["datum"] = dict(id=datum_id(profile), profile=profile,
+                                   start=edge["start"], end=edge["end"])
+            groups["channel"] = values
+            result.update(format=f.V13, routing={"format": VERTICAL, **groups})
+        else:
+            result.update(format=f.V12 if rounded else f.V11,
+                          routing={"format": ROUND if rounded else FORMAT, **groups})
     return f.compile_design(result)["design"]
 
 
@@ -144,6 +186,9 @@ def verify_channel_stl(spec, stl):
     """Read the two actual slot rims in a Forge binary STL, without loading OCCT."""
     import struct
     x, y, floor, length, width, depth = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
+    vertical = spec["design"]["format"] == f.V13
+    if vertical:
+        x, y, length, width = y, x, width, length
     r = width/2
     left, right, cy, top = x+r, x+length-r, y+r, floor+depth
     # Up to 600 mm in binary32. Filter out other cuts using the 1 mm web.
@@ -156,6 +201,8 @@ def verify_channel_stl(spec, stl):
         i, j, k = c
         volumes.append(a[0]*(v*k-w*j)+a[1]*(w*i-u*k)+a[2]*(u*j-v*i))
         for p, q in ((a, b), (b, c), (c, a)):
+            if vertical:
+                p, q = (p[1], p[0], p[2]), (q[1], q[0], q[2])
             px, py, pz = p
             dx = max(left-px, px-right, 0)
             if abs(math.hypot(dx, py-cy)-r) <= tol and min(abs(pz-floor), abs(pz-top)) <= tol:

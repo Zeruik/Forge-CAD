@@ -146,6 +146,10 @@ def apply(doc, rules):
             stop = result[name]
             i = outline.stop_index(points, stop, profile["id"])
             stop.update(start=new[i][:], end=new[i+1][:])
+    if result["format"] == features.V13:
+        datum = result["routing"]["channel"]["datum"]
+        i = outline.stop_index(points, datum, profile["id"])
+        datum.update(start=new[i][:], end=new[i+1][:])
     profile.update(points=new, source="manual")
     result.update(format=result["format"] if "routing" in result else features.V10 if "ports" in result else features.V9,
                   sketch=dict(format=FORMAT, directions=directions(points), rules=rules))

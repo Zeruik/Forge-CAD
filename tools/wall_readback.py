@@ -77,6 +77,29 @@ def slot_walls(edges, left, right, y, radius, floor, top):
             assert ((left, v, z), (right, v, z)) in edges, ("tangent", v, z)
 
 
+def vertical_slots(folder):
+    # Independent drawing. Transpose only for the rim walk, never for signed volume.
+    for name, span, x, low, high, radius, floor in (
+            ("side", 200, 180, 80, 132, 4, 19),
+            ("vertical", 216, 194, 81, 135, 5, 18),
+            ("displaced", 216, 197, 81, 135, 5, 18)):
+        volume = span*150*24 - 184*56*20 - 34*12*24 - 225*math.pi*24
+        volume -= ((high-low)*2*radius + math.pi*radius**2)*(24-floor)
+        edges = measure(folder, name, (span, 150, 24),
+                        [(span/2-30, 104, 12, 24), (span/2+30, 104, 9, 24)], volume, 15)
+        check_cuts(edges, [(8, 8, 4, 184, 56), (span/2-17, 71, 0, 34, 12)], 24)
+        swapped = {((b, a, c), (e, d, f)) for (a, b, c), (d, e, f) in edges}
+        slot_walls(swapped, low, high, x, radius, floor, 24)
+        if name == "displaced":
+            try:
+                slot_walls(swapped, low, high, 194, radius, floor, 24)
+            except AssertionError as err:
+                assert err.args == (("arc", 81, 194, 5, 18),)
+                print("Rejected shifted vertical slot")
+            else:
+                raise AssertionError("Accepted displaced vertical slot")
+
+
 def slots(folder):
     # Drawing in millimetres. No receipt, feature graph, mesh ordering or CAD bindings.
     for name, pitch, left, right, y, r, floor in (
@@ -312,6 +335,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--vertical"]:
+        vertical_slots(root)
+        sys.exit(0)
     if sys.argv[2:] == ["--round"]:
         slots(root)
         sys.exit(0)
