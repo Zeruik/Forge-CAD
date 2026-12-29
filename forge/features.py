@@ -19,7 +19,8 @@ V2 = "forge.features/2"
 V3 = "forge.features/3"
 V4 = "forge.features/4"
 V5 = "forge.features/5"
-VERSIONS = (FORMAT, V2, V3, V4, V5)
+V6 = "forge.features/6"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6)
 TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
@@ -106,12 +107,12 @@ def _fields(doc):
         _check(type(value) is dict, "length", path)
         if value in ({"layout": "symmetric"}, {"layout": "center"}):
             if value["layout"] == "center":
-                _check(doc["format"] in (V3, V4, V5), "center", path)
+                _check(doc["format"] in (V3, V4, V5, V6), "center", path)
             local[field] = value.copy()
             solved[field] = {**value, "source": "constraint"}
         elif value.keys() == {"layout", "offset", "owner", "target"}:
             n = value["offset"]
-            _check(doc["format"] in (V4, V5) and value["layout"] in SIDES
+            _check(doc["format"] in (V4, V5, V6) and value["layout"] in SIDES
                    and _identifier(value["owner"]) and _identifier(value["target"])
                    and type(n) in (int, float) and 0 < n <= 600, "datum", path)
             local[field] = {**value, "offset": float(n)}
@@ -160,6 +161,8 @@ def slope_margins(length, width, trims, x, y):
 
 
 def _plan(features, solved):
+    from . import outline
+    loop = None
     trims = None
     dedicated = set()
 
@@ -231,7 +234,13 @@ def _plan(features, solved):
             operations.append(operation)
             owners[operation["id"]] = key
 
-        if op == "taper":
+        if op == "outline":
+            _check(index == 0, "order", path, key)
+            exact("points")
+            length, width, face_area, xy, perimeter = outline.analyze(f["points"])
+            loop = [list(map(float, p)) for p in f["points"]]
+            sketch = (key, 0.0, 0.0, length, width)
+        elif op == "taper":
             _check(index == 0, "order", path, key)
             exact("length", "width", *TRIMS)
             length, width = read("length"), read("width")
@@ -269,7 +278,12 @@ def _plan(features, solved):
                 terms.append((length * width * height, (length/2, width/2, height/2)))
                 area = 2 * (length * width + (length + width) * height)
                 base = catalog._box(key, "Extrusion", "拉伸", (0, 0, 0), (length, width, height))
-                if trims:
+                if loop:
+                    base.update(shape="outline", points=loop)
+                    terms[-1] = (face_area*height, (*xy, height/2))
+                    area = 2*face_area + perimeter*height
+                    checks.append({"en": "Simple orthogonal extrusion", "zh": "正交闭合轮廓拉伸"})
+                elif trims:
                     base.update(shape="taper", setbacks=trims)
                     a, b, c, d = trims
                     for dx, dy, cy in ((a, b, b/3), (c, d, width-d/3)):
@@ -287,6 +301,8 @@ def _plan(features, solved):
             depth = stock.height - floor
             wall = min(stock.margin(x, y), stock.margin(x + length, y + width))
             _check(min(wall, floor, depth) >= WEB - _EPS, "wall", path, key, body)
+            if loop:
+                wall = min(wall, outline.require_room(loop, key, x, y, length=length, width=width))
             check_slopes(x+length, y, 0, path, key)
             check_slopes(x+length, y+width, 0, path, key)
             for other, region in pockets.items():
@@ -344,6 +360,8 @@ def _plan(features, solved):
                         axis = "x" if x + radius + WEB > host.x + host.length + _EPS else "y"
                         raise Conflict("edge", path, tag, target, pitch=limits.get(axis))
                     if target == body:
+                        if loop:
+                            outline.require_room(loop, tag, x, y, radius)
                         check_slopes(x, y, radius, path, tag)
                         for other, region in pockets.items():
                             _check(region.distance(x, y) - radius >= WEB - _EPS,
@@ -382,7 +400,8 @@ def compile_design(doc):
            and doc["format"] in VERSIONS and doc["unit"] == "mm", "schema", "document")
     features = doc["features"]
     _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
-    _check(isinstance(features[0], dict) and (features[0].get("type") == "taper") == (doc["format"] == V5),
+    _check(isinstance(features[0], dict) and (features[0].get("type") == "taper") == (doc["format"] == V5)
+           and (features[0].get("type") == "outline") == (doc["format"] == V6),
            "version", "features[0].type")
     fields, solved, driver = _fields(doc)
     plan, reference = _plan(features, solved)
@@ -391,6 +410,8 @@ def compile_design(doc):
     if version == FORMAT and any("layout" in value for value in fields.values()):
         version = V2
     design = {"format": version, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
+    if version == V6:
+        design["features"][0]["points"] = [p[:] for p in plan["ops"][0]["points"]]
     if driver:
         design["driver"] = driver
     data = encode(design)
@@ -519,11 +540,13 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4, V5):
+    if spec["design"]["format"] not in (V3, V4, V5, V6):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] in (V4, V5):
+    if spec["design"]["format"] in (V4, V5, V6):
+        if spec["design"]["format"] == V6:
+            result["outline_mm"] = spec["plan"]["ops"][0]["points"]
         if spec["design"]["format"] == V5:
             result["setbacks_mm"] = dict(zip(TRIMS, spec["plan"]["ops"][0]["setbacks"]))
         result["wall_offsets"] = {k: v for k, v in solved.items() if v.get("layout") in SIDES}

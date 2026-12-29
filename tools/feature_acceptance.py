@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--outline", action="store_true", help="Two-access fixture")
 sessions.add_argument("--taper", action="store_true", help="Six-sided locating cradle")
 sessions.add_argument("--link-test", action="store_true", help="Run the five-hole alignment plate")
 sessions.add_argument("--diameters", action="store_true", help="Run the two-compartment organizer")
@@ -31,7 +32,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -175,6 +176,92 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def outline_session():
+    from forge.outline_editor import OutlineDialog
+
+    original = (Path(__file__).resolve().parents[1] / "examples/clearance.features.json").read_bytes()
+    (out / "clearance.json").write_bytes(original)
+    file_action("load", "clearance.json")
+    start = editor.timeline
+    before = state_file.read_bytes()
+
+    def sketch(row, add, invalid, valid, action):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                assert isinstance(box, OutlineDialog)
+                item = box.edges.item(row)
+                box.edges.scrollToItem(item)
+                QTest.mouseClick(box.edges.viewport(), Qt.LeftButton, Qt.NoModifier,
+                                 box.edges.visualItemRect(item).center())
+                if add:
+                    click(box.add)
+                type_into(box.offset, invalid)
+                print("OUTLINE", box.notice.text(), flush=True)
+                assert not box.apply.isEnabled() and box.errors
+                if row == 2:
+                    assert "cut3" in box.notice.text() and box.errors == (4,)
+                elif add:
+                    assert len(box.errors) == 2
+                else:
+                    box.edges.setCurrentRow(0)
+                    assert not box.apply.isEnabled()
+                    box.edges.setCurrentRow(row)
+                    assert box.offset.text() == invalid
+                type_into(box.offset, valid)
+                assert box.apply.isEnabled(), box.notice.text()
+                if action == "cancel":
+                    click(box.remove)
+                    assert len(box.points) == 4
+                    click(box.cancel)
+                else:
+                    if row == 1:
+                        assert box.grab().save(str(out / "outline.png"))
+                    click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(120, drive)
+        click(editor.outline_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        if action != "cancel":
+            assert editor.preview, editor.notice.text()
+            click(editor.commit if action == "keep" else editor.cancel)
+
+    for action in ("cancel", "discard", "keep"):
+        sketch(2, True, "52", "5.4 cm", action)
+        if action != "keep":
+            assert editor.timeline == start and state_file.read_bytes() == before
+    file_action("save", "top.json")
+    file_action("zip", "top.zip")
+    first = editor.timeline
+    sketch(1, True, "95", "110", "keep")
+    second = editor.timeline
+    file_action("save", "side.json")
+    file_action("zip", "side.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == first.current
+    file_action("save", "redo-outline.json")
+    file_action("load", "redo-outline.json")
+    command(editor.tools["redo"])
+    assert second == editor.timeline == History.unpack(state_file.read_bytes())
+    file_action("save", "again.json")
+    file_action("load", "side.json")
+    sketch(3, False, "bad", "118", "keep")
+    file_action("save", "access.json")
+    file_action("load", "access.json")
+    file_action("zip", "access.zip")
+    assert (out / "clearance.json").read_bytes() == original
+    assert editor.timeline == History.unpack(state_file.read_bytes())
+    print("PASS outline", flush=True)
 
 
 def taper_session():
@@ -748,8 +835,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper:
-        if args.taper:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline:
+        if args.outline:
+            outline_session()
+        elif args.taper:
             taper_session()
         elif args.link_test:
             link_session()
@@ -1188,6 +1277,7 @@ try:
     diameter_session()
     link_session()
     taper_session()
+    outline_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

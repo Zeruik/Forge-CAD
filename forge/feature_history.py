@@ -10,7 +10,8 @@ V2 = "forge.feature-history/2"
 V3 = "forge.feature-history/3"
 V4 = "forge.feature-history/4"
 V5 = "forge.feature-history/5"
-VERSIONS = (FORMAT, V2, V3, V4, V5)
+V6 = "forge.feature-history/6"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -21,6 +22,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V6 in versions:
+        return V6
     if features.V5 in versions:
         return V5
     if features.V4 in versions:
@@ -90,12 +93,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] != features.V5:
+            if result["format"] not in (features.V5, features.V6):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -131,6 +134,8 @@ def taper(doc, values):
     """Change the base sketch only. Existing cuts, datums and IDs stay attached."""
     result = features.compile_design(doc)["design"]
     item = result["features"][0]
+    if item["type"] == "outline":
+        reject("Keep the orthogonal sketch.", "请保留正交轮廓。")
     if len(values) != 4:
         reject("Enter four setbacks.", "请填写四个退距。")
     if item["type"] == "taper":
@@ -148,12 +153,29 @@ def taper(doc, values):
     return features.compile_design(result)["design"]
 
 
-def save_taper(source, out, values):
+def set_outline(doc, points):
+    result = features.compile_design(doc)["design"]
+    item = result["features"][0]
+    if item["type"] == "rectangle":
+        dims = {item["length"], item["width"]}
+        if (len(dims) < 2 or any("driver" in result["fields"][k] for k in dims)
+                or any(f.get(k) in dims for f in result["features"][1:] for k in DIMENSIONS)):
+            reject("Keep shared or driven dimensions. Start with independent sides.",
+                   "长宽有共享或驱动关系，请使用独立尺寸。")
+    elif item["type"] != "outline":
+        reject("Start from a rectangle or orthogonal loop.", "请从矩形或正交轮廓开始。")
+    result["format"] = features.V6
+    result["features"][0] = dict(id=item["id"], type="outline", source="manual", points=points)
+    prune(result)
+    return features.compile_design(result)["design"]
+
+
+def save_sketch(source, out, values, transform=taper):
     from .jobs import Runner
     if out.suffix.lower() != ".json" or out.exists() or out.is_symlink():
         reject("Use a new JSON filename.", "请使用新的 JSON 文件名。")
     previous = History.unpack(read_limited(source, LIMIT))
-    current = previous.change(taper(previous.current, values))
+    current = previous.change(transform(previous.current, values))
     data = current.pack()
     if History.unpack(data) != current:
         reject("Invalid history.", "历史校验失败。")
@@ -245,7 +267,7 @@ def fit_pocket(doc, target, dimensions, *, far_edges=frozenset()):
 def suggested_cut(doc, target, array):
     """Start inside the selected region in absolute sketch coordinates."""
     for op in features.compile_design(doc)["plan"]["ops"]:
-        if op["id"] == target and op["shape"] in ("box", "taper"):
+        if op["id"] == target and op["shape"] in ("box", "taper", "outline"):
             x, y, _ = op["origin"]
             w, h, _ = op["size"]
             if array:
@@ -425,9 +447,9 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] == features.V5:
+        if self.current["format"] in (features.V5, features.V6):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
-                   "旧格式无法表达双斜边轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
+                   "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
         snapshot["format"] = features.FORMAT
         for key, field in snapshot["fields"].items():
@@ -472,7 +494,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v5.{__version__}"
+        prefix = f"features.v6.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

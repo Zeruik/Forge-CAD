@@ -14,7 +14,8 @@ from .projects import atomic_write, read_limited
 from .viewport import Viewport
 from .widgets import button, clear, editable, label, panel, scroll
 
-NAMES = {"taper": ("Tapered sketch", "双斜边草图"), "rectangle": ("Sketch", "草图"), "extrude": ("Extrude", "拉伸"),
+NAMES = {"outline": ("Orthogonal sketch", "正交草图"),
+         "taper": ("Tapered sketch", "双斜边草图"), "rectangle": ("Sketch", "草图"), "extrude": ("Extrude", "拉伸"),
          "pocket": ("Pocket", "凹腔"), "hole": ("Hole", "孔"), "array": ("Array", "孔阵列")}
 FIELDS = {"lower_x": "右下水平退距", "lower_y": "右下垂直退距", "upper_x": "右上水平退距",
           "upper_y": "右上垂直退距", "driver": "间接驱动", "length": "长度", "width": "宽度", "height": "高度", "inset": "内缩", "floor": "底厚",
@@ -32,7 +33,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
-        self.taper_button = None
+        self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.timer = QTimer(self)
@@ -149,6 +150,8 @@ class Editor(QDialog):
             control.setEnabled(bool(valid and clean))
         self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
                                     and self.selected()["type"] in ("pocket", "hole", "array")))
+        if self.outline_button is not None:
+            self.outline_button.setEnabled(clean)
         if self.taper_button is not None:
             self.taper_button.setEnabled(clean)
         if self.release is not None:
@@ -288,6 +291,9 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if candidate["format"] == features.V6 and self.tree.currentRow() == 0:
+            n = len(candidate["features"][0]["points"])-1
+            return self.t(f"{n} edges · save full v6 JSON", f"{n} 条边 · 请另存完整 v6 JSON")
         if candidate["format"] == features.V5 and self.tree.currentRow() == 0:
             op = features.compile_design(candidate)["plan"]["ops"][0]
             a, b, c, d = op["setbacks"]
@@ -380,7 +386,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] != features.V5)
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -415,7 +421,7 @@ class Editor(QDialog):
     def highlight(self, doc, key):
         items = doc["features"]
         for i, f in enumerate(items):
-            if f["id"] == key and f["type"] in ("rectangle", "taper"):
+            if f["id"] == key and f["type"] in ("rectangle", "taper", "outline"):
                 key = items[i+1]["id"]
                 break
         owners = features.compile_design(doc)["reference"]["owners"]
@@ -439,7 +445,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
-        self.taper_button = None
+        self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.follow = None
@@ -483,6 +489,10 @@ class Editor(QDialog):
         if item["type"] == "array":
             self.array_counts = (item["columns"], item["rows"])
             self.count_controls(self.array_counts)
+        if index == 0 and item["type"] in ("rectangle", "outline"):
+            self.outline_button = button("outline", self.t("Edit orthogonal sketch", "编辑正交草图"),
+                                         callback=self.edit_outline, role="line")
+            self.form.addWidget(self.outline_button)
         if index == 0 and item["type"] == "rectangle":
             self.taper_button = button("taper", self.t("Trim right corners", "设置右侧双斜边"),
                                        callback=self.begin_taper, role="line")
@@ -593,9 +603,9 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] == features.V5 and item["type"] in ("hole", "array"):
-            self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Slopes are checked separately.",
-                                             "边距以外接矩形为基准，斜边余量另行校验。"), "hint", wrap=True))
+        if doc["format"] in (features.V5, features.V6) and item["type"] in ("hole", "array"):
+            self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
+                                             "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":
             self.form.addWidget(label(self.t(
                 "Center follows the host on that axis. Save history separately. Use an RC3 copy for older builds.",
@@ -689,6 +699,15 @@ class Editor(QDialog):
             if field.text() == original:
                 self.inputs[key] = (field, str(value))
                 field.setText(str(value))
+
+    def edit_outline(self):
+        from .outline_editor import OutlineDialog
+        box = OutlineDialog(self, self.timeline.current)
+        if box.exec() and box.candidate:
+            try:
+                self.start(self.timeline.change(box.candidate["design"]), "preview", self.selected()["id"])
+            except catalog.DesignError as exc:
+                self.error(exc)
 
     def begin_taper(self):
         self.empty()

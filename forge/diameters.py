@@ -31,7 +31,7 @@ def members(doc, key):
 def _bounds(spec, keys):
     """Maximum diameter for fixed centers and hosts, considering every linked bore."""
     boxes = {op["id"]: features.Region(*op["origin"][:2], *op["size"][:2], 0)
-             for op in spec["plan"]["ops"] if op["shape"] in ("box", "taper")}
+             for op in spec["plan"]["ops"] if op["shape"] in ("box", "taper", "outline")}
     body = next(iter(boxes))
     ref = spec["reference"]
     active = {tag for tag, owner in ref["owners"].items() if owner in keys}
@@ -44,6 +44,10 @@ def _bounds(spec, keys):
         options.append((2*(boxes[host].margin(x, y)-features.WEB), f"{tag} / {host}"))
         if host == body:
             base = spec["plan"]["ops"][0]
+            if base["shape"] == "outline":
+                from .outline import clearance
+                gap, edge = clearance(base["points"], x, y)
+                options.append((2*(gap-features.WEB), f"{tag} / E{edge+1}"))
             if base["shape"] == "taper":
                 for side, margin in features.slope_margins(*base["size"][:2], base["setbacks"], x, y):
                     options.append((2*(margin-features.WEB), f"{tag} / {side}"))

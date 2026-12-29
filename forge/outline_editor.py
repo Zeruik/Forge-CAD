@@ -1,0 +1,196 @@
+"""Edit absolute edge coordinates on a single orthogonal sketch."""
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QPushButton, QVBoxLayout, QWidget)
+
+from . import catalog, features, feature_history as history
+from .widgets import editable
+
+
+class Plan(QWidget):
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.dialog = dialog
+        self.setMinimumSize(340, 290)
+
+    def paintEvent(self, event):
+        box = self.dialog
+        pts = box.points
+        xs, ys = zip(*pts)
+        scale = min((self.width()-80)/max(1, max(xs)-min(xs)),
+                    (self.height()-80)/max(1, max(ys)-min(ys)))
+
+        def project(x, y):
+            return QPointF(self.width()/2+(x-(max(xs)+min(xs))/2)*scale,
+                           self.height()/2-(y-(max(ys)+min(ys))/2)*scale)
+
+        with QPainter(self) as p:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.fillRect(self.rect(), QColor("#edf3f6"))
+            poly = [project(*pt) for pt in pts]
+            p.setBrush(QColor("#d2e6ea"))
+            p.setPen(Qt.NoPen)
+            p.drawPolygon(QPolygonF(poly))
+            p.setPen(QPen(QColor("#71949c"), 1.5))
+            p.setBrush(QColor("#ffffff"))
+            if box.candidate:
+                for op in box.candidate["plan"]["ops"][1:]:
+                    x, y = op["origin"][:2]
+                    if op["shape"] == "box":
+                        a, b = op["size"][:2]
+                        p.drawRect(QRectF(project(x, y+b), project(x+a, y)))
+                    else:
+                        radius = op["radius"]*scale
+                        p.drawEllipse(project(x, y), radius, radius)
+            self.lines = list(zip(poly, poly[1:]+poly[:1]))
+            for i, (u, v) in enumerate(self.lines):
+                active = i == box.edges.currentRow()
+                color = "#bb3028" if i in box.errors else "#00766e" if active else "#243e54"
+                p.setPen(QPen(QColor(color), 4 if active or i in box.errors else 2))
+                p.drawLine(u, v)
+                d = v-u
+                mid = (u+v)/2 + QPointF(d.y(), -d.x()) * (-17/max(1, d.manhattanLength()))
+                tag = f"E{i+1}"
+                p.setPen(QColor(color))
+                p.drawText(mid+QPointF(-p.fontMetrics().horizontalAdvance(tag)/2, 5), tag)
+
+    def mousePressEvent(self, event):
+        x, y = event.position().x(), event.position().y()
+
+        def distance(pair):
+            a, b = pair
+            return (max(0, min(a.x(), b.x())-x, x-max(a.x(), b.x())) +
+                    max(0, min(a.y(), b.y())-y, y-max(a.y(), b.y())))
+
+        gap, i = min((distance(pair), i) for i, pair in enumerate(self.lines))
+        if gap <= 12:
+            self.dialog.edges.setCurrentRow(i)
+
+
+class OutlineDialog(QDialog):
+    def __init__(self, parent, doc):
+        super().__init__(parent)
+        t = parent.t
+        self.t, self.doc = t, doc
+        self.setWindowTitle(t("Orthogonal sketch", "正交草图"))
+        self.resize(860, 520)
+        row = QHBoxLayout(self)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        row.addLayout(left, 3)
+        row.addLayout(right, 2)
+        self.canvas = Plan(self)
+        left.addWidget(self.canvas, 1)
+        self.notice = QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.setMinimumHeight(62)
+        left.addWidget(self.notice)
+        hint = QLabel(t("Pick an edge. Set its absolute X or Y. Wall offsets use the bounding box.",
+                        "点选边，输入绝对 X 或 Y。孔位边距以外接矩形为准。"))
+        hint.setWordWrap(True)
+        right.addWidget(hint)
+        self.edges = QListWidget()
+        self.edges.currentRowChanged.connect(self.select)
+        right.addWidget(self.edges)
+        self.offset = QLineEdit()
+        self.offset.setMaxLength(64)
+        self.offset.textChanged.connect(self.move_side)
+        right.addWidget(self.offset)
+
+        def action(en, zh, callback):
+            b = QPushButton(t(en, zh))
+            b.setAutoDefault(False)
+            b.clicked.connect(callback)
+            right.addWidget(b)
+            return b
+
+        self.add = action("Insert notch", "插入凹口", self.insert)
+        self.remove = action("Remove at notch floor", "按底边移除凹口", self.erase)
+        action("Reset sketch", "还原草图", self.reset)
+        self.apply = action("Preview solid", "预览实体", self.accept)
+        self.cancel = action("Cancel", "取消", self.reject)
+        self.reset()
+
+    def reset(self):
+        op = features.compile_design(self.doc)["plan"]["ops"][0]
+        x, y = op["size"][:2]
+        self.points = op["points"][:-1] if "points" in op else [[0, 0], [x, 0], [x, y], [0, y]]
+        self.refresh(0)
+
+    def caption(self, i):
+        axis = self.axes[i]
+        return f"E{i+1}    {'XY'[axis]} = {editable(self.points[i][axis])} mm"
+
+    def refresh(self, index):
+        self.invalid = {}
+        self.axes = [int(a[1] == b[1]) for a, b in zip(self.points, self.points[1:]+self.points[:1])]
+        self.edges.clear()
+        self.edges.addItems([self.caption(i) for i in range(len(self.points))])
+        self.edges.setCurrentRow(index)
+
+    def select(self, index):
+        if index < 0:
+            return
+        self.offset.blockSignals(True)
+        self.offset.setText(self.invalid[index][0] if index in self.invalid else editable(self.points[index][self.axes[index]]))
+        self.offset.blockSignals(False)
+        self.review()
+
+    def move_side(self, text):
+        i = self.edges.currentRow()
+        try:
+            value = catalog.length_mm(text)
+            if not 0 <= value <= 600:
+                raise catalog.DesignError("Use 0–600 mm.", "范围为 0 至 600 mm。")
+        except catalog.DesignError as exc:
+            self.invalid[i] = (text, exc)
+            self.edges.item(i).setText(f"E{i+1}   ·   ?")
+            self.review()
+            return
+        self.invalid.pop(i, None)
+        axis = self.axes[i]
+        self.points[i][axis] = self.points[(i+1) % len(self.points)][axis] = value
+        self.edges.item(i).setText(self.caption(i))
+        self.review()
+
+    def insert(self):
+        i = self.edges.currentRow()
+        a, b = self.points[i], self.points[(i+1) % len(self.points)]
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        span = abs(dx)+abs(dy)
+        u, v = [[x if x == y else round(x+(y-x)*k/3, 6) for x, y in zip(a, b)] for k in (1, 2)]
+
+        def inward(pt):
+            return [pt[0]-12*(dy/span), pt[1]+12*(dx/span)]
+
+        self.points[i+1:i+1] = [u, inward(u), inward(v), v]
+        self.refresh(i+2)
+
+    def erase(self):
+        i = self.edges.currentRow()
+        del self.points[i-1:i+3]
+        self.refresh(i-2)
+
+    def review(self):
+        self.candidate, self.errors = None, ()
+        i = self.edges.currentRow()
+        pts = self.points
+        try:
+            if self.invalid:
+                from .outline import OutlineError
+                error = next(iter(self.invalid.values()))[1]
+                raise OutlineError(error.en, error.zh, *self.invalid)
+            doc = history.set_outline(self.doc, pts+pts[:1])
+            self.candidate = features.compile_design(doc)
+            x, y, _ = self.candidate["plan"]["ops"][0]["size"]
+            note = self.t("Closed · 1 mm clearance checked", "轮廓闭合 · 已检查 1 mm 余量")
+            self.notice.setText(f"{note}   ·   {len(pts)} E   ·   {x:g} × {y:g} mm")
+        except catalog.DesignError as exc:
+            self.errors = getattr(exc, "edges", (i,))
+            self.notice.setText(self.t(exc.en, exc.zh))
+        self.apply.setEnabled(bool(self.candidate and self.candidate["design"] != self.doc))
+        self.add.setEnabled(bool(self.candidate and len(pts) <= 16 and
+                                 abs(pts[i][1-self.axes[i]]-pts[(i+1)%len(pts)][1-self.axes[i]]) >= 3))
+        axis = self.axes[i]
+        self.remove.setEnabled(not self.invalid and 2 <= i < len(pts)-2 and pts[i-2][axis] == pts[i+2][axis])
+        self.canvas.update()

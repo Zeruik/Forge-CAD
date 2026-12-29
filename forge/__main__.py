@@ -41,7 +41,7 @@ def main(argv=None):
     from . import graph_cli
     graph_cli.register(commands)
     features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
-    features.add_argument("action", choices=["plan", "build", "check", "taper", "diameter", "rc2-copy", "rc3-copy"],
+    features.add_argument("action", choices=["plan", "build", "check", "outline", "taper", "diameter", "rc2-copy", "rc3-copy"],
                           help="compatibility copies freeze unsupported constraints and omit history")
     features.add_argument("file", type=Path)
     binding = features.add_mutually_exclusive_group()
@@ -54,6 +54,7 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--loop", type=Path, help="outline: closed CCW orthogonal XY list in mm (JSON)")
     binding.add_argument("--setbacks", nargs=4, metavar=("LOWER_X", "LOWER_Y", "UPPER_X", "UPPER_Y"),
                          help="taper: cut the two right corners of the base sketch, save a new history")
     binding.add_argument("--inspect-link", nargs=2, metavar=("ID", "WITH"),
@@ -75,11 +76,22 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.loop or args.action == "outline":
+                if not args.loop or args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --loop LOOP.json -o NEW.json")
+                from .feature_history import save_sketch, set_outline
+                from .features import decode
+                loop = decode(read_limited(args.loop, 8192), 8192)
+                if set(loop) != {"points_mm"}:
+                    parser.error("Expected {points_mm: [[x,y], ...]} with explicit closure")
+                points = loop["points_mm"]
+                _print(save_sketch(args.file, args.out, points, set_outline))
+                return 0
             if args.setbacks or args.action == "taper":
                 if not args.setbacks or args.action != "taper" or not args.out:
                     parser.error("Use features taper with --setbacks LX LY UX UY -o NEW.json")
-                from .feature_history import save_taper
-                _print(save_taper(args.file, args.out, args.setbacks))
+                from .feature_history import save_sketch
+                _print(save_sketch(args.file, args.out, args.setbacks))
                 return 0
             if args.inspect_link:
                 if args.action != "diameter" or args.out:

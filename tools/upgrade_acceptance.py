@@ -109,6 +109,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS outline" in output, "Installed orthogonal sketch")
             require(b"PASS taper" in output, "Installed tapered profile")
             require(b"PASS link preflight" in output, "Installed joint edit")
             require(b"PASS shared diameters" in output, "Installed linked diameters")
@@ -118,6 +119,14 @@ def exercise(out, cache, fetch):
                     "Export changed after history replay")
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    source = bundle / "examples/clearance.features.json"
+    for stage in ("top", "side"):
+        target = guide / (stage + "-cli.json")
+        run("outline " + stage, *cli, "features", "outline", source, "--loop",
+            bundle / ("examples/clearance." + stage + ".json"), "-o", target)
+        require(target.read_bytes() == (guide / (stage + ".json")).read_bytes(), "Sketch history mismatch")
+        source = target
+    run("check outline", *cli, "features", "check", guide / "access.zip", "--against", guide / "access.json")
     saddle = bundle / "examples/saddle.features.json"
     run("invalid taper", *cli, "features", "taper", saddle, "--setbacks", "42", "30", "26", "26",
         "-o", guide / "invalid.json", expected=2)
@@ -161,7 +170,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

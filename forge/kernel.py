@@ -85,6 +85,14 @@ def _validate(plan):
         _require(_vector(op.get("origin")), "Invalid feature origin.")
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
+        elif op.get("shape") == "outline":
+            from .outline import analyze
+            _require(i == 0 and _vector(op.get("size"), lower=1), "Invalid extrusion.")
+            try:
+                bounds = analyze(op.get("points"))[:2]
+            except ValueError as exc:
+                raise KernelError(str(exc)) from exc
+            _require(bounds == tuple(op["size"][:2]), "Outline dimensions mismatch.")
         elif op.get("shape") == "taper":
             _require(i == 0 and _vector(op.get("size"), lower=1)
                      and _vector(op.get("setbacks"), 4, lower=1), "Invalid tapered profile.")
@@ -121,12 +129,16 @@ def _primitive(op):
     origin = gp_Pnt(*op["origin"])
     if op["shape"] == "box":
         return BRepPrimAPI_MakeBox(origin, *op["size"]).Solid()
-    if op["shape"] == "taper":
+    if op["shape"] in ("taper", "outline"):
         x, y, z = op["origin"]
         length, width, height = op["size"]
-        a, b, c, d = op["setbacks"]
+        if op["shape"] == "outline":
+            vertices = op["points"][:-1]
+        else:
+            a, b, c, d = op["setbacks"]
+            vertices = ((0, 0), (length-a, 0), (length, b), (length, width-d), (length-c, width), (0, width))
         wire = BRepBuilderAPI_MakePolygon()
-        for u, v in ((0, 0), (length-a, 0), (length, b), (length, width-d), (length-c, width), (0, width)):
+        for u, v in vertices:
             wire.Add(gp_Pnt(x+u, y+v, z))
         wire.Close()
         face = BRepBuilderAPI_MakeFace(wire.Wire(), True).Face()

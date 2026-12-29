@@ -3,6 +3,28 @@
 Forge 0.2.0rc7. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc7。0.1.0 安装包不包含此编辑器。
 
+## Two-access fixture · 双向让位夹具（开发分支 / after RC7）
+
+Open [clearance.features.json](../examples/clearance.features.json) in the feature editor. Select **outline → Edit orthogonal sketch**. Pick E3, insert a notch and enter `5.4 cm` on its floor. At 52 mm the edge touches bore cut3. At 53 mm exactly 1 mm remains. Preview the solid and commit. Reopen the sketch, insert a notch on E2 and set its floor to X = 110 mm. At X = 95 mm the notches intersect. Cancel the sketch or discard the solid preview to keep the last committed state. Save the full JSON, reopen and move E4 to 118 mm to narrow the side opening.
+
+在组合特征中打开[夹具](../examples/clearance.features.json)，选择 **outline → 编辑正交草图**。选 E3，插入凹口，把底边设为 `5.4 cm`。52 mm 会碰到 cut3，53 mm 恰好留出 1 mm。预览实体并确认。再次编辑，在 E2 插入凹口，把底边设为 X = 110 mm。若改成 95 mm，两凹口会相交。取消草图或放弃实体预览可保留已提交状态。另存完整 JSON，重开后把 E4 移到 118 mm 可缩小侧面开口。
+
+![Qt offscreen · two access cuts · 双向让位草图离屏实测](images/outline.png)
+
+```sh
+python -m forge features outline examples/clearance.features.json --loop examples/clearance.top.json -o top.json
+python -m forge features outline top.json --loop examples/clearance.side.json -o side.json
+python -m forge features build side.json -o side.zip
+python -m forge features check side.zip --against side.json
+```
+
+- One counterclockwise outer loop. In `points_mm` repeat the first XY pair at the end. Alternate horizontal and vertical segments, 4–20 total. Coordinates are 0–600 mm with both minima zero and spans ≥8 mm. Keep each edge, gap between non-neighbors and web around cuts ≥1 mm. No curves, diagonal segments, internal loops or general constraint solving.
+- 单个逆时针外环，`points_mm` 末尾重复首点。4–20 条水平、垂直边交替。坐标 0–600 mm，两轴最小值均为零，跨度均至少 8 mm。边长、非邻边间距、切除余量均至少 1 mm。不支持曲线、斜线、内环或通用约束求解。
+- Each edit sets an absolute X or Y, moving both endpoints. The desktop inserts a 12 mm deep notch in the middle third. Use the CLI for other valid loops. Edge numbers follow traversal order and can change after insertion. Hole offsets follow the bounding rectangle. Shared or driven rectangle sizes block conversion.
+- 每条边用绝对 X 或 Y 同时移动两端。界面在边的中间三分之一插入深 12 mm 的凹口，其他合法轮廓可用命令行输入。边号按遍历顺序排列，插入后会变化。孔边距以外接矩形为准。长宽共享或受驱动的矩形不能转换。
+- Save full v6 history separately, even after undo with redo pending. RC7 cannot read v6. Keep original RC7 and v5 files. Recovery uses a new v6 slot per app version. No older-format snapshot for an active orthogonal sketch. STEP/STL and ZIP omit edit history.
+- 含 v6 的历史请完整另存，即使已撤销到旧形状。RC7 无法读取 v6。保留 RC7 和 v5 原件，恢复文件使用按应用版本隔离的 v6 位置。当前正交草图无法导出旧版兼容副本。STEP、STL 和 ZIP 均不含编辑历史。
+
 ## Six-sided locating plate · 双斜边定位板（开发分支 / after RC7）
 
 Open the [rectangular starting plate](../examples/saddle.features.json) in Feature editor. Select **outline → Trim right corners**. Enter the lower X and Y setbacks, then the upper X and Y setbacks. X runs left from the right edge. Y runs inward from the bottom or top. The four dimensions describe a convex six-sided base extruded along Z. Each setback and each remaining straight edge must be at least 1 mm.

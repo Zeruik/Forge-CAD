@@ -36,6 +36,20 @@ def measure(folder, name, bounds, circles, expected, tolerance):
     return edges
 
 
+def orthogonal(folder):
+    holes = [(25, 25, 3, 7), (25, 61, 3, 7), (72, 48, 4, 12), (124, 70, 4, 12)]
+    for name, right in (("top", 144), ("side", 110), ("access", 118)):
+        notch = [] if right == 144 else [(144, 30), (right, 30), (right, 60), (144, 60)]
+        boundary = [(0, 0), (144, 0)] + notch + [(144, 90), (96, 90), (96, 54), (48, 54), (48, 90), (0, 90)]
+        expected = 12*(144*90 - 48*36 - 30*(144-right)) - 30*66*5 - math.pi*510
+        edges = measure(folder, name, (144, 90, 12), holes, expected, 2)
+        for poly, floor in ((boundary, 0), ([(10, 12), (40, 12), (40, 78), (10, 78)], 7)):
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                assert ((*a, floor), (*a, 12)) in edges
+                for z in (floor, 12):
+                    assert ((*a, z), (*b, z)) in edges
+
+
 def saddle(folder):
     # Independent fixture dimensions. Confirm both boundary wires and vertical
     # edges so a different polygon with the same volume cannot pass.
@@ -74,6 +88,8 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--outline" in sys.argv[2:]:
+        orthogonal(root)
     if "--taper" in sys.argv[2:]:
         saddle(root)
     if "--organizer" in sys.argv[2:]:
