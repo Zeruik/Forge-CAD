@@ -17,15 +17,16 @@ from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepGProp import BRepGProp
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
 from OCP.BRepTools import BRepTools
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Message import Message, Message_Fail
@@ -84,6 +85,12 @@ def _validate(plan):
         _require(_vector(op.get("origin")), "Invalid feature origin.")
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
+        elif op.get("shape") == "taper":
+            _require(i == 0 and _vector(op.get("size"), lower=1)
+                     and _vector(op.get("setbacks"), 4, lower=1), "Invalid tapered profile.")
+            a, b, c, d = op["setbacks"]
+            length, width, _ = op["size"]
+            _require(length-max(a, c) >= 1 and width-b-d >= 1, "Collapsed profile.")
         elif op.get("shape") == "cylinder":
             axis = op.get("axis")
             _require(_vector(axis) and math.isclose(math.hypot(*axis), 1.0, abs_tol=1e-8)
@@ -114,6 +121,16 @@ def _primitive(op):
     origin = gp_Pnt(*op["origin"])
     if op["shape"] == "box":
         return BRepPrimAPI_MakeBox(origin, *op["size"]).Solid()
+    if op["shape"] == "taper":
+        x, y, z = op["origin"]
+        length, width, height = op["size"]
+        a, b, c, d = op["setbacks"]
+        wire = BRepBuilderAPI_MakePolygon()
+        for u, v in ((0, 0), (length-a, 0), (length, b), (length, width-d), (length-c, width), (0, width)):
+            wire.Add(gp_Pnt(x+u, y+v, z))
+        wire.Close()
+        face = BRepBuilderAPI_MakeFace(wire.Wire(), True).Face()
+        return _single(BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, height)).Shape())
     axes = gp_Ax2(origin, gp_Dir(*op["axis"]))
     return BRepPrimAPI_MakeCylinder(axes, op["radius"], op["length"]).Solid()
 

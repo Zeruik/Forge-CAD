@@ -1,6 +1,6 @@
 """Transactions for the feature editor. History contains data, never meshes."""
 from dataclasses import dataclass
-from . import catalog, features, graph
+from . import catalog, features, graph, __version__
 from .projects import atomic_write, decode, encode, read_limited, sha
 
 LIMIT = 320 * 1024
@@ -9,9 +9,10 @@ FORMAT = "forge.feature-history/1"
 V2 = "forge.feature-history/2"
 V3 = "forge.feature-history/3"
 V4 = "forge.feature-history/4"
-VERSIONS = (FORMAT, V2, V3, V4)
+V5 = "forge.feature-history/5"
+VERSIONS = (FORMAT, V2, V3, V4, V5)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
-              "diameter", "pitch_x", "pitch_y")
+              "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
 
 def reject(en, zh):
@@ -20,6 +21,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V5 in versions:
+        return V5
     if features.V4 in versions:
         return V4
     return V3 if features.V3 in versions else V2 if features.V2 in versions else FORMAT
@@ -87,11 +90,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            result["format"] = features.V4
+            if result["format"] != features.V5:
+                result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] != features.V4:
+            if value == "=center" and result["format"] not in (features.V4, features.V5):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -121,6 +125,42 @@ def edit(doc, values, *, resize=None):
                 item[prop] = name
         prune(result)
     return features.compile_design(result)["design"]
+
+
+def taper(doc, values):
+    """Change the base sketch only. Existing cuts, datums and IDs stay attached."""
+    result = features.compile_design(doc)["design"]
+    item = result["features"][0]
+    if len(values) != 4:
+        reject("Enter four setbacks.", "请填写四个退距。")
+    if item["type"] == "taper":
+        return edit(result, {item[k]: v for k, v in zip(features.TRIMS, values)})
+    result["format"] = features.V5
+    item.update(type="taper", source="manual")
+    for prop, value in zip(features.TRIMS, values):
+        name = prop
+        for suffix in range(len(result["fields"]) + 1):
+            if name not in result["fields"]:
+                break
+            name = f"{prop}_{suffix}"
+        item[prop] = name
+        result["fields"][name] = dict(mm=catalog.length_mm(value, name), source="manual")
+    return features.compile_design(result)["design"]
+
+
+def save_taper(source, out, values):
+    from .jobs import Runner
+    if out.suffix.lower() != ".json" or out.exists() or out.is_symlink():
+        reject("Use a new JSON filename.", "请使用新的 JSON 文件名。")
+    previous = History.unpack(read_limited(source, LIMIT))
+    current = previous.change(taper(previous.current, values))
+    data = current.pack()
+    if History.unpack(data) != current:
+        reject("Invalid history.", "历史校验失败。")
+    with Runner() as runner:
+        proof = features.receipt(current.current, runner.build(current.current))
+    atomic_write(out, data)
+    return {"revision": current.cursor + 1, "receipt": proof}
 
 
 def center_hole(doc, target):
@@ -205,7 +245,7 @@ def fit_pocket(doc, target, dimensions, *, far_edges=frozenset()):
 def suggested_cut(doc, target, array):
     """Start inside the selected region in absolute sketch coordinates."""
     for op in features.compile_design(doc)["plan"]["ops"]:
-        if op["id"] == target and op["shape"] == "box":
+        if op["id"] == target and op["shape"] in ("box", "taper"):
             x, y, _ = op["origin"]
             w, h, _ = op["size"]
             if array:
@@ -385,6 +425,9 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
+        if self.current["format"] == features.V5:
+            reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
+                   "旧格式无法表达双斜边轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
         snapshot["format"] = features.FORMAT
         for key, field in snapshot["fields"].items():
@@ -429,8 +472,9 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        self.latest = root / "features.v4.current.json"
-        self.previous = root / "features.v4.previous.json"
+        prefix = f"features.v5.{__version__}"
+        self.latest = root / f"{prefix}.current.json"
+        self.previous = root / f"{prefix}.previous.json"
 
     def read(self):
         damaged = False

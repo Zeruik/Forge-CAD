@@ -109,6 +109,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS taper" in output, "Installed tapered profile")
             require(b"PASS link preflight" in output, "Installed joint edit")
             require(b"PASS shared diameters" in output, "Installed linked diameters")
             require(b"PASS wall bindings" in output, "Installed wall constraints")
@@ -117,6 +118,15 @@ def exercise(out, cache, fetch):
                     "Export changed after history replay")
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    saddle = bundle / "examples/saddle.features.json"
+    run("invalid taper", *cli, "features", "taper", saddle, "--setbacks", "42", "30", "26", "26",
+        "-o", guide / "invalid.json", expected=2)
+    require(not (guide / "invalid.json").exists(), "Invalid taper saved")
+    run("taper extrusion", *cli, "features", "taper", saddle, "--setbacks", "32", "24", "20", "30",
+        "-o", guide / "first-cli.json")
+    require((guide / "first-cli.json").read_bytes() == (guide / "first.json").read_bytes(),
+            "Taper history mismatch")
+    run("check taper export", *cli, "features", "check", guide / "grown.zip")
     sample = bundle / "examples/organizer.features.json"
     require(json.loads(sample.read_bytes()) == json.loads((guide / "organizer.json").read_bytes()),
             "Installed organizer must match the GUI fixture")
@@ -151,7 +161,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

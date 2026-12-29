@@ -3,6 +3,29 @@
 Forge 0.2.0rc7. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc7。0.1.0 安装包不包含此编辑器。
 
+## Six-sided locating plate · 双斜边定位板（开发分支 / after RC7）
+
+Open the [rectangular starting plate](../examples/saddle.features.json) in Feature editor. Select **outline → Trim right corners**. Enter the lower X and Y setbacks, then the upper X and Y setbacks. X runs left from the right edge. Y runs inward from the bottom or top. The four dimensions describe a convex six-sided base extruded along Z. Each setback and each remaining straight edge must be at least 1 mm.
+
+Try **42, 30, 26, 26 mm**. The lower slope crosses hole cut3. The editor marks the affected hole on the last confirmed model. Change the dimensions to **32, 24, 20, 30 mm**, rebuild and confirm. Save a new JSON. Undo, save again, reopen and redo. Edit the setbacks to **38, 26, 26, 26 mm**, then change length and width to **156 × 92 mm**. The two right-hand holes move to (136, 20) and (136, 72) mm. The pocket stays at its original location. Wall offsets refer to the bounding rectangle. Clearance to each slope is checked separately using perpendicular distance.
+
+打开[矩形起始板](../examples/saddle.features.json)，在组合特征中选择 **outline → 设置右侧双斜边**。依次填写右下和右上的水平、垂直退距。X 从右边向左，Y 从下边或上边向内。四个尺寸定义凸六边形底面，沿 Z 轴拉伸。各退距和剩余直边均至少为 1 mm。
+
+先试 **42、30、26、26 mm**。下斜边会切入 cut3，界面在上次确认的模型上标出该孔。改为 **32、24、20、30 mm**，重建确认后另存 JSON。撤销后再保存，重开并重做。把四个退距改为 **38、26、26、26 mm**，再将长宽调整为 **156 × 92 mm**。右侧两孔移至 (136, 20) 和 (136, 72) mm，凹腔位置不变。边距以外接矩形为基准，另按垂距检查孔和凹腔到两条斜边的余量。
+
+![Qt offscreen · Four-hole locating plate with adjustable setbacks / 双斜边定位板](images/taper.png)
+
+```sh
+python -m forge features taper examples/saddle.features.json --setbacks 32 24 20 30 -o first.json
+python -m forge features taper first.json --setbacks 38 26 26 26 -o trimmed.json
+python -m forge features build trimmed.json -o trimmed.zip
+python -m forge features check trimmed.zip
+```
+
+Keep the original JSON. Any history containing this profile, even in redo, requires v5. RC7 rejects it. The editor refuses to flatten a tapered profile to an old rectangle. STEP and STL preserve the active shape without its editable history. This development build uses separate versioned v5 feature checkpoints. Open a saved JSON to migrate from v4. After recovery, save a full copy before switching documents. This constrained sketch supports only two right-side slopes. The clearances are geometric checks only.
+
+保留原 JSON。即使仅重做历史中含此轮廓，整份历史仍需 v5，RC7 会拒绝。编辑器拒绝将双斜边误存为旧版矩形。STEP 和 STL 只传递当前形状，不含编辑历史。开发版组合特征恢复文件按版本单独保存，从 v4 迁移时请主动打开原先另存的 JSON，恢复后先备份完整历史再切换文档。当前支持右侧两条斜边，余量检查仅针对几何。
+
 **RC6 → RC7 → RC6.** Save full JSON history under a new name before switching. Close the other editor. Separate installation folders can share the same v4 recovery slot under one profile. Open a copy. RC6 reads the shared fields but lacks group controls and conflict previews. Editing one diameter there may resize other features. Roll back with the original RC6 backup. An RC3 copy freezes wall and center positions and omits history. Shared diameter fields remain shared. ZIP stores only one revision.
 
 **切换 RC6 与 RC7 前**，另存完整 JSON 历史并关闭另一编辑器。即使分目录安装，同一用户配置仍可能共用 v4 恢复位置。请在副本中编辑。RC6 能读取共用尺寸字段，但没有孔径组控件和联动预判，修改一个直径可能影响其他特征。回退请用原 RC6 备份。RC3 副本冻结边距和居中坐标，不含历史，共用孔径仍联动。ZIP 只保留当前版本。

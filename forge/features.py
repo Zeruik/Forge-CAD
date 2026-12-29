@@ -18,17 +18,25 @@ FORMAT = "forge.features/1"
 V2 = "forge.features/2"
 V3 = "forge.features/3"
 V4 = "forge.features/4"
-VERSIONS = (FORMAT, V2, V3, V4)
+V5 = "forge.features/5"
+VERSIONS = (FORMAT, V2, V3, V4, V5)
+TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
 _LOCAL = ("manual", "rules", "import")
 SIDES = ("left", "right", "bottom", "top")
 _FAULTS = {
+    "trim_ref": ("Use a separate local dimension for each setback.",
+                 "各退距必须使用独立的局部尺寸字段。"),
+    "trim": ("Keep each setback and each remaining straight edge at least 1 mm.",
+             "每个退距及剩余直边都必须至少为 1 mm。"),
+    "slope": ("Too close to the sloping edge. Reduce the setbacks or move the feature inward.",
+              "斜边余量不足。请减小退距或将特征向内移动。"),
     "datum": ("Check wall, host ID and hole group. Use one dedicated X or Y field.",
               "请核对边、宿主和孔组标识。每个轴必须使用独立坐标。"),
     "edge_pitch": ("A last-hole offset needs an independent pitch. Freeze equal margins first.",
                    "末孔边距需要独立孔距，请先冻结等边距。"),
-    "schema": ("Expected a feature document in mm (v1–4).", "需要完整的毫米特征文档（版本 1 至 4）。"),
+    "schema": ("Expected a feature document in mm (v1–5).", "需要完整的毫米特征文档（版本 1 至 5）。"),
     "version": ("Unsupported feature version. Open with the originating version and export a compatible copy.",
                 "不支持该特征版本。请用原版本打开并导出兼容副本。"),
     "limit": ("Feature document or count exceeds its limit.", "文档大小或特征数量超限。"),
@@ -98,12 +106,12 @@ def _fields(doc):
         _check(type(value) is dict, "length", path)
         if value in ({"layout": "symmetric"}, {"layout": "center"}):
             if value["layout"] == "center":
-                _check(doc["format"] in (V3, V4), "center", path)
+                _check(doc["format"] in (V3, V4, V5), "center", path)
             local[field] = value.copy()
             solved[field] = {**value, "source": "constraint"}
         elif value.keys() == {"layout", "offset", "owner", "target"}:
             n = value["offset"]
-            _check(doc["format"] == V4 and value["layout"] in SIDES
+            _check(doc["format"] in (V4, V5) and value["layout"] in SIDES
                    and _identifier(value["owner"]) and _identifier(value["target"])
                    and type(n) in (int, float) and 0 < n <= 600, "datum", path)
             local[field] = {**value, "offset": float(n)}
@@ -144,7 +152,25 @@ class Region(NamedTuple):
         return math.hypot(dx, dy)
 
 
+def slope_margins(length, width, trims, x, y):
+    """Signed perpendicular distances to the two half planes, positive inside."""
+    a, b, c, d = trims
+    return (("lower", ((length-x)*b + y*a - a*b) / math.hypot(a, b)),
+            ("upper", ((length-x)*d + (width-y)*c - c*d) / math.hypot(c, d)))
+
+
 def _plan(features, solved):
+    trims = None
+    dedicated = set()
+
+    def check_slopes(x, y, radius, path, tag):
+        if trims is None:
+            return
+        for side, distance in slope_margins(stock.length, stock.width, trims, x, y):
+            if distance - radius < WEB - _EPS:
+                gap = f"{distance-radius:.8g} mm < {WEB:g} mm"
+                raise Conflict("slope", path, tag, side + "_x", side + "_y", gap)
+
     ids, used = set(), set()
     operations, checks, terms = [], [], []
     pockets, bores, owners = {}, {}, {}
@@ -164,6 +190,11 @@ def _plan(features, solved):
             ref = f.get(prop)
             _check(_identifier(ref) and ref in solved, "ref", path + "." + prop, key)
             value = solved[ref]
+            _check(ref not in dedicated, "trim_ref", path + "." + prop, key)
+            if prop in TRIMS:
+                _check(ref not in used and "driver" not in value and "layout" not in value,
+                       "trim_ref", path + "." + prop, key)
+                dedicated.add(ref)
             if value.get("layout") == "center":
                 _check(ref not in used and midpoint is not None, "center", path + "." + prop, key)
                 value.update(mm=midpoint, target=f["target"], axis=prop)
@@ -200,7 +231,18 @@ def _plan(features, solved):
             operations.append(operation)
             owners[operation["id"]] = key
 
-        if op == "rectangle":
+        if op == "taper":
+            _check(index == 0, "order", path, key)
+            exact("length", "width", *TRIMS)
+            length, width = read("length"), read("width")
+            trims = [read(k) for k in TRIMS]
+            a, b, c, d = trims
+            for prop, value in zip(TRIMS, trims):
+                _check(value >= WEB, "trim", path + "." + prop, key)
+            _check(length - max(a, c) >= WEB, "trim", path + ".length", key, "lower_x", "upper_x")
+            _check(width - b - d >= WEB, "trim", path + ".width", key, "lower_y", "upper_y")
+            sketch = (key, 0.0, 0.0, length, width)
+        elif op == "rectangle":
             _check(not sketch and not bores, "order", path, key)
             if not stock:
                 exact("length", "width")
@@ -226,8 +268,17 @@ def _plan(features, solved):
                 stock = Region(x, y, length, width, height)
                 terms.append((length * width * height, (length/2, width/2, height/2)))
                 area = 2 * (length * width + (length + width) * height)
-                emit(catalog._box(key, "Extrusion", "拉伸", (0, 0, 0), (length, width, height)))
-                checks.append({"en": "One rectangular extrusion", "zh": "单一矩形拉伸"})
+                base = catalog._box(key, "Extrusion", "拉伸", (0, 0, 0), (length, width, height))
+                if trims:
+                    base.update(shape="taper", setbacks=trims)
+                    a, b, c, d = trims
+                    for dx, dy, cy in ((a, b, b/3), (c, d, width-d/3)):
+                        terms.append((-dx*dy*height/2, (length-dx/3, cy, height/2)))
+                        area += height*(math.hypot(dx, dy)-dx-dy) - dx*dy
+                    checks.append({"en": "Six-sided extrusion", "zh": "双斜边六边形拉伸"})
+                else:
+                    checks.append({"en": "One rectangular extrusion", "zh": "单一矩形拉伸"})
+                emit(base)
                 continue
             _check(len(pockets) < 3, "limit", path, key)
             dim = "depth" if "depth" in fields else "floor"
@@ -236,6 +287,8 @@ def _plan(features, solved):
             depth = stock.height - floor
             wall = min(stock.margin(x, y), stock.margin(x + length, y + width))
             _check(min(wall, floor, depth) >= WEB - _EPS, "wall", path, key, body)
+            check_slopes(x+length, y, 0, path, key)
+            check_slopes(x+length, y+width, 0, path, key)
             for other, region in pockets.items():
                 _check(region.distance(x, y, length, width) >= WEB - _EPS, "pocket", path, key, other)
             pockets[key] = Region(x, y, length, width, floor)
@@ -291,6 +344,7 @@ def _plan(features, solved):
                         axis = "x" if x + radius + WEB > host.x + host.length + _EPS else "y"
                         raise Conflict("edge", path, tag, target, pitch=limits.get(axis))
                     if target == body:
+                        check_slopes(x, y, radius, path, tag)
                         for other, region in pockets.items():
                             _check(region.distance(x, y) - radius >= WEB - _EPS,
                                    "cross", path, tag, other)
@@ -328,6 +382,8 @@ def compile_design(doc):
            and doc["format"] in VERSIONS and doc["unit"] == "mm", "schema", "document")
     features = doc["features"]
     _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
+    _check(isinstance(features[0], dict) and (features[0].get("type") == "taper") == (doc["format"] == V5),
+           "version", "features[0].type")
     fields, solved, driver = _fields(doc)
     plan, reference = _plan(features, solved)
     # The pre-release prototype wrote symmetric fields under v1. Upgrade in memory.
@@ -463,11 +519,13 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4):
+    if spec["design"]["format"] not in (V3, V4, V5):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] == V4:
+    if spec["design"]["format"] in (V4, V5):
+        if spec["design"]["format"] == V5:
+            result["setbacks_mm"] = dict(zip(TRIMS, spec["plan"]["ops"][0]["setbacks"]))
         result["wall_offsets"] = {k: v for k, v in solved.items() if v.get("layout") in SIDES}
     return result
 

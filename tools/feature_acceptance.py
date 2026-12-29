@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--taper", action="store_true", help="Six-sided locating cradle")
 sessions.add_argument("--link-test", action="store_true", help="Run the five-hole alignment plate")
 sessions.add_argument("--diameters", action="store_true", help="Run the two-compartment organizer")
 sessions.add_argument("--walls", action="store_true", help="Run the persistent wall workflow")
@@ -30,7 +31,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -174,6 +175,78 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def taper_session():
+    global editor
+    from forge import features as f
+
+    source = Path(__file__).resolve().parents[1] / "examples/saddle.features.json"
+    original = source.read_bytes()
+    (out / "saddle.json").write_bytes(original)
+    file_action("load", "saddle.json")
+    start = editor.timeline
+    before = state_file.read_bytes()
+    click(editor.views["top"])
+
+    def enter(names, values):
+        for name, text in zip(names, values, strict=True):
+            field = editor.inputs[name][0]
+            editor.scroll.ensureWidgetVisible(field)
+            type_into(field, str(text))
+
+    select(0)
+    click(editor.taper_button)
+    enter(f.TRIMS, [42, 30, 26, 26])
+    command(editor.build)
+    print("SETBACK", editor.notice.text(), flush=True)
+    assert "cut3" in editor.notice.text() and "lower_y" in editor.notice.text()
+    assert len(editor.viewer._rim_marks) == 1 and not editor.preview
+    assert editor.timeline == start and state_file.read_bytes() == before
+    enter(f.TRIMS, [32, 24, 20, 30])
+    preview(False)
+    assert editor.timeline == start and state_file.read_bytes() == before
+    select(0)
+    click(editor.taper_button)
+    enter(f.TRIMS, ["3.2 cm", 24, 20, 30])
+    preview(True)
+    first = editor.timeline
+    assert first.current["format"] == f.V5 and not editor.tools["rc2"].isVisible()
+    file_action("save", "first.json")
+    file_action("zip", "first.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == start.current
+    file_action("save", "redo-taper.json")
+    undone = editor.timeline
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == undone == History.unpack(state_file.read_bytes())
+    assert editor.tools["redo"].isEnabled()
+    # A restored checkpoint has no associated save path. Back it up before opening a file.
+    file_action("save", "recovered-taper.json")
+    assert (out / "recovered-taper.json").read_bytes() == (out / "redo-taper.json").read_bytes()
+    file_action("load", "redo-taper.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == first == History.unpack(state_file.read_bytes())
+    select(0)
+    enter(f.TRIMS, [38, 26, 26, 26])
+    preview(True)
+    file_action("save", "trimmed.json")
+    file_action("zip", "trimmed.zip")
+    select(0)
+    enter(["length", "width"], [156, 92])
+    preview(True)
+    file_action("save", "grown.json")
+    file_action("load", "grown.json")
+    select(0)
+    click(editor.views["iso"])
+    assert editor.grab().save(str(out / "taper.png"))
+    file_action("zip", "grown.zip")
+    assert (out / "saddle.json").read_bytes() == original
+    assert editor.timeline == History.unpack(state_file.read_bytes())
+    print("PASS taper", flush=True)
 
 
 def link_session():
@@ -675,8 +748,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test:
-        if args.link_test:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper:
+        if args.taper:
+            taper_session()
+        elif args.link_test:
             link_session()
         elif args.diameters:
             diameter_session()
@@ -1112,6 +1187,7 @@ try:
     wall_session()
     diameter_session()
     link_session()
+    taper_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

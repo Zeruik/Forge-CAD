@@ -41,7 +41,7 @@ def main(argv=None):
     from . import graph_cli
     graph_cli.register(commands)
     features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
-    features.add_argument("action", choices=["plan", "build", "check", "diameter", "rc2-copy", "rc3-copy"],
+    features.add_argument("action", choices=["plan", "build", "check", "taper", "diameter", "rc2-copy", "rc3-copy"],
                           help="compatibility copies freeze unsupported constraints and omit history")
     features.add_argument("file", type=Path)
     binding = features.add_mutually_exclusive_group()
@@ -54,6 +54,8 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--setbacks", nargs=4, metavar=("LOWER_X", "LOWER_Y", "UPPER_X", "UPPER_Y"),
+                         help="taper: cut the two right corners of the base sketch, save a new history")
     binding.add_argument("--inspect-link", nargs=2, metavar=("ID", "WITH"),
                          help="diameter: report fixed-center conflicts without changing the file")
     binding.add_argument("--join-at", nargs=3, metavar=("ID", "WITH", "MM"),
@@ -73,6 +75,12 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.setbacks or args.action == "taper":
+                if not args.setbacks or args.action != "taper" or not args.out:
+                    parser.error("Use features taper with --setbacks LX LY UX UY -o NEW.json")
+                from .feature_history import save_taper
+                _print(save_taper(args.file, args.out, args.setbacks))
+                return 0
             if args.inspect_link:
                 if args.action != "diameter" or args.out:
                     parser.error("Use features diameter --inspect-link without -o")

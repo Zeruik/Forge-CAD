@@ -33,6 +33,27 @@ def measure(folder, name, bounds, circles, expected, tolerance):
     measured = math.fsum(terms)/6
     assert abs(measured - expected) < tolerance, (name, measured, expected)
     print(name, len(circles), round(measured, 6))
+    return edges
+
+
+def saddle(folder):
+    # Independent fixture dimensions. Confirm both boundary wires and vertical
+    # edges so a different polygon with the same volume cannot pass.
+    for name, length, width, a, b, c, d in (
+            ("first", 140, 84, 32, 24, 20, 30),
+            ("trimmed", 140, 84, 38, 26, 26, 26),
+            ("grown", 156, 92, 38, 26, 26, 26)):
+        outline = [(0, 0), (length-a, 0), (length, b), (length, width-d), (length-c, width), (0, width)]
+        pocket = [(12, 12), (62, 12), (62, 72), (12, 72)]
+        twice_area = sum(x*v-y*u for (x, y), (u, v) in zip(outline, outline[1:] + outline[:1]))
+        expected = 5*twice_area - 50*60*4 - 428*math.pi
+        holes = [(30, 24, 3, 6), (30, 60, 3, 6), (length-20, 20, 4, 10), (length-20, width-20, 4, 10)]
+        edges = measure(folder, name, (length, width, 10), holes, expected, 2)
+        for poly, floor in ((outline, 0), (pocket, 6)):
+            for start, end in zip(poly, poly[1:] + poly[:1]):
+                assert ((*start, floor), (*start, 10)) in edges
+                for z in (floor, 10):
+                    assert ((*start, z), (*end, z)) in edges
 
 
 def check(folder, name, length, width, xs, ys, datum):
@@ -53,6 +74,8 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--taper" in sys.argv[2:]:
+        saddle(root)
     if "--organizer" in sys.argv[2:]:
         organizer(root)
         for name, length in (("joined", 128), ("longer", 144)):

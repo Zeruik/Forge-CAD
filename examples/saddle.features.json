@@ -1,0 +1,146 @@
+{
+  "format": "forge.features/4",
+  "unit": "mm",
+  "fields": {
+    "length": {
+      "mm": 140.0,
+      "source": "manual"
+    },
+    "width": {
+      "mm": 84.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 10.0,
+      "source": "manual"
+    },
+    "cut1_x": {
+      "mm": 12.0,
+      "source": "manual"
+    },
+    "cut1_y": {
+      "mm": 12.0,
+      "source": "manual"
+    },
+    "cut1_length": {
+      "mm": 50.0,
+      "source": "manual"
+    },
+    "cut1_width": {
+      "mm": 60.0,
+      "source": "manual"
+    },
+    "cut1_depth": {
+      "mm": 4.0,
+      "source": "manual"
+    },
+    "cut2_x": {
+      "mm": 30.0,
+      "source": "manual"
+    },
+    "cut2_y": {
+      "mm": 24.0,
+      "source": "manual"
+    },
+    "cut2_diameter": {
+      "mm": 6.0,
+      "source": "manual"
+    },
+    "cut2_pitch_y": {
+      "mm": 36.0,
+      "source": "manual"
+    },
+    "cut3_x": {
+      "layout": "right",
+      "target": "base",
+      "owner": "cut3",
+      "offset": 20.0
+    },
+    "cut3_y": {
+      "mm": 20.0,
+      "source": "manual"
+    },
+    "cut3_diameter": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "cut4_x": {
+      "layout": "right",
+      "target": "base",
+      "owner": "cut4",
+      "offset": 20.0
+    },
+    "cut4_y": {
+      "layout": "top",
+      "target": "base",
+      "owner": "cut4",
+      "offset": 20.0
+    },
+    "cut4_diameter": {
+      "mm": 8.0,
+      "source": "manual"
+    }
+  },
+  "features": [
+    {
+      "id": "outline",
+      "type": "rectangle",
+      "source": "rules",
+      "length": "length",
+      "width": "width"
+    },
+    {
+      "id": "base",
+      "type": "extrude",
+      "source": "rules",
+      "profile": "outline",
+      "height": "height"
+    },
+    {
+      "id": "sketch1",
+      "type": "rectangle",
+      "source": "manual",
+      "x": "cut1_x",
+      "y": "cut1_y",
+      "length": "cut1_length",
+      "width": "cut1_width"
+    },
+    {
+      "id": "cut1",
+      "type": "pocket",
+      "source": "manual",
+      "profile": "sketch1",
+      "depth": "cut1_depth"
+    },
+    {
+      "id": "cut2",
+      "type": "array",
+      "source": "manual",
+      "target": "cut1",
+      "x": "cut2_x",
+      "y": "cut2_y",
+      "diameter": "cut2_diameter",
+      "columns": 1,
+      "rows": 2,
+      "pitch_y": "cut2_pitch_y"
+    },
+    {
+      "id": "cut3",
+      "type": "hole",
+      "source": "manual",
+      "target": "base",
+      "x": "cut3_x",
+      "y": "cut3_y",
+      "diameter": "cut3_diameter"
+    },
+    {
+      "id": "cut4",
+      "type": "hole",
+      "source": "manual",
+      "target": "base",
+      "x": "cut4_x",
+      "y": "cut4_y",
+      "diameter": "cut4_diameter"
+    }
+  ]
+}
