@@ -13,7 +13,8 @@ V5 = "forge.feature-history/5"
 V6 = "forge.feature-history/6"
 V7 = "forge.feature-history/7"
 V8 = "forge.feature-history/8"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8)
+V9 = "forge.feature-history/9"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -24,6 +25,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V9 in versions:
+        return V9
     if features.V8 in versions:
         return V8
     if features.V7 in versions:
@@ -99,12 +102,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] not in (features.V5, features.V6, features.V7, features.V8):
+            if result["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8, features.V9):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -196,6 +199,8 @@ def _patch_row(result, row):
 def sketch_revision(doc, points, binding, guide=None, row=None):
     """The sketch editor tracks the stop through explicit splice operations."""
     from .outline import analyze, direction, OutlineError
+    if "sketch" in doc:
+        reject("Edit the dimensions or undo to the original sketch.", "请编辑尺寸或撤销到原始草图。")
     result = features.compile_design(doc)["design"]
     item = result["features"][0]
     if item["type"] == "rectangle":
@@ -575,7 +580,7 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8):
+        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
                    "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
@@ -622,7 +627,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v8.{__version__}"
+        prefix = f"features.v9.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

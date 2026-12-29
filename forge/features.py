@@ -22,7 +22,8 @@ V5 = "forge.features/5"
 V6 = "forge.features/6"
 V7 = "forge.features/7"
 V8 = "forge.features/8"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8)
+V9 = "forge.features/9"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9)
 TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
@@ -398,6 +399,18 @@ def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
     if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
         _check(doc["format"] in VERSIONS, "version", "format")
+    if type(doc) is dict and doc.get("format") == V9:
+        from .sketch_linear import validate
+        source = doc.copy()
+        graph = source.pop("sketch", None)
+        source["format"] = V8 if "guide" in doc else V7 if "stop" in doc else V6
+        spec = compile_design(source)
+        design = spec["design"]
+        design.update(format=V9, sketch=validate(design["features"][0]["points"], graph))
+        data = encode(design)
+        _check(len(data) <= DESIGN_LIMIT - 256, "limit", "document")
+        spec["fingerprint"] = sha(data)
+        return spec
     _check(type(doc) is dict and doc.keys() - {"driver", "stop", "guide"} == {"format", "unit", "fields", "features"}
            and doc["format"] in VERSIONS and ("stop" in doc) == (doc["format"] in (V7, V8))
            and ("guide" in doc) == (doc["format"] == V8)
@@ -557,16 +570,18 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8):
+    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8, V9):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] in (V4, V5, V6, V7, V8):
-        if spec["design"]["format"] in (V6, V7, V8):
+    if spec["design"]["format"] in (V4, V5, V6, V7, V8, V9):
+        if spec["design"]["format"] in (V6, V7, V8, V9):
             if "stop" in spec["design"]:
                 result["locating_stop"] = spec["design"]["stop"]
             if "guide" in spec["design"]:
                 result["locating_guide"] = spec["design"]["guide"]
+            if "sketch" in spec["design"]:
+                result["sketch"] = spec["design"]["sketch"]
             result["outline_mm"] = spec["plan"]["ops"][0]["points"]
         if spec["design"]["format"] == V5:
             result["setbacks_mm"] = dict(zip(TRIMS, spec["plan"]["ops"][0]["setbacks"]))
@@ -647,9 +662,12 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
     if action == "plan":
         spec = compile_design(doc)
         extra = {}
-        if spec["design"]["format"] in (V6, V7, V8):
+        if spec["design"]["format"] in (V6, V7, V8, V9):
             from .outline import edge_table
             extra["revision_edges"] = edge_table(spec)
+            if "sketch" in spec["design"]:
+                extra["sketch"] = spec["design"]["sketch"]
+                extra["linear_dof"] = 0
         return {"stage": "analytical_only", "fields": spec["solved"], **extra,
                 "reference": spec["reference"], "operations": spec["plan"]["ops"]}
     if action != "build" or out is None or out.suffix.lower() != ".zip":

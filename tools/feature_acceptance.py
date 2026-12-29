@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--dimensions", action="store_true", help="Paired openings with linear constraints")
 sessions.add_argument("--transfer", action="store_true", help="Joint sketch and array edit")
 sessions.add_argument("--jaws", action="store_true", help="Two-edge locating slot")
 sessions.add_argument("--bench", action="store_true", help="Bench stop identity")
@@ -35,7 +36,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -179,6 +180,104 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def dimensions_session():
+    global editor
+    src = Path(__file__).resolve().parents[1] / "examples"
+    example = (src / "symmetric-seat.features.json").read_bytes()
+    (out / "profile.json").write_bytes(example)
+    import json
+    rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
+    file_action("load", "profile.json")
+    original = editor.timeline
+    assert state_file.name.startswith("features.v9.")
+
+    def edit(action):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                def write(i, text):
+                    box.table.setCurrentCell(i, 0)
+                    field = box.table.cellWidget(i, 0)
+                    field.setFocus()
+                    QTest.keyClick(field, Qt.Key_A, Qt.ControlModifier)
+                    QTest.keyClicks(field, text)
+                    assert field.text() == text
+
+                if action == "bind":
+                    for i, value in enumerate(rules):
+                        write(i, value)
+                    assert box.candidate, box.notice.text()
+                    click(box.add)
+                    write(12, "E10 = 32")
+                    assert not box.apply.isEnabled() and "#13" in box.notice.text()
+                    print("REDUNDANT", box.notice.text(), flush=True)
+                    write(12, "E10 = 35")
+                    assert not box.apply.isEnabled() and "#13" in box.notice.text()
+                    print("CONFLICT", box.notice.text(), flush=True)
+                    assert box.grab().save(str(out / "conflict.png"))
+                    click(box.remove)
+                    box.table.setCurrentCell(11, 0)
+                    click(box.remove)
+                    assert not box.apply.isEnabled() and "E10" in box.notice.text()
+                    print("FREE", box.notice.text(), flush=True)
+                    click(box.add)
+                    write(11, rules[11])
+                else:
+                    write(1, "E2 = 22 cm")
+                    write(6, "E3 - E5 = 26")
+                    write(10, "E6 - E8 = 80")
+                    write(11, "E4 - E6 = 36")
+                    assert box.grab().save(str(out / "dimensions.png"))
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(100, drive)
+        click(editor.dimension_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.cancel if action == "cancel" else editor.commit)
+
+    edit("bind")
+    bound = editor.timeline
+    assert bound.cursor == original.cursor+1
+    assert bound.current["sketch"]["rules"] == rules
+    assert editor.outline_button is None
+    file_action("save", "bound.json")
+    file_action("zip", "bound.zip")
+    data = state_file.read_bytes()
+    edit("cancel")
+    assert editor.timeline == bound and state_file.read_bytes() == data
+    edit("resize")
+    final = editor.timeline
+    assert final.cursor == bound.cursor+1
+    command(editor.tools["undo"])
+    command(editor.tools["undo"])
+    assert editor.timeline.current == original.current and "RC9" in editor.history_hint.text()
+    file_action("save", "legacy-cursor.json")
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == final.move(-2) == History.unpack(state_file.read_bytes())
+    command(editor.tools["redo"])
+    command(editor.tools["redo"])
+    assert editor.timeline == final
+    file_action("save", "solved.json")
+    file_action("load", "solved.json")
+    assert editor.timeline == final
+    file_action("zip", "solved.zip")
+    assert (out / "profile.json").read_bytes() == example
+    print("PASS dimensions", flush=True)
 
 
 def transfer_session():
@@ -413,7 +512,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v8.")
+    assert state_file.name.startswith("features.v9.")
 
     def sketch(action):
         select(0)
@@ -1169,8 +1268,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer:
-        if args.transfer:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions:
+        if args.dimensions:
+            dimensions_session()
+        elif args.transfer:
             transfer_session()
         elif args.jaws:
             jaws_session()
@@ -1621,6 +1722,7 @@ try:
     bench_session()
     jaws_session()
     transfer_session()
+    dimensions_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

@@ -86,9 +86,12 @@ class Plan(QWidget):
         if gap <= 12:
             if second-gap < 2:
                 self.dialog.edges.setCurrentRow(-1)
-                for control in (self.dialog.apply, self.dialog.add, self.dialog.remove,
-                                self.dialog.pin, self.dialog.pin_b, self.dialog.offset):
-                    control.setEnabled(False)
+                if isinstance(self.dialog, OutlineDialog):
+                    for control in (self.dialog.apply, self.dialog.add, self.dialog.remove,
+                                    self.dialog.pin, self.dialog.pin_b, self.dialog.offset):
+                        control.setEnabled(False)
+                else:
+                    return
                 self.dialog.notice.setText(self.dialog.t("Ambiguous pick. Select from the list.",
                                                         "点击位置接近多条边，请在列表中选择。"))
                 return

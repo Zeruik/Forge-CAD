@@ -33,7 +33,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
-        self.outline_button = self.taper_button = None
+        self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.timer = QTimer(self)
@@ -152,6 +152,8 @@ class Editor(QDialog):
             control.setEnabled(bool(valid and clean))
         self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
                                     and self.selected()["type"] in ("pocket", "hole", "array")))
+        if self.dimension_button is not None:
+            self.dimension_button.setEnabled(clean)
         if self.outline_button is not None:
             self.outline_button.setEnabled(clean)
         if self.taper_button is not None:
@@ -293,6 +295,9 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if "sketch" in candidate and self.tree.currentRow() == 0:
+            return self.t("Solved sketch · save v9 separately. RC9 cannot open it.",
+                          "尺寸约束已求解 · 请另存 v9，RC9 无法打开。")
         if candidate["format"] in (features.V6, features.V7, features.V8) and self.tree.currentRow() == 0:
             n = len(candidate["features"][0]["points"])-1
             labels = []
@@ -415,7 +420,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -423,7 +428,10 @@ class Editor(QDialog):
         self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
         version = history.decode(timeline.pack(), history.LIMIT)["format"].split("/")[-1]
         hint = self.t("Save full JSON. ZIP omits history.", "另存完整 JSON。ZIP 不含历史。")
-        if version in ("7", "8"):
+        if version == "9":
+            hint = self.t("RC9 cannot open this history, even after undo. Keep the original.",
+                          "RC9 无法读取此历史，即使已撤销。请保留原件。")
+        elif version in ("7", "8"):
             hint = self.t("RC7/8 cannot open this history, even after undo. Keep the old JSON.",
                           "撤销后仍含新历史，RC7/8 无法打开。请保留旧 JSON。")
         elif version in ("5", "6"):
@@ -482,7 +490,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
-        self.outline_button = self.taper_button = None
+        self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.follow = None
@@ -526,7 +534,11 @@ class Editor(QDialog):
         if item["type"] == "array":
             self.array_counts = (item["columns"], item["rows"])
             self.count_controls(self.array_counts)
-        if index == 0 and item["type"] in ("rectangle", "outline"):
+        if index == 0 and item["type"] == "outline":
+            self.dimension_button = button("dimensions", self.t("Sketch dimensions", "草图尺寸约束"),
+                                           callback=self.edit_dimensions, role="line")
+            self.form.addWidget(self.dimension_button)
+        if index == 0 and item["type"] in ("rectangle", "outline") and "sketch" not in doc:
             self.outline_button = button("outline", self.t("Edit orthogonal sketch", "编辑正交草图"),
                                          callback=self.edit_outline, role="line")
             self.form.addWidget(self.outline_button)
@@ -640,7 +652,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6, features.V7, features.V8) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":
@@ -736,6 +748,15 @@ class Editor(QDialog):
             if field.text() == original:
                 self.inputs[key] = (field, str(value))
                 field.setText(str(value))
+
+    def edit_dimensions(self):
+        from .sketch_editor import DimensionDialog
+        box = DimensionDialog(self, self.timeline.current)
+        if box.exec() and box.candidate:
+            try:
+                self.start(self.timeline.change(box.candidate["design"]), "preview", self.selected()["id"])
+            except catalog.DesignError as exc:
+                self.error(exc)
 
     def edit_outline(self):
         from .outline_editor import OutlineDialog

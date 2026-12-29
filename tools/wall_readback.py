@@ -50,6 +50,21 @@ def transfer(folder):
                 assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
 
 
+def dimensions(folder):
+    # Plate and cut coordinates from the fixture drawing, independent of the solver.
+    for name, width, a, b, c, d, y in (("bound", 200, 168, 136, 64, 32, 70),
+                                       ("solved", 220, 186, 150, 70, 34, 74)):
+        path = [(0, 0), (width, 0), (width, 100), (a, 100), (a, y), (b, y),
+                (b, 100), (c, 100), (c, y), (d, y), (d, 100), (0, 100)]
+        holes = [(x, 20, 4, 10) for x in (30, 100, 170)]
+        volume = 10*(width*100 - 2*(a-b)*(100-y) - 48*math.pi)
+        edges = measure(folder, name, (width, 100, 10), holes, volume, 3)
+        for u, v in zip(path, path[1:]+path[:1]):
+            assert ((*u, 0), (*u, 10)) in edges, ("corner", u)
+            for z in (0, 10):
+                assert ((*u, z), (*v, z)) in edges, ("span", u, v, z)
+
+
 def jaws(folder, name, left, split=False):
     right = left+48
     notch = [(right, 96), (right+12, 96), (right+12, 84), (right, 84)] if split else []
@@ -131,6 +146,10 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--dimensions" in sys.argv[2:]:
+        dimensions(root)
+        if sys.argv[2:] == ["--dimensions"]:
+            sys.exit(0)
     if "--transfer" in sys.argv[2:]:
         transfer(root)
         if sys.argv[2:] == ["--transfer"]:

@@ -1,0 +1,106 @@
+{
+  "format": "forge.features/6",
+  "unit": "mm",
+  "fields": {
+    "cut1_diameter": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "cut1_pitch_x": {
+      "mm": 70,
+      "source": "manual"
+    },
+    "cut1_x": {
+      "mm": 30,
+      "source": "manual"
+    },
+    "cut1_y": {
+      "mm": 20,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 10.0,
+      "source": "manual"
+    }
+  },
+  "features": [
+    {
+      "id": "outline",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          200,
+          0
+        ],
+        [
+          200,
+          100
+        ],
+        [
+          168,
+          100
+        ],
+        [
+          168,
+          70
+        ],
+        [
+          136,
+          70
+        ],
+        [
+          136,
+          100
+        ],
+        [
+          64,
+          100
+        ],
+        [
+          64,
+          70
+        ],
+        [
+          32,
+          70
+        ],
+        [
+          32,
+          100
+        ],
+        [
+          0,
+          100
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "source": "manual",
+      "type": "outline"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "columns": 3,
+      "diameter": "cut1_diameter",
+      "id": "cut1",
+      "pitch_x": "cut1_pitch_x",
+      "rows": 1,
+      "source": "manual",
+      "target": "base",
+      "type": "array",
+      "x": "cut1_x",
+      "y": "cut1_y"
+    }
+  ]
+}

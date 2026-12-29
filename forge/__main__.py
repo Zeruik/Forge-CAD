@@ -54,6 +54,7 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--dimensions", type=Path, help="outline: JSON with a rules array for this sketch")
     binding.add_argument("--fit-row", nargs=9, metavar=("REF1", "POS1", "REF2", "POS2", "ID", "X", "Y", "PITCH", "N"),
                          help="outline: move both locating edges and one independent base row together")
     binding.add_argument("--mark-guide", metavar="REF", help="outline: designate guide B after stop A")
@@ -84,6 +85,17 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.dimensions:
+                if args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --dimensions and -o NEW.json")
+                from .projects import decode
+                from .feature_history import save_sketch
+                from .sketch_linear import apply
+                payload = decode(read_limited(args.dimensions, 16384), 16384)
+                if set(payload) != {"rules"}:
+                    parser.error("Expected a JSON object containing only rules")
+                _print(save_sketch(args.file, args.out, payload["rules"], apply))
+                return 0
             if args.fit_row:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --fit-row and -o NEW.json")

@@ -114,6 +114,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS dimensions" in output, "Installed dimension graph")
             require(b"PASS transfer" in output, "Installed combined edit")
             require(b"PASS jaws A+B" in output, "Installed pair")
             require(b"PASS bench stop" in output, "Installed bench stop")
@@ -129,6 +130,17 @@ def exercise(out, cache, fetch):
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     require((bundle / "examples/transfer.features.json").read_bytes() == (guide / "transfer.json").read_bytes(),
             "Missing transfer fixture")
+    patch = json.loads((bundle / "examples/symmetric-seat.rules.json").read_bytes())
+    patch["rules"][1] = "E2 = 22 cm"
+    patch["rules"][6] = "E3 - E5 = 26"
+    patch["rules"][10] = "E6 - E8 = 80"
+    patch["rules"][11] = "E4 - E6 = 36"
+    rules = guide / "resize.json"
+    rules.write_text(json.dumps(patch), encoding="utf8")
+    solved = guide / "dimension-cli.json"
+    run("dimension solve", *cli, "features", "outline", guide / "bound.json", "--dimensions", rules, "-o", solved)
+    require(solved.read_bytes() == (guide / "solved.json").read_bytes(), "Dimension history mismatch")
+    run("dimension check", *cli, "features", "check", guide / "solved.zip", "--against", solved)
     source = guide / "transfer-start.json"
     refs = json.loads(run("row refs", *cli, "features", "plan", source))["revision_edges"]
     a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]
@@ -230,7 +242,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench", "--jaws", "--transfer")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench", "--jaws", "--transfer", "--dimensions")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

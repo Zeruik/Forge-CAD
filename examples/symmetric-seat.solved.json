@@ -1,0 +1,124 @@
+{
+  "format": "forge.features/9",
+  "unit": "mm",
+  "fields": {
+    "cut1_diameter": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "cut1_pitch_x": {
+      "mm": 70.0,
+      "source": "manual"
+    },
+    "cut1_x": {
+      "mm": 30.0,
+      "source": "manual"
+    },
+    "cut1_y": {
+      "mm": 20.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 10.0,
+      "source": "manual"
+    }
+  },
+  "features": [
+    {
+      "id": "outline",
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          200.0,
+          0.0
+        ],
+        [
+          200.0,
+          100.0
+        ],
+        [
+          168.0,
+          100.0
+        ],
+        [
+          168.0,
+          70.0
+        ],
+        [
+          136.0,
+          70.0
+        ],
+        [
+          136.0,
+          100.0
+        ],
+        [
+          64.0,
+          100.0
+        ],
+        [
+          64.0,
+          70.0
+        ],
+        [
+          32.0,
+          70.0
+        ],
+        [
+          32.0,
+          100.0
+        ],
+        [
+          0.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "source": "manual",
+      "type": "outline"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "columns": 3,
+      "diameter": "cut1_diameter",
+      "id": "cut1",
+      "pitch_x": "cut1_pitch_x",
+      "rows": 1,
+      "source": "manual",
+      "target": "base",
+      "type": "array",
+      "x": "cut1_x",
+      "y": "cut1_y"
+    }
+  ],
+  "sketch": {
+    "format": "forge.linear/1",
+    "directions": "RULDLULDLULD",
+    "rules": [
+      "E1 = 0",
+      "E2 = 200 mm",
+      "E3 = 100 mm",
+      "E12 = 0",
+      "E7 = E3",
+      "E11 = E3",
+      "E3 - E5 = 30 mm",
+      "E9 = E5",
+      "E4 + E10 = E2 + E12",
+      "E6 + E8 = E2 + E12",
+      "E6 - E8 = 72 mm",
+      "E4 - E6 = 32 mm"
+    ]
+  }
+}

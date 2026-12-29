@@ -781,3 +781,9 @@ A dash means the reader does not support the full history. The version beside th
 To reproduce with [the plate](../examples/clearance.features.json), change extrusion height from 12 to 14 mm in RC7. In RC8, open a copy and insert a notch on E3 of the rectangle. Save the 48 × 12 mm notch at X 48–96. In RC9, open a copy, mark E4 and E6 as A and B, then set them to 102 and 54 mm in one preview. Undo, save, reopen and redo. The shifted opening has the same volume. Check both wall coordinates.
 
 使用[板件样例](../examples/clearance.features.json)复现。RC7 将拉伸高度从 12 改至 14 mm。RC8 打开副本，在矩形 E3 插入凹口，确认尺寸 48 × 12 mm、X 位置 48–96 mm 后另存。RC9 打开副本，在一次预览中把 E4、E6 设为 A、B，分别移到 102、54 mm。撤销、另存、重开并重做。开口平移后体积相同，请核对两面槽壁的位置。
+
+## Development · 开发中
+
+[Sketch dimensions / 草图尺寸约束](Sketch.md) adds a fixed orthogonal loop with simultaneous linear constraints. Save a separate v9 history and keep the original RC9 JSON. RC9 reads through v8 only.
+
+固定正交轮廓可联立求解位置、间距、对齐和对称。请另存 v9 完整历史并保留原始 RC9 JSON。RC9 最高读取 v8。
