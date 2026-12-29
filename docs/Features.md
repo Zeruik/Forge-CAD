@@ -1,7 +1,7 @@
 # Feature editor · 组合特征
 
-Forge 0.2.0rc5. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc5。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc6. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc6。0.1.0 安装包不包含此编辑器。
 
 ![Feature editor with a linked six-hole array and an extra hole / 六孔阵列与独立孔](images/feature-editor.png)
 
@@ -150,7 +150,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc5. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc6. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.
@@ -418,7 +418,7 @@ Windows Qt 离屏导出后，用独立进程的 Gmsh 5.0.0 实际回读。两条
 
 ## Compare an export against the open revision · 与当前修订对照
 
-**Development branch only, after RC5.** Open the trusted feature JSON in **Feature editor**.
+**New in RC6.** Open the trusted feature JSON in **Feature editor**.
 Confirm or cancel any preview, then choose **Compare ZIP** beside the camera controls.
 Select a previously exported feature ZIP. The editor reuses the confirmed build and leaves both
 files, the history cursor and recovery state intact. A red target shows where the current model
@@ -426,7 +426,7 @@ expects a bore whose STL rim is missing or changed. Orbit or zoom to separate cl
 IDs such as `cut2__r1c3` identify a feature, row and column in the reference revision.
 They do not depend on OCCT face numbering. After resizing an array, verify the position too.
 
-**仅限 RC5 之后的开发分支。** 在**组合特征**中打开可信的工程 JSON，确认或取消预览，
+**RC6 新功能。** 在**组合特征**中打开可信的工程 JSON，确认或取消预览，
 再点视角按钮旁的**对照 ZIP**，选择以前的组合特征导出包。对照复用已确认的重建结果，
 保留两份文件、历史位置和恢复快照。红色靶标表示当前模型中应有的孔口，导入包的 STL
 在该处缺少相应轮廓或轮廓有变化。可旋转或缩放查看密集标记。`cut2__r1c3` 表示参照修订中
@@ -478,7 +478,7 @@ Windows Qt 离屏导出后用独立进程的 Gmsh 5.0.0 回读。两条 STEP 路
 
 ## Resize between opposing locator rows · 保持两侧定位孔边距
 
-**Development branch after RC5.** Select the pocket's explicit rectangle in **Feature editor**.
+**RC6.** Select the pocket's explicit rectangle in **Feature editor**.
 Check **Move holes with pocket**. Each eligible group follows the left and bottom edges by default.
 Check **Right** or **Top** beside a group ID to follow the opposite wall on that axis.
 Change the position and size together, preview and confirm. One undo restores the entire edit.
@@ -486,7 +486,7 @@ These choices apply to this edit only. The resulting coordinates are saved. Exis
 and equal-margin axes remain automatic. Shared or formula-driven dimensions cannot be moved
 implicitly. The CLI retains its original left/bottom behavior.
 
-**RC5 后开发分支。** 在**组合特征**中选择有明确位置和尺寸的凹腔矩形草图，
+**RC6。** 在**组合特征**中选择有明确位置和尺寸的凹腔矩形草图，
 勾选**随凹腔移动孔**。默认跟随左边和下边。在相应孔组标识旁选**右边**或**上边**，
 再同时调整位置与长宽，预览后确认。一次撤销即可恢复整次修改。选边仅对本次编辑生效，
 工程保存调整后的坐标。已有居中、等边距轴自动求解。联动不会隐式修改共用或公式驱动的坐标。
@@ -504,14 +504,19 @@ causes a collision. Cancel it to keep the original revision.
 
 ## Persistent wall offsets · 持续边距
 
-**Development branch after RC5, feature format v4.** In the feature editor select an existing
+Open [the holder](../examples/holder.features.json). Change sketch1 length from 104 to 108 mm.
+The last column moves from X = 112 to 116 mm, 12 mm from the right wall. Undo returns it to 112.
+打开[定位夹具](../examples/holder.features.json)，将 sketch1 长度从 104 改为 108 mm。
+末列孔从 X = 112 移到 116 mm，距右边仍为 12 mm。撤销后回到 112 mm。
+
+**RC6, feature format v4.** In the feature editor select an existing
 hole or array. Enter one of the expressions below in its local coordinate field and confirm
 the preview. The offset runs from the wall to the **center** of the first or last hole along
 that axis. All lengths accept units. A plain number replaces the link. Clearing the expression
 freezes the current coordinate. Keep the complete JSON history in a new file before switching
 versions. Recovery now uses separate v4 slots and leaves old v3 sessions untouched.
 
-**仅限 RC5 后开发分支，组合特征格式 v4。** 选择已有单孔或阵列，在独立的坐标字段输入下列表达式，
+**RC6，组合特征格式 v4。** 选择已有单孔或阵列，在独立的坐标字段输入下列表达式，
 预览并确认。边距从宿主边算到该轴的首孔或末孔**中心**。支持带单位输入。输入数字可替换绑定，
 清空表达式则冻结当前坐标。换版本前将完整历史另存为新的 JSON。新编辑器使用独立的 v4 恢复文件，
 保留旧 v3 会话，请从另存的历史打开旧设计。

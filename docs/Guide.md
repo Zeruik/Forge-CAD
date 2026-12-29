@@ -1,4 +1,9 @@
-# Build and check a part in Forge 0.2.0rc5
+# Build and check a part in Forge 0.2.0rc6
+
+**RC5 → RC6 → RC5.** Save the original full JSON history and close the editor. Keep versions in separate folders. Open a copy in RC6 and save changes to a new JSON. RC5 cannot read v4. For rollback, export **RC3 copy** from RC6. This freezes wall offsets and centering and discards history in that copy. ZIP contains one revision. Keep the full v4 JSON for reopening in RC6. Recovery slots are separate.
+
+**换版本前**，将原工程完整历史另存为 JSON 并关闭编辑器。两版使用不同目录。在 RC6 打开备份，修改后另存新 JSON。RC5 无法读取 v4，回退前从 RC6 导出 **RC3 副本**。副本中的边距与居中坐标固定且没有历史。ZIP 仅含活动修订。请保留完整 v4 JSON 供再次升级后打开。两版恢复文件分开保存。
+
 
 [中文](Guide.zh-CN.md) · [Windows](Windows.md) · [Linux](Linux.md) · [Project home](../README.md)
 

@@ -1,4 +1,9 @@
-# Forge 0.2.0rc5 · Linux
+# Forge 0.2.0rc6 · Linux
+
+**RC5 → RC6 → RC5.** Save the original full JSON history and close the editor. Keep versions in separate folders. Open a copy in RC6 and save changes to a new JSON. RC5 cannot read v4. For rollback, export **RC3 copy** from RC6. This freezes wall offsets and centering and discards history in that copy. ZIP contains one revision. Keep the full v4 JSON for reopening in RC6. Recovery slots are separate.
+
+**换版本前**，将原工程完整历史另存为 JSON 并关闭编辑器。两版使用不同目录。在 RC6 打开备份，修改后另存新 JSON。RC5 无法读取 v4，回退前从 RC6 导出 **RC3 副本**。副本中的边距与居中坐标固定且没有历史。ZIP 仅含活动修订。请保留完整 v4 JSON 供再次升级后打开。两版恢复文件分开保存。
+
 
 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com) · [English](#english)
 
@@ -8,7 +13,7 @@ TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com) · [English](#english)
 
 ### 1. 核对发行包并准备依赖
 
-先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0rc5-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
+先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0rc6-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -27,7 +32,7 @@ PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-
 以下示例把程序装入尚不存在的自选目录。`check` 检查五个归档的摘要、包名、版本、平台和文件清单。`install` 再按 [wheel 的 RECORD 规范](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) 回读解包文件，通过后发布安装目录。离线电脑上的安装器只需要 Python 标准库。省略 `--wheelhouse` 时，它从脚本旁的 `wheelhouse` 读取。
 
 ```sh
-prefix="$HOME/Apps/Forge 0.2.0rc5"
+prefix="$HOME/Apps/Forge 0.2.0rc6"
 python3.12 -I -B install.py check --wheelhouse ./wheelhouse
 python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
 python3.12 -I -B "$prefix/manage.py" verify
@@ -36,7 +41,7 @@ python3.12 -I -B "$prefix/manage.py" verify
 "$prefix/bin/forge-cad" gui --language zh
 ```
 
-省略 `--prefix` 时，默认目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0rc5`。应用菜单和登录自启默认均关闭。需要其中一项时，在**首次** `install` 命令后追加 `--menu` 或 `--autostart`。两者可单独选择。带桌面选项的安装路径请避开 `%` 和 `=`。没有图形桌面时可以用 `--version`、`plan` 和 `build`。`plan` 只提出参数方案，实际实体和导出还需 `build` 或图形界面的建模操作。
+省略 `--prefix` 时，默认目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0rc6`。应用菜单和登录自启默认均关闭。需要其中一项时，在**首次** `install` 命令后追加 `--menu` 或 `--autostart`。两者可单独选择。带桌面选项的安装路径请避开 `%` 和 `=`。没有图形桌面时可以用 `--version`、`plan` 和 `build`。`plan` 只提出参数方案，实际实体和导出还需 `build` 或图形界面的建模操作。
 
 ### 3. 核验、回退和卸载
 
@@ -59,7 +64,7 @@ Forge targets Linux x86-64 with CPython 3.12 and glibc 2.34 or later. Run as an 
 
 ### 1. Verify the release and prepare the wheels
 
-Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0rc5-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
+Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0rc6-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -78,7 +83,7 @@ PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-
 Use an unused destination. `check` verifies archive hashes, names, versions, platform tags and file lists. `install` also reads back extracted bytes against the [wheel RECORD format](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) before publishing the new directory. The installer itself uses the Python standard library. Its default wheelhouse is beside the script.
 
 ```sh
-prefix="$HOME/Apps/Forge 0.2.0rc5"
+prefix="$HOME/Apps/Forge 0.2.0rc6"
 python3.12 -I -B install.py check --wheelhouse ./wheelhouse
 python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
 python3.12 -I -B "$prefix/manage.py" verify
@@ -87,7 +92,7 @@ python3.12 -I -B "$prefix/manage.py" verify
 "$prefix/bin/forge-cad" gui --language en
 ```
 
-Without `--prefix`, installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0rc5`. The application menu and login autostart are both off by default. Add `--menu` or `--autostart` to the initial `install` command to opt into either or both. Avoid `%` and `=` in paths when requesting desktop entries. Without a desktop, use `--version`, `plan` and `build`. A plan proposes parameters. Use `build` or the workbench to produce geometry.
+Without `--prefix`, installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0rc6`. The application menu and login autostart are both off by default. Add `--menu` or `--autostart` to the initial `install` command to opt into either or both. Avoid `%` and `=` in paths when requesting desktop entries. Without a desktop, use `--version`, `plan` and `build`. A plan proposes parameters. Use `build` or the workbench to produce geometry.
 
 ### 3. Verify, roll back and uninstall
 

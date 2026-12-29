@@ -1,5 +1,12 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc6 · Release candidate / 候选版
+
+- Persist hole and pattern offsets through resizing and recovery. / 孔与阵列边距可随尺寸更新，恢复后仍然有效。
+- Adjust opposite rows in one edit or bind them to named walls in v4. / 一次调整两排孔，或在 v4 中持续绑定到指定边。
+- Compare a ZIP with the active design and locate changed STL rims. / 对照当前工程与 ZIP，定位 STL 孔口差异。
+- Save full JSON history first. RC5 rejects v4. RC3 copies freeze wall and center links and omit history. / 先另存完整 JSON 历史。RC5 拒绝 v4，RC3 副本冻结边距与居中并省略历史。
+
 ## 0.2.0rc5 · Release candidate / 候选版
 
 - Replace a pocket without losing its drilling pattern. Only complete groups transfer. / 换腔保留钻孔图，阵列只允许整组转移。

@@ -1,8 +1,8 @@
 # Local data and trust boundaries / 本地数据与信任边界
 
-Forge 0.2.0rc5 has no account, telemetry, cloud inference or automatic updater. The rules, CAD worker, camera and export checks run locally. The Windows setup program downloads pinned archives from python.org and the Python Package Index unless its offline option is selected. Source installation may also contact the Python Package Index. These installation requests do not contain designs.
+Forge 0.2.0rc6 has no account, telemetry, cloud inference or automatic updater. The rules, CAD worker, camera and export checks run locally. The Windows setup program downloads pinned archives from python.org and the Python Package Index unless its offline option is selected. Source installation may also contact the Python Package Index. These installation requests do not contain designs.
 
-Forge 0.2.0rc5 无需账号，不包含遥测、云端推理或自动更新。离线规则、几何造型、视图和导出检查都在本机完成。Windows 安装程序在未选离线模式时会从 python.org 和 Python 软件包索引下载锁定的安装文件。源码安装也可能访问该索引。安装请求不携带设计内容。
+Forge 0.2.0rc6 无需账号，不包含遥测、云端推理或自动更新。离线规则、几何造型、视图和导出检查都在本机完成。Windows 安装程序在未选离线模式时会从 python.org 和 Python 软件包索引下载锁定的安装文件。源码安装也可能访问该索引。安装请求不携带设计内容。
 
 ## What stays on disk / 磁盘内容
 
