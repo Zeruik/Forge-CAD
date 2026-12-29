@@ -69,3 +69,5 @@ python -m forge features check pair.zip --against pair.json
 For span W and ledge depth H, volume is `8 × (100W − 108H − π(18 + DL²/4 + DR²/4))`. The standalone binary STL reader checks both rims, cylindrical sampling, outer corners and 8 mm depth. It locates the shifted pair despite unchanged volume. The STEP reader is a separate Gmsh process on Windows, sharing OCCT with Forge. STL approximates circles with facets. Qt capture is offscreen.
 
 板宽为 W、凹台深度为 H 时，体积为 `8 × (100W − 108H − π(18 + DL²/4 + DR²/4))`。独立二进制 STL 程序检查上下圆环、采样覆盖、外框角点和 8 mm 深度，识别同体积错位。STEP 由 Windows 上独立 Gmsh 进程读取，与 Forge 共用 OCCT。STL 用三角面近似圆周。截图来自 Qt 离屏操作。
+
+[Add a linked window and blind channel / 添加联动矩形窗与盲槽](Routing.md)

@@ -111,15 +111,17 @@ def apply(doc, request):
     from . import features as f
     spec = f.compile_design(doc)
     if ("sketch" not in doc or type(request) is not dict
-            or request["revision"] != spec["fingerprint"]):
+            or request.get("revision") != spec["fingerprint"]):
         raise ConstraintError("revision", "Reopen the dimensioned sketch and check its revision.",
                               "请重新打开已标注尺寸的草图，核对修订。")
     result = spec["design"]
     if set(request) == {"revision", "remove"} and request["remove"] is True and "ports" in result:
+        if "routing" in result:
+            raise ConstraintError("dependency", "Remove the window and channel first.", "请先移除矩形窗与盲槽。")
         result.pop("ports")
         result["format"] = f.V9
         return f.compile_design(result)["design"]
     if set(request) != {"revision", "rules"}:
         raise ConstraintError("schema", "Expected revision and rules.", "需要修订与完整方程。")
-    result.update(format=f.V10, ports={"format": FORMAT, "rules": request["rules"]})
-    return compile_pair(result)["design"]
+    result.update(format=f.V11 if "routing" in result else f.V10, ports={"format": FORMAT, "rules": request["rules"]})
+    return f.compile_design(result)["design"]

@@ -114,6 +114,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS routing" in output, "Installed routing")
             require(b"PASS twin ports" in output, "Installed twin ports")
             require(b"PASS splice" in output, "Installed notch transaction")
             require(b"PASS dimensions" in output, "Installed dimension graph")
@@ -211,6 +212,39 @@ def exercise(out, cache, fetch):
     print(run("port measurements", sys.executable, "-I", "-S", "-B", reader, guide, "--ports").decode("ascii"))
     shifted_ports = run("wrong ports", sys.executable, "-I", "-S", "-B", reader, offset_dir, "--shifted-ports")
     require(b"Rejected shifted left port" in shifted_ports, "Wrong port was accepted")
+    cable = guide / "cable.json"
+    route = guide / "route-cli.json"
+    recipe = bundle / "examples/desk.routing.json"
+    run("routing create", *cli, "features", "outline", cable, "--routing", recipe, "-o", route)
+    require(route.read_bytes() == (guide / "route.json").read_bytes(), "Routing initial history")
+    wide = guide / "route-wide.json"
+    run("routing stretch", *cli, "features", "outline", route, "--dimensions", frame, "-o", wide)
+
+    def revise_route(doc, flag, output, values, expected=0):
+        revision = json.loads(run("routing refs", *cli, "features", "plan", doc))["revision"]
+        path = guide / ("request-"+output.name)
+        path.write_text(json.dumps(dict(revision=revision, **values)), encoding="utf8")
+        run("routing "+output.stem, *cli, "features", "outline", doc, flag, path, "-o", output, expected=expected)
+        if expected:
+            require(not output.exists(), "Rejected routing change written")
+
+    adjusted = guide / "route-adjusted.json"
+    revise_route(wide, "--ports", adjusted, {"rules": ["L + R = E4 + E6", "R - L = 62",
+                                                      "Y - E5 = -34", "DL = 26", "DR = 18"]})
+    edits = dict(window=dict(length="40", width="14", drop="26"),
+                 channel=dict(extension="12", width="8", rise="24", depth="4"))
+    final_route = guide / "route-final-cli.json"
+    revise_route(adjusted, "--routing", final_route, edits)
+    require(final_route.read_bytes() == (guide / "route-final.json").read_bytes(), "Routing full history")
+    revise_route(final_route, "--ports", guide / "dependent.json", {"remove": True}, 2)
+    edits["channel"]["depth"] = "8"
+    revise_route(final_route, "--routing", guide / "floor.json", edits, 2)
+    run("routing verify", *cli, "features", "check", guide / "route-final.zip", "--against", final_route)
+    run("routing wrong position", *cli, "features", "check", guide / "route-shift.zip",
+        "--against", final_route, expected=1)
+    measured = run("routing geometry", sys.executable, "-I", "-S", "-B", reader, guide, "--routing")
+    require(b"Rejected shifted window" in measured, "Missing routing negative control")
+    print(measured.decode("ascii"))
     source = guide / "transfer-start.json"
     refs = json.loads(run("row refs", *cli, "features", "plan", source))["revision_edges"]
     a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]

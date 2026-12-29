@@ -54,6 +54,7 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--routing", type=Path, help="outline: replace window/channel from revisioned JSON")
     binding.add_argument("--ports", type=Path, help="outline: twin circles from revision and rules JSON")
     binding.add_argument("--splice", type=Path, help="outline: split or merge a dimensioned edge using a JSON request")
     binding.add_argument("--dimensions", type=Path, help="outline: JSON with a rules array for this sketch")
@@ -87,13 +88,16 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
-            if args.ports:
+            if args.ports or args.routing:
                 if args.action != "outline" or not args.out:
-                    parser.error("Use features outline with --ports and -o NEW.json")
+                    parser.error("Use features outline with --ports or --routing and -o NEW.json")
                 from .projects import decode
                 from .feature_history import save_sketch
-                from .ports import apply
-                payload = decode(read_limited(args.ports, 8192), 8192)
+                if args.routing:
+                    from .routing import apply
+                else:
+                    from .ports import apply
+                payload = decode(read_limited(args.ports or args.routing, 8192), 8192)
                 _print(save_sketch(args.file, args.out, payload, apply))
                 return 0
             if args.splice:

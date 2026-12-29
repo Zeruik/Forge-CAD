@@ -1,0 +1,87 @@
+"""Live orthographic review of the linked cable cuts."""
+from PySide6.QtWidgets import (QDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QLineEdit, QListWidget, QPushButton, QVBoxLayout)
+
+from . import catalog, features, routing
+from .outline_editor import Plan
+
+
+class RoutingDialog(QDialog):
+    def __init__(self, parent, doc):
+        super().__init__(parent)
+        self.doc, self.t = doc, parent.t
+        self.revision = features.compile_design(doc)["fingerprint"]
+        t = self.t
+        self.setWindowTitle(t("Cable routing", "理线开口"))
+        self.resize(900, 560)
+        row = QHBoxLayout(self)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        row.addLayout(left, 3)
+        row.addLayout(right, 2)
+        self.points = doc["features"][0]["points"][:-1]
+        self.errors, self.candidate = (), None
+        self.edges = QListWidget(self)
+        self.edges.hide()
+        self.canvas = Plan(self)
+        left.addWidget(self.canvas, 1)
+        self.notice = QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.setMinimumHeight(75)
+        left.addWidget(self.notice)
+        hint = QLabel(t("Both cuts follow the midpoint of L and R. Lengths default to mm. Save v11 separately.",
+                        "两处开口跟随 L、R 中点，长度默认 mm。请另存 v11 完整历史。"))
+        hint.setWordWrap(True)
+        right.addWidget(hint)
+        self.groups, self.fields = {}, {}
+        active = doc.get("routing", routing.DEFAULT)
+        names = {"length": t("Length", "长度"), "width": t("Width", "宽度"),
+                 "drop": t("Center below Y", "中心低于圆心"),
+                 "extension": t("Past L and R per end", "两端各超出圆心"),
+                 "rise": t("Center above Y", "中心高于圆心"), "depth": t("Depth", "深度")}
+        for role, defaults in routing.DEFAULT.items():
+            group = QGroupBox(t("Through window", "贯穿矩形窗") if role == "window" else
+                              t("Blind channel · amber", "平底盲槽 · 橙色"))
+            self.groups[role] = group
+            group.setCheckable(True)
+            form = QFormLayout(group)
+            for name in defaults:
+                value = active.get(role, defaults)[name]
+                field = QLineEdit(value)
+                field.setMaxLength(32)
+                self.fields[role+"."+name] = field
+                form.addRow(names[name], field)
+                field.textChanged.connect(self.review)
+            group.setChecked(role in active)
+            group.toggled.connect(self.review)
+            right.addWidget(group)
+        self.apply = QPushButton(t("Preview solid", "预览实体"))
+        self.apply.clicked.connect(self.accept)
+        right.addWidget(self.apply)
+        self.cancel = QPushButton(t("Cancel", "取消"))
+        self.cancel.clicked.connect(self.reject)
+        right.addWidget(self.cancel)
+        self.review()
+
+    def review(self):
+        self.candidate, self.errors = None, ()
+        request = {k: {n: self.fields[k+"."+n].text().strip() for n in routing.DEFAULT[k]}
+                   for k, group in self.groups.items() if group.isChecked()}
+        if not request:
+            request["remove"] = True
+        bad = None
+        try:
+            doc = routing.apply(self.doc, dict(revision=self.revision, **request))
+            self.candidate = features.compile_design(doc)
+            lines = []
+            for key, (x, y, z, a, b, d) in self.candidate.get("routing", {}).get("xyz_lwd_mm", {}).items():
+                lines.append(f"{key}   ({x:g}, {y:g})   {a:g} × {b:g} × {d:g} mm   Z={z:g}")
+            msg = "\n".join(lines) or self.t("Remove all routing cuts", "移除全部理线开口")
+        except catalog.DesignError as exc:
+            bad, self.errors = exc.field, getattr(exc, "edges", ())
+            msg = self.t(exc.en, exc.zh) + self.t(" · Outline only", " · 仅显示轮廓")
+        for key, field in self.fields.items():
+            field.setStyleSheet("border: 1px solid #bd4023" if key == bad else "")
+        self.apply.setEnabled(bool(self.candidate))
+        self.notice.setStyleSheet("color: #00766e" if self.candidate else "color: #a53220")
+        self.notice.setText(msg)
+        self.canvas.update()

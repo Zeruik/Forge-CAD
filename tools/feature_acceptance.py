@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--routing", action="store_true", help="Cable plate")
 sessions.add_argument("--ports", action="store_true", help="Twin circular openings")
 sessions.add_argument("--dimensions", action="store_true", help="Paired openings with linear constraints")
 sessions.add_argument("--transfer", action="store_true", help="Joint sketch and array edit")
@@ -37,7 +38,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -183,6 +184,125 @@ def file_action(key, name):
     assert (out / name).is_file(), editor.notice.text()
 
 
+def routing_session():
+    global editor
+    import json
+    src = Path(__file__).resolve().parents[1] / "examples"
+    from forge import features, ports
+    desk = json.loads((src / "desk.features.json").read_bytes())
+    pair = ports.apply(desk, json.loads((src / "desk.ports.json").read_bytes()))
+    original = json.dumps(pair).encode()
+    (out / "cable.json").write_bytes(original)
+    file_action("load", "cable.json")
+    base = editor.timeline
+    assert state_file.name.startswith("features.v11.")
+
+    def edit(action, keep=True):
+        select(0)
+        errors_seen = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                def write(i, value):
+                    box.table.setCurrentCell(i, 0)
+                    field = box.table.cellWidget(i, 0)
+                    field.setFocus()
+                    QTest.keyClick(field, Qt.Key_A, Qt.ControlModifier)
+                    QTest.keyClicks(field, value)
+                    assert field.text() == value
+
+                if action in ("create", "tune", "shift"):
+                    def set_value(name, value):
+                        field = box.fields[name]
+                        field.setFocus()
+                        QTest.keyClick(field, Qt.Key_A, Qt.ControlModifier)
+                        QTest.keyClicks(field, value)
+                        assert field.text() == value
+                    if action == "create":
+                        set_value("channel.depth", "8")
+                        assert not box.apply.isEnabled() and "channel.depth" in box.notice.text()
+                        set_value("channel.depth", "3")
+                        set_value("window.drop", "8")
+                        assert not box.apply.isEnabled() and "port_left" in box.notice.text()
+                        print("Blocked", box.notice.text(), flush=True)
+                        set_value("window.drop", "27")
+                    elif action == "tune":
+                        for name, value in zip(("window.length", "window.width", "window.drop",
+                                                "channel.extension", "channel.width", "channel.rise",
+                                                "channel.depth"), ("40", "14", "26", "12", "8", "24", "4")):
+                            set_value(name, value)
+                        assert box.grab().save(str(out / "routing.png"))
+                    else:
+                        set_value("window.drop", "23")
+                elif action == "resize":
+                    write(1, "E2 = 21 cm")
+                    write(4, "E3 - E5 = 20")
+                    assert box.candidate["ports"]["x_y_d_mm"]["port_left"] == [81, 42, 24]
+                elif action == "adjust":
+                    for i, value in enumerate(("R - L = 62", "Y - E5 = -34", "DL = 26", "DR = 18"), 1):
+                        write(i, value)
+                    assert box.candidate["ports"]["x_y_d_mm"]["port_right"] == [136, 46, 18]
+                    assert not box.drop.isEnabled()
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                errors_seen.append(exc)
+                box.reject()
+
+        QTimer.singleShot(130, drive)
+        click(editor.dimension_button if action == "resize" else
+              editor.ports_button if action == "adjust" else editor.route_button)
+        if errors_seen:
+            raise errors_seen[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+
+    edit("create", False)
+    assert editor.timeline == base
+    edit("create")
+    first = editor.timeline
+    file_action("save", "route.json")
+    file_action("zip", "route.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == base.current and "v11" in editor.history_hint.text()
+    file_action("save", "route-redo.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == first
+    edit("resize")
+    edit("adjust")
+    before = editor.timeline
+    data = state_file.read_bytes()
+    edit("tune", False)
+    assert editor.timeline == before and state_file.read_bytes() == data
+    edit("tune")
+    final = editor.timeline
+    assert features.compile_design(final.current)["routing"]["xyz_lwd_mm"] == {
+        "cable_window": [85, 13, 0, 40, 14, 8], "tie_channel": [62, 66, 4, 86, 8, 4]}
+    file_action("save", "route-final.json")
+    file_action("zip", "route-final.zip")
+    edit("shift")
+    file_action("zip", "route-shift.zip")
+    command(editor.tools["undo"])
+    command(editor.tools["undo"])
+    assert editor.timeline.current == before.current
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == History.unpack(state_file.read_bytes())
+    command(editor.tools["redo"])
+    assert editor.timeline.current == final.current
+    file_action("save", "route-recovered.json")
+    file_action("load", "route-final.json")
+    assert editor.timeline == final
+    file_action("zip", "route-reopen.zip")
+    assert (out / "route-reopen.zip").read_bytes() == (out / "route-final.zip").read_bytes()
+    assert (out / "cable.json").read_bytes() == original
+    print("PASS routing", flush=True)
+
+
 def ports_session():
     global editor
     import json
@@ -191,7 +311,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v10.")
+    assert state_file.name.startswith("features.v11.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -304,7 +424,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v10.")
+    assert state_file.name.startswith("features.v11.")
 
     def edit(action):
         select(0)
@@ -710,7 +830,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v10.")
+    assert state_file.name.startswith("features.v11.")
 
     def sketch(action):
         select(0)
@@ -1466,8 +1586,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports:
-        if args.ports:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing:
+        if args.routing:
+            routing_session()
+        elif args.ports:
             ports_session()
         elif args.dimensions:
             dimensions_session()
@@ -1924,6 +2046,7 @@ try:
     transfer_session()
     dimensions_session()
     ports_session()
+    routing_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

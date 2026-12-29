@@ -66,6 +66,11 @@ class DimensionDialog(QDialog):
             note.setText(t("Save v10 separately. RC10 cannot open it.", "请另存 v10，RC10 无法打开。"))
         if pair and "ports" in doc:
             self.drop = control(t("Preview removing both", "预览移除双圆"), self.drop_ports, right)
+        if "routing" in doc:
+            if pair:
+                self.drop.setEnabled(False)
+            note.setText(t("Remove routing before deleting ports. Save v11 separately.",
+                           "删除双圆前先移除理线开口。请另存 v11。"))
         note.setWordWrap(True)
         right.addWidget(note)
         self.apply = control(t("Preview solid", "预览实体"), self.accept, right)

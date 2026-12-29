@@ -147,6 +147,6 @@ def apply(doc, rules):
             i = outline.stop_index(points, stop, profile["id"])
             stop.update(start=new[i][:], end=new[i+1][:])
     profile.update(points=new, source="manual")
-    result.update(format=features.V10 if "ports" in result else features.V9,
+    result.update(format=features.V11 if "routing" in result else features.V10 if "ports" in result else features.V9,
                   sketch=dict(format=FORMAT, directions=directions(points), rules=rules))
     return features.compile_design(result)["design"]

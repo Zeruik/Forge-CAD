@@ -50,18 +50,46 @@ def transfer(folder):
                 assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
 
 
-def ports(folder, shifted=False):
+def check_cuts(edges, cuts):
+    for x, y, z, a, b in cuts:
+        corners = [(x, y), (x+a, y), (x+a, y+b), (x, y+b)]
+        for u, v in zip(corners, corners[1:]+corners[:1]):
+            assert ((*u, z), (*u, 8)) in edges, ("wall", u, z)
+            for h in (z, 8):
+                assert ((*u, h), (*v, h)) in edges, ("rim", u, v, h)
+
+
+def ports(folder, shifted=False, routing=False):
     # Drawing dimensions only. Do not read the document or receipt.
     cases = (("pair", 180, 86, 66, 114, 48, 12, 8),
              ("desk-wide", 210, 80, 81, 129, 42, 12, 8),
              ("desk-final", 210, 80, 74, 136, 46, 13, 9))
+    if routing:
+        cases = (("route", *cases[0][1:]), ("route-final", *cases[-1][1:]),
+                 ("route-shift", *cases[-1][1:]))
     for name, w, floor, left, right, y, rl, rr in cases:
         if shifted and name != "desk-final":
             continue
         outline = [(0, 0), (w, 0), (w, 100), (w/2+54, 100), (w/2+54, floor),
                    (w/2-54, floor), (w/2-54, 100), (0, 100)]
         volume = 8*(100*w - 108*(100-floor) - math.pi*(18+rl**2+rr**2))
+        cuts = []
+        if routing:
+            cuts = ([(73, 15, 0, 34, 12), (56, 68, 5, 68, 6)] if name == "route" else
+                    [(85, 13, 0, 40, 14), (62, 66, 4, 86, 8)])
+            volume -= sum(a*b*(8-z) for _, _, z, a, b in cuts)
         edges = measure(folder, name, (w, 100, 8), [], volume, 6)
+        if name == "route-shift":
+            try:
+                check_cuts(edges, cuts)
+            except AssertionError as exc:
+                if exc.args != (("wall", (85, 13), 0),):
+                    raise
+                cuts[0] = (85, 16, 0, 40, 14)
+                print("Rejected shifted window at (85,13)")
+            else:
+                raise AssertionError("Missed shifted window")
+        check_cuts(edges, cuts)
         for a, b in zip(outline, outline[1:]+outline[:1]):
             for z in (0, 8):
                 assert ((*a, z), (*b, z)) in edges
@@ -70,6 +98,9 @@ def ports(folder, shifted=False):
                 if (x, v, z, Z) == (X, V, 0, 8)}
         assert set(outline) <= rims
         rims -= set(outline)
+        for x, v, z, a, b in cuts:
+            if z == 0:
+                rims -= {(x, v), (x+a, v), (x+a, v+b), (x, v+b)}
         if shifted:
             assert not any(abs(math.dist(p, (74, 46))-13) < 0.0001 for p in rims)
             y += 3
@@ -203,6 +234,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--routing"]:
+        ports(root, routing=True)
+        sys.exit(0)
     if sys.argv[2:] in (["--ports"], ["--shifted-ports"]):
         ports(root, sys.argv[2] == "--shifted-ports")
         sys.exit(0)

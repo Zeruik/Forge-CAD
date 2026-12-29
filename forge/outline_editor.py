@@ -39,7 +39,12 @@ class Plan(QWidget):
                     x, y = op["origin"][:2]
                     if op["shape"] == "box":
                         a, b = op["size"][:2]
+                        p.save()
+                        if op["id"] in box.candidate.get("routing", {}).get("xyz_lwd_mm", {}):
+                            p.setBrush(QColor("#ffd58c" if op["id"] == "tie_channel" else "#ffffff"))
+                            p.setPen(QPen(QColor("#985200" if op["id"] == "tie_channel" else "#006c66"), 2))
                         p.drawRect(QRectF(project(x, y+b), project(x+a, y)))
+                        p.restore()
                     else:
                         radius = op["radius"]*scale
                         center = project(x, y)
