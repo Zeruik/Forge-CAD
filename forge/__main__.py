@@ -54,6 +54,8 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--against", type=Path, metavar="REFERENCE",
+                         help="check: compare a ZIP with a rebuilt feature design or active history revision")
     features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for a compatibility copy")
     args = parser.parse_args(argv)
     try:
@@ -64,6 +66,16 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.against is not None:
+                if args.action != "check" or args.out is not None:
+                    parser.error("--against requires features check without --out")
+                from .feature_compare import compare
+                from .feature_history import History, LIMIT
+                doc = History.unpack(read_limited(args.against, LIMIT)).current
+                with Runner() as runner:
+                    result = compare(args.file, doc, runner.build(doc))
+                _print(result)
+                return 0 if result["matches"] else 1
             _print(execute(args.action, args.file, args.out, move=args.move_pocket, center=args.center_hole,
                            release=args.release_pocket, adopt=args.adopt_pocket, fit=args.fit_pocket))
         elif args.command == "graph":

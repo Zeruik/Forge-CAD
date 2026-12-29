@@ -106,6 +106,14 @@ def exercise(out, cache, fetch):
                      ROOT / "tools" / (test + "_acceptance.py"), "--installed", packages,
                      "--out", out / test)
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
+        if test == "feature":
+            require(b"PASS compare fixture" in output, "Installed comparison workflow")
+    guide = out / "feature"
+    for stage, expected in (("c", 0), ("b", 1)):
+        report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",
+                                "--against", guide / "guide-history.json", expected=expected))
+        require(report["matches"] == (stage == "c") and len(report["changed_stl_rims"]) == expected * 4,
+                "Installed geometry comparison")
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
     tray = bundle / "examples/tray.features.json"
     require(tray.read_text("utf8") == (ROOT / "examples/tray.features.json").read_text("utf8"),

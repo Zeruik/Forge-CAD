@@ -667,6 +667,7 @@ class Viewport(QWidget):
         self._dim_hover = ""
         self._mode = "edges"
         self._selection = set()
+        self._rim_marks = ()
         self._hover = -1
         self._press = None
         self._dragging = False
@@ -679,6 +680,7 @@ class Viewport(QWidget):
 
     def set_mesh(self, mesh: dict | None, reset: bool = True):
         self._mesh = _Mesh(mesh) if mesh and mesh.get("triangles") else None
+        self._rim_marks = ()
         self._selection.clear()
         self._end_drag()
         if reset:
@@ -733,6 +735,7 @@ class Viewport(QWidget):
         )
 
     def select_face(self, face_id: int):
+        self._rim_marks = ()
         self._selection = {face_id} if self._mesh and 0 <= face_id < len(self._mesh.faces) else set()
         self.update()
 
@@ -740,12 +743,34 @@ class Viewport(QWidget):
         self.select_ops({op_id} if op_id else set())
 
     def select_ops(self, ids):
+        self._rim_marks = ()
         self._selection.clear()
         if self._mesh and ids:
             for index, face in enumerate(self._mesh.faces):
                 if face.get("op") in ids or ids.intersection(face.get("ops", ())):
                     self._selection.add(index)
         self.update()
+
+    def mark_rims(self, rims):
+        """Pin diagnostics to trusted bore mouths even when the wall is edge-on."""
+        self.select_ops(set(rims))
+        self._rim_marks = tuple(((*item["xy_mm"], item["depth_mm"]), item["diameter_mm"]/2)
+                                for item in rims.values())
+
+    def _paint_marks(self, painter, frame):
+        # Screen-space annotations only. Never change depth, mesh or pick targets.
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setBrush(Qt.NoBrush)
+        for point, radius in self._rim_marks:
+            center = frame.project(point)
+            size = max(10.0, min(22.0, frame.scale * radius + 5))
+            for color, width in (("#FFFFFF", 4.5), ("#D33812", 2.5)):
+                painter.setPen(_stroke(QColor(color), width))
+                painter.drawEllipse(center, size, size)
+                for direction in (QPointF(1, 0), QPointF(-1, 0), QPointF(0, 1), QPointF(0, -1)):
+                    painter.drawLine(center + direction * size, center + direction * (size + 3))
+        painter.restore()
 
     def _invalidate(self, pan_only=False):
         if pan_only and self._frame is not None:
@@ -786,6 +811,8 @@ class Viewport(QWidget):
         rect = QRectF(self.rect())
         with QPainter(self) as painter:
             frame.scene(painter, rect, self._mode, self._selection, self._hover, self._dark, self._dragging)
+            if self._rim_marks:
+                self._paint_marks(painter, frame)
             frame.triad(painter, rect, self._dark)
             if self._dimensions and not self._dragging:
                 self.dimension_regions = paint_dimensions(painter, frame, rect, self._dark, self._dim_hover)

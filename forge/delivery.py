@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import zipfile
+import zlib
 from pathlib import Path
+from typing import NamedTuple
 
 from . import __version__, graph
 from .jobs import Product
@@ -62,8 +64,22 @@ def archive_data(document, product, info):
     return out.getvalue()
 
 
+class Bundle(NamedTuple):
+    design: Timeline | dict
+    info: dict
+    document: bytes
+    step: bytes
+    stl: bytes
+
+
 def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, dict]:
     """Verify layout and digests without extraction. This is an integrity check only."""
+    parts = read_bundle(data, features_only=features_only)
+    return parts.design, parts.info
+
+
+def read_bundle(data: bytes, *, features_only=False) -> Bundle:
+    """Return validated metadata and both payloads from the same in-memory archive."""
     if not 0 < len(data) <= 32 << 20:
         raise ValueError("Unexpected archive size")
     expected = {"design.forge": GRAPH_PROJECT_LIMIT, "receipt.json": 128 << 10,
@@ -94,8 +110,8 @@ def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, 
                 provenance = _provenance(timeline)
             info = decode(archive.read("receipt.json"))
             stl = archive.read("model.stl")
-            hashes = {"design.forge": sha(document), "model.stl": sha(stl),
-                      "model.step": sha(archive.read("model.step"))}
+            step = archive.read("model.step")
+            hashes = {"design.forge": sha(document), "model.stl": sha(stl), "model.step": sha(step)}
             if features_only:
                 features.check_claims(spec, info, stl)
             if ("centered" in info) != ("centered" in provenance):
@@ -104,8 +120,8 @@ def check_bundle(data: bytes, *, features_only=False) -> tuple[Timeline | dict, 
                     or any(info.get(k) != v for k, v in provenance.items())
                     or info.get("design_sha256") != identity):
                 raise ValueError("Bundle integrity failure")
-            return timeline, info
-    except (zipfile.BadZipFile, NotImplementedError, EOFError) as exc:
+            return Bundle(timeline, info, document, step, stl)
+    except (zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error) as exc:
         raise ValueError("Invalid ZIP data") from exc
 
 

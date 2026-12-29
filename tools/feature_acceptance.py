@@ -14,7 +14,9 @@ parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
-parser.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
+sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--compare", action="store_true", help="Run only the asymmetric locator workflow")
+sessions.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
 parser.add_argument("--tray-action", choices=["save", "edit", "redo"], default="edit")
 args = parser.parse_args()
 base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
@@ -24,7 +26,9 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.tray:
+if args.compare:
+    out.mkdir(parents=True)
+elif args.tray:
     out.mkdir(parents=True)
     (out / "tray.json").write_bytes(args.tray.read_bytes())
 elif not args.interrupt:
@@ -121,7 +125,7 @@ def file_action(key, name):
         if Path(modal.directory().absolutePath()).resolve() != out:
             modal.setDirectory(str(out))
         wait(lambda: Path(modal.directory().absolutePath()).resolve() == out)
-        if key == "load":
+        if key in ("load", "compare"):
             from PySide6.QtWidgets import QFileSystemModel
             model = modal.findChild(QFileSystemModel)
             if model:
@@ -129,7 +133,7 @@ def file_action(key, name):
         field = modal.findChild(QLineEdit, "fileNameEdit")
         type_into(field, name)
         box = modal.findChild(QDialogButtonBox)
-        action = box.button(QDialogButtonBox.Open if key == "load" else QDialogButtonBox.Save)
+        action = box.button(QDialogButtonBox.Open if key in ("load", "compare") else QDialogButtonBox.Save)
         deadline = time.monotonic() + 7
         while not action.isEnabled() and time.monotonic() < deadline:
             QTest.qWait(80)
@@ -163,6 +167,121 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def compare_session():
+    """An asymmetric locator with a floor pattern and a full-height datum."""
+    from forge import feature_history as h, features
+
+    doc, pocket = h.append(features.plate(144, 84, 12), "pocket", None,
+                           dict(x=10, y=12, length=88, width=56, depth=5))
+    doc, _ = h.append(doc, "array", pocket, dict(x=20, y=22, diameter=4, pitch_x=34, pitch_y=36), 3, 2)
+    doc = h.edit(doc, {"cut2_pitch_x": "=symmetric", "cut2_pitch_y": "=symmetric"})
+    doc, _ = h.append(doc, "hole", pocket, dict(x=67, y=39, diameter=6))
+    doc, _ = h.append(doc, "hole", "base", dict(x=120, y=41, diameter=5))
+    original = dumps(doc)
+    (out / "guide.json").write_bytes(original)
+    file_action("load", "guide.json")
+    first, product_a = editor.timeline, editor.product
+    assert first.current == doc, editor.notice.text()
+    file_action("zip", "guide-a.zip")
+
+    def compare_with(name, expected):
+        checkpoint = state_file.read_bytes()
+        timeline, product = editor.timeline, editor.product
+        file_action("compare", name)
+        notice = editor.notice.text()
+        print("COMPARE", name, notice, flush=True)
+        assert (editor.t("Mismatch", "不一致") if expected else editor.t("Match", "对照通过")) in notice
+        faces = product.mesh["faces"]
+        assert {faces[i]["op"] for i in editor.viewer._selection} == expected
+        assert all(tag in notice for tag in expected)
+        assert editor.timeline is timeline and editor.product is product
+        assert state_file.read_bytes() == checkpoint and not window.runner.busy
+
+    select(5)
+    type_into(editor.inputs["cut3_x"][0], "54")
+    type_into(editor.inputs["cut3_y"][0], "22")
+    assert not editor.tools["compare"].isEnabled()
+    command(editor.build)
+    assert not editor.preview and "cut2__r1c2" in editor.notice.text(), editor.notice.text()
+    click(editor.cancel)
+    for keep in (False, True):
+        select(5)
+        type_into(editor.inputs["cut3_x"][0], "6.8 cm")
+        command(editor.build)
+        assert editor.preview and not editor.tools["compare"].isEnabled(), editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+        if not keep:
+            assert editor.timeline == first == History.unpack(state_file.read_bytes())
+    file_action("zip", "guide-b.zip")
+    compare_with("guide-a.zip", {"cut3"})
+
+    # Equal solid volume, count and bounds. Even matching receipt digests
+    # must not make a different bore position pass the design comparison.
+    from dataclasses import replace
+    from forge.feature_compare import compare
+    from forge.projects import sha
+
+    product_b = editor.product
+    assert abs(product_a.metrics["step_volume"] - product_b.metrics["step_volume"]) < 1e-6
+    binary = product_b.stl
+    reversed_records = binary[:84] + b"".join(binary[i:i+50] for i in range(len(binary)-50, 83, -50))
+    for key, step, mesh in (("step", product_a.step, binary), ("stl", product_b.step, product_a.stl),
+                            ("both", product_a.step, product_a.stl), ("reordered", product_b.step, reversed_records)):
+        trusted = editor.timeline.current
+        proof = receipt(trusted, product_b)
+        proof["sha256"].update({"model.step": sha(step), "model.stl": sha(mesh)})
+        mixed = archive_data(dumps(trusted), replace(product_b, step=step, stl=mesh), proof)
+        candidate = out / (key + ".zip")
+        candidate.write_bytes(mixed)
+        assert check_bundle(mixed, features_only=True)[0] == trusted
+        report = compare(candidate, trusted, product_b)
+        assert report["checks"]["active_design"] and report["checks"]["topology"]
+        assert report["matches"] == (key == "reordered")
+        assert report["checks"]["step_bytes"] == (key in ("stl", "reordered"))
+        assert report["same_stl_surface"] == (key in ("step", "reordered"))
+        assert set(report["changed_stl_rims"]) == ({"cut3"} if key in ("stl", "both") else set())
+    compare_with("reordered.zip", set())
+    compare_with("both.zip", {"cut3"})
+    (out / "invalid.zip").write_bytes(b"truncated")
+    file_action("compare", "invalid.zip")
+    assert editor.t("Cannot compare", "无法对照") in editor.notice.text()
+    assert not editor.viewer._rim_marks and editor.product is product_b
+    command(editor.tools["undo"])
+    compare_with("guide-a.zip", set())
+    command(editor.tools["redo"])
+    compare_with("guide-b.zip", set())
+    select(4)
+    type_into(editor.inputs["cut2_x"][0], "22")
+    preview(True)
+    file_action("zip", "guide-c.zip")
+    file_action("save", "guide-history.json")
+    current = editor.timeline
+    file_action("load", "guide-history.json")
+    assert editor.timeline == current == History.unpack(state_file.read_bytes())
+    click(editor.views["top"])
+    compare_with("guide-b.zip", {f"cut2__r{r}c{c}" for r in (1, 2) for c in (1, 3)})
+    assert editor.grab().save(str(out / "compare.png"))
+    # A selected cylinder can be entirely invisible from above. Verify the
+    # rendered annotations at all six pattern positions, also after rotation.
+    view = editor.viewer
+    for angle in ("top", "iso"):
+        click(editor.views[angle])
+        image = view.grab().toImage()
+        ratio = image.devicePixelRatio()
+        for x in (22, 54, 86):
+            for y in (22, 58):
+                point = (view._camera().project((x, y, 7)) * ratio).toPoint()
+                span = int(19 * ratio)
+                marked = any(image.pixelColor(i, j).name() == "#d33812"
+                             for i in range(point.x()-span, point.x()+span)
+                             for j in range(point.y()-span, point.y()+span))
+                assert marked == (x != 54), (angle, x, y)
+    file_action("compare", "guide-c.zip")
+    assert not view._rim_marks and not view._selection
+    assert (out / "guide.json").read_bytes() == original
+    print("PASS compare fixture", flush=True)
 
 
 def tray_session():
@@ -266,8 +385,11 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = out / "state/features.v3.current.json"
-    if args.tray:
-        tray_session()
+    if args.tray or args.compare:
+        if args.compare:
+            compare_session()
+        else:
+            tray_session()
         editor.reject()
         assert window.timeline == before and not window.runner.busy
         sys.exit(0)
@@ -687,6 +809,7 @@ try:
     assert float(editor.inputs["driver.thickness"][0].text()) == 4
     file_action("save", "driven-flat.json")
     print("PASS indirect thickness, height, hole offsets, cycle rejection and replay", flush=True)
+    compare_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

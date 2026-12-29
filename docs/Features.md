@@ -415,3 +415,63 @@ Windows Qt 离屏导出后，用独立进程的 Gmsh 5.0.0 实际回读。两条
 | 0 | 142460.619600 | 142462.054673 | 2732 |
 | 4 | 117875.274424 | 117876.240928 | 2748 |
 | 7 | 99436.265543 | 99436.880619 | 2748 |
+
+## Compare an export against the open revision · 与当前修订对照
+
+**Development branch only, after RC5.** Open the trusted feature JSON in **Feature editor**.
+Confirm or cancel any preview, then choose **Compare ZIP** beside the camera controls.
+Select a previously exported feature ZIP. The editor reuses the confirmed build and leaves both
+files, the history cursor and recovery state intact. A red target shows where the current model
+expects a bore whose STL rim is missing or changed. Orbit or zoom to separate close markers.
+IDs such as `cut2__r1c3` identify a feature, row and column in the reference revision.
+They do not depend on OCCT face numbering. After resizing an array, verify the position too.
+
+**仅限 RC5 之后的开发分支。** 在**组合特征**中打开可信的工程 JSON，确认或取消预览，
+再点视角按钮旁的**对照 ZIP**，选择以前的组合特征导出包。对照复用已确认的重建结果，
+保留两份文件、历史位置和恢复快照。红色靶标表示当前模型中应有的孔口，导入包的 STL
+在该处缺少相应轮廓或轮廓有变化。可旋转或缩放查看密集标记。`cut2__r1c3` 表示参照修订中
+特征 cut2 的第 1 行第 3 列。定位使用特征及行列编号，不依赖 OCCT 面序号。阵列数量变化后也应核对坐标。
+
+![Qt offscreen, four moved bores on the locator / Qt 离屏实测，定位夹具的四个移位孔](images/compare-fixture.png)
+
+Reproduce in a new output folder with the development environment. The test creates synthetic
+parts and intentionally mismatched ZIPs. Keep them separate from production exports.
+在开发环境中用新目录复现。此验收会生成合成零件和故意错配的 ZIP，请与正式交付件分开。
+
+```text
+python -I -B tools/feature_acceptance.py --compare --out out/locator
+python -m forge features check out/locator/guide-c.zip --against out/locator/guide-history.json
+python -m forge features check out/locator/guide-b.zip --against out/locator/guide-history.json
+```
+
+With `--against`, the CLI rebuilds the separate reference JSON at its saved cursor.
+C returns 0. B returns 1 with four affected hole IDs in `changed_stl_rims`.
+An invalid file or failed build returns 2. Plain `features check` checks internal integrity only.
+Comparison checks the active design, exact STEP bytes and stored STL coordinates, oriented
+surface boundaries, topology and signed volume. Triangle record order and a change of diagonal
+inside an axis-aligned planar patch can pass. STEP is never executed or loaded into a CAD
+reader from this ZIP. A byte difference alone does not prove a shape change. No markers means
+no missing reference rim was localized. Always check the overall result. This does not verify
+authorship, arbitrary CAD equivalence, load capacity or fitness for manufacture.
+
+加 `--against` 时，命令行重建独立参照 JSON 中保存的活动修订。C 返回 0，B 返回 1，
+`changed_stl_rims` 列出四处孔位。文件无效或重建失败返回 2。单用 `features check` 只查包内
+完整性。对照检查活动设计、STEP 字节、STL 存储坐标、有向表面边界、拓扑和有符号体积。
+三角面记录重排、坐标轴对齐平面内部换对角线均可通过。对照时不调用 CAD 内核解析外部包内的
+STEP。单纯字节差异不能证明形状变化。没有靶标仅表示未定位到缺失的参照孔口，仍需查看总结果。
+本检查不认证作者，也不判定任意 CAD 等价性、承载或制造适用性。
+
+| Revision / 修订 | Ø6 XY (mm) | Ø4 array X (mm) / 阵列 X | STEP (mm³) | STL (mm³) |
+| --- | --- | --- | ---: | ---: |
+| A | 67, 39 | 20, 54, 88 | 119550.672648 | 119551.569002 |
+| B | 68, 39 | 20, 54, 88 | 119550.672648 | 119551.569002 |
+| C | 68, 39 | 22, 54, 86 | 119550.672648 | 119551.569002 |
+
+Windows Qt offscreen exports reopened in Gmsh 5.0.0 in a separate process. Both STEP readers
+use OCCT. Each solid measured 144 × 84 × 12 mm with six Ø4 bores at Y = 22 and 58,
+one Ø6 bore through the 7 mm floor, and a full-depth Ø5 datum at (120, 41).
+All three closed STL meshes had 2,748 triangles and 16 verified end rings.
+
+Windows Qt 离屏导出后用独立进程的 Gmsh 5.0.0 回读。两条 STEP 路径均使用 OCCT。
+每件为 144 × 84 × 12 mm 的单实体，六个 Ø4 孔分布在 Y = 22 和 58 mm，两排孔和 Ø6 孔穿透
+7 mm 底板，(120, 41) mm 处 Ø5 定位孔贯穿全厚。三份闭合 STL 各有 2,748 个三角面，均核验了 16 个端环。

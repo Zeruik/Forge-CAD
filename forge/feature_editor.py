@@ -87,6 +87,9 @@ class Editor(QDialog):
                                      callback=lambda k=key: self.viewer.set_view(k))
             angles.addWidget(self.views[key])
         angles.addStretch()
+        self.tools["compare"] = button("feature_compare", self.t("Compare ZIP", "对照 ZIP"),
+                                       role="line", height=29, callback=self.compare_export)
+        angles.addWidget(self.tools["compare"])
         center.addLayout(angles)
         center.addWidget(self.viewer, 1)
         body.addLayout(center, 1)
@@ -150,6 +153,7 @@ class Editor(QDialog):
         self.cancel.setEnabled(not clean)
         self.commit.setVisible(bool(self.preview))
         if not busy and not self.preview and self.dirty():
+            self.viewer.mark_rims({})
             self.notice.setText(self.t("Draft · rebuild or cancel before changing selection.",
                                        "草稿 · 请重建或取消，再切换特征。"))
 
@@ -596,6 +600,46 @@ class Editor(QDialog):
             self.start(self.timeline.change(result), "preview")
         except catalog.DesignError as exc:
             self.error(exc)
+
+    def compare_export(self):
+        from .feature_compare import compare
+
+        name, _ = QFileDialog.getOpenFileName(
+            self, self.t("Compare ZIP with current revision", "与当前版本对照"), "", "ZIP (*.zip)")
+        if not name:
+            return
+        self.viewer.select_ops(set())
+        try:
+            report = compare(Path(name), self.timeline.current, self.product)
+        except (OSError, ValueError):
+            self.notice.setText(self.t("Cannot compare. Choose a valid Forge feature ZIP.",
+                                       "无法对照，请选择有效的 Forge 组合特征 ZIP。"))
+            return
+        if report["matches"]:
+            self.notice.setText(self.t("Match · current design, STEP bytes and STL surface.",
+                                       "对照通过 · 当前设计、STEP 字节与 STL 表面一致。"))
+            return
+        checks, rims = report["checks"], report["changed_stl_rims"]
+        issues = []
+        if not checks["active_design"]:
+            issues.append(self.t("design", "设计"))
+        if not checks["step_bytes"]:
+            issues.append(self.t("STEP bytes", "STEP 字节"))
+        if not checks["stl_receipt"]:
+            issues.append(self.t("STL receipt", "STL 收据"))
+        if not report["same_stl_surface"]:
+            issues.append(self.t("STL surface", "STL 表面"))
+        message = self.t("Mismatch · ", "不一致 · ") + " / ".join(issues)
+        if rims:
+            self.viewer.mark_rims(rims)
+            ids = ", ".join(list(rims)[:4]) + ("…" if len(rims) > 4 else "")
+            message += self.t(" · Expected bore outlines differ at ",
+                              f" · 当前模型有 {len(rims)} 个孔的轮廓不符，见 ") + ids
+            if len(rims) == 1:
+                bore = next(iter(rims.values()))
+                x, y = bore["xy_mm"]
+                message += f"  ({x:g}, {y:g})  Ø{bore['diameter_mm']:g} mm"
+        self.notice.setText(message)
 
     def load(self):
         if not self.discard_ok():
