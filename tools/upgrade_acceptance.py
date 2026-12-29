@@ -108,6 +108,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS link preflight" in output, "Installed joint edit")
             require(b"PASS shared diameters" in output, "Installed linked diameters")
             require(b"PASS wall bindings" in output, "Installed wall constraints")
             require(b"PASS edge fit" in output, "Installed opposing edge workflow")
@@ -124,6 +125,15 @@ def exercise(out, cache, fetch):
         "--size", "cut4", "8 mm", "-o", guide / "matched-cli.json")
     require((guide / "matched-cli.json").read_bytes() == (guide / "matched.json").read_bytes(),
             "Resizing from the other compartment must produce the same history")
+    plate = bundle / "examples/alignment.features.json"
+    report = json.loads(run("inspect before linking", *cli, "features", "diameter", plate,
+                            "--inspect-link", "cut2", "cut1", expected=1))
+    require(report["maximum_mm"] == 9 and len(report["conflicts"]) == 2 and report["stays"] == ["cut3"],
+            "Unexpected limit or affected features")
+    run("link and resize", *cli, "features", "diameter", plate, "--join-at", "cut2", "cut1", "8 mm",
+        "-o", guide / "joined-cli.json")
+    require((guide / "joined-cli.json").read_bytes() == (guide / "joined.json").read_bytes(),
+            "The atomic link must produce the same history from both entry points")
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
                        ROOT / "tools/wall_readback.py", guide, "--organizer")

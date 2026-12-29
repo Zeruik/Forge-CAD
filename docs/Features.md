@@ -3,6 +3,28 @@
 Forge 0.2.0rc6. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc6。0.1.0 安装包不包含此编辑器。
 
+## Check a link before rebuilding · 联动前检查（开发分支 / after RC6）
+
+Open the [alignment plate](../examples/alignment.features.json). Select **cut2 → Share with cut1**. Both rows would collide at Ø12. The markers identify the affected holes on the last confirmed shape. The full group can reach Ø9 because both radii change together at 10 mm center spacing with a 1 mm gap. Changing only cut2 against a fixed Ø12 neighbor would allow just Ø6.
+
+In the shared diameter field under the selector enter **0.8 cm**. Rebuild and confirm. One undo restores both the old grouping and sizes. The separate cut3 keeps Ø4 and stays 18 mm from the right edge as the plate grows. A blank field adopts the target diameter. Make any position or pitch changes separately. Rebuild still validates the full design.
+
+打开[五孔定位板](../examples/alignment.features.json)，选 **cut2 → 联动至 cut1**。若沿用 Ø12，两排孔都会相交。视口在已确认的模型上圈出冲突孔。两列中心距为 10 mm，需保留 1 mm 间隙。如果相邻孔固定为 Ø12，单改 cut2 最多只能用 Ø6。联动后两侧半径一起变化，上限变为 Ø9。
+
+在下拉框下方的联动直径栏填 **0.8 cm**，重建后确认。一次撤销即可还原分组和尺寸。原组留下的 cut3 保持 Ø4，板长变化后仍距右边 18 mm。留空则沿用目标孔径。孔位和间距需单独编辑，重建时仍会校验完整设计。
+
+![Qt offscreen · 两排孔同时冲突，定位孔保留 / two conflicts and one unchanged datum](images/link-limit.png)
+
+```sh
+python -m forge features diameter examples/alignment.features.json --inspect-link cut2 cut1
+python -m forge features diameter examples/alignment.features.json --join-at cut2 cut1 "8 mm" -o joined.json
+python -m forge features build joined.json -o joined.zip
+```
+
+The first command reads the active revision only. Exit 1 means conflicts were found, as expected here. Exit 0 means the fixed-center check passed. The next command saves one validated edit to a new file.
+
+首条命令只读当前版本，发现冲突时退出码为 1，本例即如此。退出码 0 表示通过固定孔位预检。第二条命令将通过重建校验的联动改径作为一次编辑另存。
+
 ## Linked diameters · 跨仓孔径联动（开发分支 / after RC6）
 
 Open [the two-compartment organizer](../examples/organizer.features.json) in the feature editor. The floors are 6 and 8 mm thick. Select the three-hole array `cut4`, scroll to **Diameter group**, choose **Share with cut3**, rebuild and confirm. Only the selected feature joins the other group. A matching number alone leaves the holes independent.

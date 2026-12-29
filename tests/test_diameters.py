@@ -70,3 +70,44 @@ class DiameterTests(TestCase):
                                    ("cut1", "share", "cut4"), ("cut3", "share", "unknown")):
             with self.assertRaises(catalog.DesignError):
                 d.change(self.linked, key, action, value)
+
+
+class JoinTests(TestCase):
+    def setUp(self):
+        path = Path(__file__).resolve().parents[1] / "examples/alignment.features.json"
+        self.doc = f.loads(path.read_bytes())
+
+    def test_recompute_both_sides_and_preserve_source_peers(self):
+        spec = f.compile_design(self.doc)
+        self.assertEqual(d.limit(spec, ["cut2", "cut3"])[0], 6)
+        report = d.inspect_link(spec, "cut2", "cut1")
+        self.assertEqual(report["maximum_mm"], 9)
+        self.assertEqual(report["stays"], ["cut3"])
+        self.assertEqual(report["conflicts"], [[f"cut1__r{i}c1", f"cut2__r{i}c1"] for i in (1, 2)])
+        self.assertEqual(len(report["holes"]), 4)
+        self.assertFalse(d.inspect_link(spec, "cut2", "cut1", "9")["conflicts"])
+
+    def test_atomic_resize_and_replay(self):
+        before = h.History.first(self.doc)
+        for bad in ("9.001", "0", "10 cm", "1 kg"):
+            with self.assertRaises(catalog.DesignError):
+                d.change(self.doc, "cut2", "join_at", "cut1", bad)
+        self.assertEqual(before.current, self.doc)
+        after = d.change(self.doc, "cut2", "join_at", "cut1", "9 mm")
+        saved = h.History.unpack(before.change(after).pack())
+        self.assertEqual(saved.cursor, 1)
+        self.assertEqual(saved.move(-1).current, self.doc)
+        self.assertEqual(saved.current["fields"]["cut3_x"], self.doc["fields"]["cut3_x"])
+        self.assertEqual(d.members(saved.current, "cut3"), ["cut3"])
+        self.assertEqual(d.members(saved.current, "cut2"), ["cut1", "cut2"])
+
+    def test_relocate_after_tree_reorder_and_resize(self):
+        self.doc["features"][2:] = self.doc["features"][2:][::-1]
+        changed = d.change(self.doc, "cut2", "join_at", "cut1", "8")
+        moved = h.edit(changed, {"length": "144 mm", "width": "80 mm"})
+        bores = f.compile_design(moved)["reference"]["bores"]
+        self.assertEqual(bores["cut3"]["center"], [126, 36, 6])
+        self.assertEqual(bores["cut1__r2c1"]["center"], [32, 62, 6])
+        self.assertEqual(bores["cut3"]["radius"], 2)
+        self.assertEqual(bores["cut2__r1c1"]["radius"], 4)
+        self.assertEqual(bores["cut1__r1c1"]["radius"], 4)

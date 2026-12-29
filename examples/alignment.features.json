@@ -1,0 +1,111 @@
+{
+  "features": [
+    {
+      "id": "outline",
+      "length": "length",
+      "source": "rules",
+      "type": "rectangle",
+      "width": "width"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "columns": 1,
+      "diameter": "cut1_diameter",
+      "id": "cut1",
+      "pitch_y": "cut1_pitch_y",
+      "rows": 2,
+      "source": "manual",
+      "target": "base",
+      "type": "array",
+      "x": "cut1_x",
+      "y": "cut1_y"
+    },
+    {
+      "columns": 1,
+      "diameter": "cut2_diameter",
+      "id": "cut2",
+      "pitch_y": "cut2_pitch_y",
+      "rows": 2,
+      "source": "manual",
+      "target": "base",
+      "type": "array",
+      "x": "cut2_x",
+      "y": "cut2_y"
+    },
+    {
+      "diameter": "cut2_diameter",
+      "id": "cut3",
+      "source": "manual",
+      "target": "base",
+      "type": "hole",
+      "x": "cut3_x",
+      "y": "cut3_y"
+    }
+  ],
+  "fields": {
+    "cut1_diameter": {
+      "mm": 12.0,
+      "source": "manual"
+    },
+    "cut1_pitch_y": {
+      "mm": 36.0,
+      "source": "manual"
+    },
+    "cut1_x": {
+      "mm": 32.0,
+      "source": "manual"
+    },
+    "cut1_y": {
+      "layout": "top",
+      "offset": 18.0,
+      "owner": "cut1",
+      "target": "base"
+    },
+    "cut2_diameter": {
+      "mm": 4.0,
+      "source": "manual"
+    },
+    "cut2_pitch_y": {
+      "mm": 36.0,
+      "source": "manual"
+    },
+    "cut2_x": {
+      "mm": 42.0,
+      "source": "manual"
+    },
+    "cut2_y": {
+      "mm": 18.0,
+      "source": "manual"
+    },
+    "cut3_x": {
+      "layout": "right",
+      "offset": 18.0,
+      "owner": "cut3",
+      "target": "base"
+    },
+    "cut3_y": {
+      "mm": 36.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 12.0,
+      "source": "manual"
+    },
+    "length": {
+      "mm": 128.0,
+      "source": "manual"
+    },
+    "width": {
+      "mm": 72.0,
+      "source": "manual"
+    }
+  },
+  "format": "forge.features/4",
+  "unit": "mm"
+}

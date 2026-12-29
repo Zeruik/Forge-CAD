@@ -54,6 +54,10 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--inspect-link", nargs=2, metavar=("ID", "WITH"),
+                         help="diameter: report fixed-center conflicts without changing the file")
+    binding.add_argument("--join-at", nargs=3, metavar=("ID", "WITH", "MM"),
+                         help="diameter: link and set receiving group diameter in one revision")
     binding.add_argument("--share", nargs=2, metavar=("ID", "WITH"), help="diameter: join the other group")
     binding.add_argument("--detach", nargs=1, metavar="ID", help="diameter: make this group independent")
     binding.add_argument("--size", nargs=2, metavar=("ID", "MM"), help="diameter: resize all linked groups")
@@ -69,7 +73,17 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
-            for action in ("share", "detach", "size"):
+            if args.inspect_link:
+                if args.action != "diameter" or args.out:
+                    parser.error("Use features diameter --inspect-link without -o")
+                from .diameters import inspect_link
+                from .features import compile_design as compile_features
+                from .feature_history import History, LIMIT
+                report = inspect_link(compile_features(History.unpack(read_limited(args.file, LIMIT)).current),
+                                      *args.inspect_link)
+                _print(report)
+                return 1 if report["conflicts"] else 0
+            for action in ("share", "join_at", "detach", "size"):
                 edit = getattr(args, action)
                 if edit:
                     if args.action != "diameter" or not args.out:
@@ -78,7 +92,7 @@ def main(argv=None):
                     _print(save(args.file, args.out, action, edit))
                     return 0
             if args.action == "diameter":
-                parser.error("Choose --share, --detach or --size")
+                parser.error("Choose --inspect-link, --join-at, --share, --detach or --size")
             if args.against is not None:
                 if args.action != "check" or args.out is not None:
                     parser.error("--against requires features check without --out")

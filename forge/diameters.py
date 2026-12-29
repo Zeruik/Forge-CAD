@@ -28,7 +28,7 @@ def members(doc, key):
     return [name for name, field in fields.items() if field == fields[key]]
 
 
-def limit(spec, keys):
+def _bounds(spec, keys):
     """Maximum diameter for fixed centers and hosts, considering every linked bore."""
     boxes = {op["id"]: features.Region(*op["origin"][:2], *op["size"][:2], 0)
              for op in spec["plan"]["ops"] if op["shape"] == "box"}
@@ -47,25 +47,54 @@ def limit(spec, keys):
                 if other != body:
                     options.append((2*(region.distance(x, y)-features.WEB), f"{tag} / {other}"))
         for other, b in ref["bores"].items():
-            if tag != other:
+            if tag != other and (other not in active or tag < other):
                 room = math.dist((x, y), b["center"][:2]) - features.WEB
                 value = room if other in active else 2*(room-b["radius"])
                 options.append((value, f"{tag} / {other}"))
-    return min(options)
+    return options
 
 
-def change(doc, key, action, value=None):
+def limit(spec, keys):
+    return min(_bounds(spec, keys))
+
+
+def inspect_link(spec, key, other, requested=None):
+    """Only key leaves its old group. The entire receiving group changes together."""
+    doc = spec["design"]
+    source = members(doc, key)
+    target = members(doc, other)
+    if key in target:
+        history.reject("Choose a different local diameter.", "请选择另一组局部孔径。")
+    field = groups(doc)[other]
+    size = spec["solved"][field]["mm"] if requested is None else catalog.length_mm(requested, field)
+    if size < 1:
+        history.reject("Minimum diameter is 1 mm.", "最小孔径为 1 mm。")
+    joined = [*target, key]
+    bounds = _bounds(spec, joined)
+    maximum, first = min(bounds)
+    ref = spec["reference"]
+    affected = {tag: ref["owners"][tag] for tag in ref["bores"] if ref["owners"][tag] in joined}
+    return dict(members=joined, stays=[k for k in source if k != key], holes=affected,
+                diameter_mm=size, maximum_mm=maximum, limiting=first,
+                conflicts=[cause.split(" / ") for cap, cause in sorted(bounds) if size > cap + 1e-9])
+
+
+def change(doc, key, action, value=None, requested=None):
     spec = features.compile_design(doc)
     result = spec["design"]
     peers = members(result, key)
     fields = groups(result)
     name = fields[key]
     item = next(f for f in result["features"] if f["id"] == key)
-    if action == "share":
-        if value not in fields or value in peers:
-            history.reject("Choose a different local diameter.", "请选择另一组局部孔径。")
+    if action in ("share", "join_at"):
+        report = inspect_link(spec, key, value, requested)
+        if report["conflicts"]:
+            raise DiameterLimit(report["limiting"], report["diameter_mm"], report["maximum_mm"])
         item["diameter"] = fields[value]
         history.prune(result)
+        if requested is not None:
+            # The intermediate link alone can collide. Validate only the complete proposal.
+            result["fields"][fields[value]] = dict(mm=report["diameter_mm"], source="manual")
     elif action == "detach":
         if len(peers) < 2:
             history.reject("Diameter is already independent.", "该孔径已经独立。")

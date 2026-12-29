@@ -1,4 +1,4 @@
-"""Independent binary STL checks for wall and organizer fixtures. No Forge or CAD imports."""
+"""Independent binary STL checks for wall, organizer and plate fixtures. No Forge or CAD imports."""
 from collections import Counter
 import math
 from pathlib import Path
@@ -55,6 +55,10 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     if "--organizer" in sys.argv[2:]:
         organizer(root)
+        for name, length in (("joined", 128), ("longer", 144)):
+            bores = [(x, y, 4, 12) for x in (32, 42) for y in (18, 54)]
+            bores.append((length-18, 36, 2, 12))
+            measure(root, name, (length, 72, 12), bores, length*72*12 - 816*math.pi, 3.0)
     check(root, "wall-linked", 96, 64, [76, 100], [45, 65], (26, 22))
     check(root, "expanded", 108, 66, [76, 96, 116], [51, 71], (30, 26))
     for revision in ("resumed", "rebuilt"):

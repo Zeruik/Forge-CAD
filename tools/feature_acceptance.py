@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--link-test", action="store_true", help="Run the five-hole alignment plate")
 sessions.add_argument("--diameters", action="store_true", help="Run the two-compartment organizer")
 sessions.add_argument("--walls", action="store_true", help="Run the persistent wall workflow")
 sessions.add_argument("--edges", action="store_true", help="Run only the opposing edge fixture")
@@ -29,7 +30,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -173,6 +174,65 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def link_session():
+    from forge import diameters
+
+    source = Path(__file__).resolve().parents[1] / "examples/alignment.features.json"
+    original = source.read_bytes()
+    (out / "alignment.json").write_bytes(original)
+    file_action("load", "alignment.json")
+    click(editor.views["top"])
+    start = editor.timeline
+    checkpoint = state_file.read_bytes()
+
+    def link():
+        select(3)
+        box = editor.diameter_choice
+        editor.scroll.ensureWidgetVisible(box)
+        box.setFocus()
+        for _ in range(box.findData("cut1")):
+            QTest.keyClick(box, Qt.Key_Down)
+        assert box.currentData() == "cut1"
+        editor.scroll.ensureWidgetVisible(editor.join_size)
+        assert not editor.build.isEnabled() and not window.runner.busy
+        assert not editor.pending and editor.timeline == start and state_file.read_bytes() == checkpoint
+        assert "9 mm" in editor.group_hint.text() and "cut3" not in editor.group_hint.text()
+        assert len(editor.viewer._rim_marks) == 4
+        assert "9 mm" in editor.notice.text() and "cut3" in editor.notice.text(), editor.notice.text()
+
+    link()
+    print("LIMIT", editor.notice.text(), flush=True)
+    assert editor.grab().save(str(out / "link-limit.png"))
+    type_into(editor.join_size, "9.001")
+    assert not editor.build.isEnabled()
+    type_into(editor.join_size, "9")
+    preview(False)
+    assert editor.timeline == start and state_file.read_bytes() == checkpoint
+    link()
+    type_into(editor.join_size, "0.8 cm")
+    preview(True)
+    joined = editor.timeline
+    assert joined.cursor == start.cursor + 1
+    assert diameters.members(joined.current, "cut2") == ["cut1", "cut2"]
+    assert diameters.members(joined.current, "cut3") == ["cut3"]
+    file_action("save", "joined.json")
+    file_action("zip", "joined.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == start.current
+    file_action("save", "redo-link.json")
+    file_action("load", "redo-link.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == joined == History.unpack(state_file.read_bytes())
+    select(0)
+    type_into(editor.inputs["length"][0], "144")
+    preview(True)
+    file_action("save", "longer.json")
+    file_action("load", "longer.json")
+    file_action("zip", "longer.zip")
+    assert (out / "alignment.json").read_bytes() == original
+    print("PASS link preflight", flush=True)
 
 
 def diameter_session():
@@ -615,8 +675,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters:
-        if args.diameters:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test:
+        if args.link_test:
+            link_session()
+        elif args.diameters:
             diameter_session()
         elif args.walls:
             wall_session()
@@ -1049,6 +1111,7 @@ try:
     edge_session()
     wall_session()
     diameter_session()
+    link_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:
