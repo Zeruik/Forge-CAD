@@ -128,7 +128,21 @@ def move_pocket(doc, target, coordinates):
     return fit_pocket(doc, target, coordinates)
 
 
-def fit_pocket(doc, target, dimensions):
+def edge_choices(items, solved, target):
+    """Axes free to follow either side for this edit. Derived axes keep their solver."""
+    for item in items:
+        if item.get("target") != target:
+            continue
+        for axis in ("x", "y"):
+            pitch = item.get("pitch_" + axis)
+            if solved[item[axis]].get("layout") == "center":
+                continue
+            if pitch and solved[pitch].get("layout") == "symmetric":
+                continue
+            yield item["id"], axis
+
+
+def fit_pocket(doc, target, dimensions, *, far_edges=frozenset()):
     """Apply a new rectangle and its dependent coordinates in one solved revision."""
     spec = features.compile_design(doc)
     items = spec["design"]["features"]
@@ -151,18 +165,26 @@ def fit_pocket(doc, target, dimensions):
                    location + " · 联动修改需要独立的局部尺寸。")
         updates[name] = value
 
+    if not isinstance(far_edges, (set, frozenset)) or far_edges.difference(
+            edge_choices(items, spec["solved"], target)):
+        reject("Choose free axes on this pocket only.", "仅可选择此凹腔上的自由轴。")
+    deltas = {}
     for prop, value in dimensions.items():
         key = profile[prop]
         destination = catalog.length_mm(value, key)
-        delta = destination - spec["solved"][key]["mm"]
-        if not delta:
-            continue
-        change(profile, prop, destination)
-        if prop in ("x", "y"):
-            for item in children:
-                field = spec["solved"][item[prop]]
-                if field.get("layout") != "center":
-                    change(item, prop, field["mm"] + delta)
+        deltas[prop] = destination - spec["solved"][key]["mm"]
+        if deltas[prop]:
+            change(profile, prop, destination)
+    # Compute each origin once. Opposing changes of position and span can
+    # leave the far edge fixed, even when the near edge moves.
+    for item in children:
+        for axis, span in (("x", "length"), ("y", "width")):
+            field = spec["solved"][item[axis]]
+            delta = deltas.get(axis, 0)
+            if (item["id"], axis) in far_edges:
+                delta += deltas.get(span, 0)
+            if delta and field.get("layout") != "center":
+                change(item, axis, field["mm"] + delta)
     # Resolve center and pitch bindings against the final rectangle only.
     return edit(spec["design"], updates)
 

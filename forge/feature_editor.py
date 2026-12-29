@@ -358,6 +358,7 @@ class Editor(QDialog):
         self.margin_buttons = {}
         self.release = self.adopt = None
         self.follow = None
+        self.edge_buttons = {}
         clear(self.form)
         self.scroll.verticalScrollBar().setValue(0)
 
@@ -408,6 +409,21 @@ class Editor(QDialog):
                     "Edit position and size together. Center and equal margins follow the new pocket.",
                     "可同时调整位置与长宽，居中和等边距按新凹腔重算。") +
                     " · " + ", ".join(ids), "hint", wrap=True))
+                choices = list(history.edge_choices(doc["features"], solved, pocket))
+                if choices:
+                    hint = label(self.t("This edit only · default left / bottom. Override by group.",
+                                        "仅本次调整 · 默认随左边和下边，可按孔组选另一侧。"), "hint", wrap=True)
+                    self.form.addWidget(hint)
+                    hint.hide()
+                    self.follow.toggled.connect(hint.setVisible)
+                for group, axis in choices:
+                    side = self.t("Right", "右边") if axis == "x" else self.t("Top", "上边")
+                    box = QCheckBox(f"{group} · {side}")
+                    box.setObjectName(f"follow_{group}_{axis}")
+                    self.edge_buttons[group, axis] = box
+                    self.form.addWidget(box)
+                    box.hide()
+                    self.follow.toggled.connect(box.setVisible)
         for prop in history.DIMENSIONS:
             if prop not in item or item[prop] in self.inputs:
                 continue
@@ -570,7 +586,8 @@ class Editor(QDialog):
                         history.reject("Edit formula inputs separately.", "请单独修改公式输入。")
                     target = doc["features"][self.tree.currentRow() + 1]["id"]
                     values = {k: changes[sketch[k]] for k in props if sketch[k] in changes}
-                    result = history.fit_pocket(doc, target, values)
+                    far = {key for key, box in self.edge_buttons.items() if box.isChecked()}
+                    result = history.fit_pocket(doc, target, values, far_edges=far)
                 else:
                     result = history.edit(doc, changes, resize=resize)
                 focus = self.selected()["id"]

@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--edges", action="store_true", help="Run only the opposing edge fixture")
 sessions.add_argument("--compare", action="store_true", help="Run only the asymmetric locator workflow")
 sessions.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
 parser.add_argument("--tray-action", choices=["save", "edit", "redo"], default="edit")
@@ -26,7 +27,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare:
+if args.compare or args.edges:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -167,6 +168,73 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def edge_session():
+    """Resize a cradle between two sets of locator holes in one revision."""
+    from forge import feature_history as h, features
+
+    doc, host = h.append(features.plate(156, 96, 16), "pocket", None,
+                         dict(x=12, y=10, length=120, width=70, depth=6))
+    for x in (22, 122):
+        doc, _ = h.append(doc, "array", host, dict(x=x, y=20, diameter=5, pitch_y=48), 1, 2)
+    doc, _ = h.append(doc, "hole", host, dict(x=72, y=45, diameter=8))
+    doc = h.edit(doc, {"cut2_pitch_y": "=symmetric", "cut4_x": "=center", "cut4_y": "=center"})
+    original = dumps(doc)
+    (out / "cradle.json").write_bytes(original)
+    file_action("load", "cradle.json")
+    before = editor.timeline
+    assert before.current == doc
+    file_action("zip", "wide.zip")
+
+    def toggle(control):
+        editor.scroll.ensureWidgetVisible(control)
+        QTest.qWait(50)
+        QTest.mouseClick(control, Qt.LeftButton, pos=QPoint(8, control.height() // 2))
+        assert control.isChecked()
+
+    def resize(length, far=True):
+        select(2)
+        assert not editor.follow.isChecked()
+        toggle(editor.follow)
+        assert set(editor.edge_buttons) == {("cut2", "x"), ("cut3", "x"), ("cut3", "y")}
+        if far:
+            for axis in "xy":
+                toggle(editor.edge_buttons["cut3", axis])
+        for prop, value in dict(x="18", y="14", length=length, width="64").items():
+            field = editor.inputs["cut1_" + prop][0]
+            editor.scroll.ensureWidgetVisible(field)
+            type_into(field, value)
+        command(editor.build)
+        print("EDGE", length, editor.notice.text(), flush=True)
+        assert editor.timeline == before == History.unpack(state_file.read_bytes())
+
+    resize("80", False)
+    assert not editor.preview and "cut3__r1c1" in editor.notice.text()
+    click(editor.cancel)
+    resize("24")
+    assert not editor.preview and "cut2__" in editor.notice.text() and "cut3__" in editor.notice.text()
+    click(editor.cancel)
+    for keep in (False, True):
+        resize("8 cm")
+        assert editor.preview, editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+    after = editor.timeline
+    assert len(after.revisions) == 2
+    spec = features.compile_design(after.current)
+    assert [v["center"][:2] for v in spec["reference"]["bores"].values()] == [
+        [28, 24], [28, 68], [88, 18], [88, 66], [58, 46]]
+    file_action("zip", "narrow.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == doc
+    file_action("save", "cradle-redo.json")
+    file_action("load", "cradle-redo.json")
+    command(editor.tools["redo"])
+    assert editor.timeline == after == History.unpack(state_file.read_bytes())
+    file_action("zip", "restored.zip")
+    file_action("save", "cradle-final.json")
+    assert (out / "cradle.json").read_bytes() == original
+    print("PASS edge fit", flush=True)
 
 
 def compare_session():
@@ -385,8 +453,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = out / "state/features.v3.current.json"
-    if args.tray or args.compare:
-        if args.compare:
+    if args.tray or args.compare or args.edges:
+        if args.edges:
+            edge_session()
+        elif args.compare:
             compare_session()
         else:
             tray_session()
@@ -810,6 +880,7 @@ try:
     file_action("save", "driven-flat.json")
     print("PASS indirect thickness, height, hole offsets, cycle rejection and replay", flush=True)
     compare_session()
+    edge_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

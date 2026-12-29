@@ -108,6 +108,9 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS edge fit" in output, "Installed opposing edge workflow")
+            require((out / "feature/narrow.zip").read_bytes() == (out / "feature/restored.zip").read_bytes(),
+                    "Export changed after history replay")
     guide = out / "feature"
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

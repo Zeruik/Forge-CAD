@@ -94,3 +94,17 @@ class FeatureTransactions(TestCase):
         self.assertEqual(len(features.compile_design(plate)["reference"]["bores"]), 6)
         with self.assertRaises(features.Conflict):
             h.edit(plate, {"cut1_pitch_y": "4mm"})
+
+
+class EdgeFitTests(TestCase):
+    def test_far_edge_fixed_and_invalid_bindings(self):
+        doc, host = h.append(features.plate(), "pocket", None, dict(x=10, y=10, length=90, width=60, depth=4))
+        doc, hole = h.append(doc, "hole", host, dict(x=90, y=40, diameter=6))
+        doc = h.edit(doc, {"cut2_y": "=center"})
+        before = features.dumps(doc)
+        for key in ((hole, "y"), ("stale", "x"), (host, "x")):
+            with self.assertRaises(catalog.DesignError):
+                h.fit_pocket(doc, host, {"length": 60}, far_edges={key})
+        fixed = h.fit_pocket(doc, host, {"x": 40, "length": 60}, far_edges={(hole, "x")})
+        self.assertEqual(fixed["fields"]["cut2_x"], doc["fields"]["cut2_x"])
+        self.assertEqual(features.dumps(doc), before)

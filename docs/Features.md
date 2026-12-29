@@ -475,3 +475,29 @@ All three closed STL meshes had 2,748 triangles and 16 verified end rings.
 Windows Qt 离屏导出后用独立进程的 Gmsh 5.0.0 回读。两条 STEP 路径均使用 OCCT。
 每件为 144 × 84 × 12 mm 的单实体，六个 Ø4 孔分布在 Y = 22 和 58 mm，两排孔和 Ø6 孔穿透
 7 mm 底板，(120, 41) mm 处 Ø5 定位孔贯穿全厚。三份闭合 STL 各有 2,748 个三角面，均核验了 16 个端环。
+
+## Resize between opposing locator rows · 保持两侧定位孔边距
+
+**Development branch after RC5.** Select the pocket's explicit rectangle in **Feature editor**.
+Check **Move holes with pocket**. Each eligible group follows the left and bottom edges by default.
+Check **Right** or **Top** beside a group ID to follow the opposite wall on that axis.
+Change the position and size together, preview and confirm. One undo restores the entire edit.
+These choices apply to this edit only. The resulting coordinates are saved. Existing centering
+and equal-margin axes remain automatic. Shared or formula-driven dimensions cannot be moved
+implicitly. The CLI retains its original left/bottom behavior.
+
+**RC5 后开发分支。** 在**组合特征**中选择有明确位置和尺寸的凹腔矩形草图，
+勾选**随凹腔移动孔**。默认跟随左边和下边。在相应孔组标识旁选**右边**或**上边**，
+再同时调整位置与长宽，预览后确认。一次撤销即可恢复整次修改。选边仅对本次编辑生效，
+工程保存调整后的坐标。已有居中、等边距轴自动求解。联动不会隐式修改共用或公式驱动的坐标。
+命令行仍按原来的左边和下边规则移动。
+
+Run `python -I -B tools/feature_acceptance.py --edges --out out/cradle` in a fresh directory.
+Open `cradle.json`, follow the right and top edges for cut3, then set X, Y, length and width
+to 18, 14, 80 and 64 mm. Both rows keep 10 mm horizontal margins. The left pair keeps equal
+vertical margins. The right pair keeps its 48 mm pitch and 12 mm top margin. A length of 24 mm
+causes a collision. Cancel it to keep the original revision.
+
+用上述命令在新目录生成夹具。打开 `cradle.json`，让 cut3 跟随右边和上边，
+把 X、Y、长、宽改为 18、14、80、64 mm。左右两排分别距侧壁 10 mm，左排上下等距，
+右排保持 48 mm 孔距和 12 mm 上边距。若长度改为 24 mm，两排孔会冲突，可取消并保留原修订。
