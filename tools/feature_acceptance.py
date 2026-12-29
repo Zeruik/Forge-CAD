@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--jaws", action="store_true", help="Two-edge locating slot")
 sessions.add_argument("--bench", action="store_true", help="Bench stop identity")
 sessions.add_argument("--outline", action="store_true", help="Two-access fixture")
 sessions.add_argument("--taper", action="store_true", help="Six-sided locating cradle")
@@ -33,7 +34,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -179,13 +180,125 @@ def file_action(key, name):
     assert (out / name).is_file(), editor.notice.text()
 
 
+def jaws_session():
+    original = (Path(__file__).resolve().parents[1] / "examples/jaws.features.json").read_bytes()
+    (out / "jaws.json").write_bytes(original)
+    file_action("load", "jaws.json")
+
+    def edit(action):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                def choose(row):
+                    item = box.edges.item(row)
+                    box.edges.scrollToItem(item)
+                    QTest.mouseClick(box.edges.viewport(), Qt.LeftButton, Qt.NoModifier,
+                                     box.edges.visualItemRect(item).center())
+                    assert box.edges.currentRow() == row
+
+                if action == "assign":
+                    choose(3)
+                    click(box.pin)
+                    assert not box.pin_b.isEnabled()
+                    choose(5)
+                    click(box.pin_b)
+                elif action in ("BA", "AB"):
+                    for role in action:
+                        click(box.jumps["AB".index(role)])
+                        assert box.edges.currentRow() == (3 if role == "A" else 5)
+                        type_into(box.offset, "14.4 cm" if role == "A" else "96")
+                        if role == "B" and action == "BA":
+                            assert not box.apply.isEnabled()
+                            print("PAIR conflict", box.notice.text(), flush=True)
+                else:
+                    click(box.jumps[0])
+                    click(box.remove if action == "merge" else box.add)
+                    assert box.lost == {"A"} and not box.apply.isEnabled() and not box.pin_b.isEnabled()
+                    assert box.guide[0] == (5 if action == "merge" else 9)
+                    print("PAIR lost A", box.notice.text(), flush=True)
+                    if action != "split":
+                        click(box.cancel)
+                        return
+                    click(box.pin)
+                    click(box.jumps[1])
+                    assert box.edges.currentRow() == 9
+                    assert box.grab().save(str(out / "jaws.png"))
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(120, drive)
+        click(editor.outline_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        if action not in ("cancel", "merge"):
+            assert editor.preview, editor.notice.text()
+            click(editor.commit)
+
+    edit("assign")
+    first = editor.timeline.current
+    file_action("save", "jaw-assigned.json")
+    select(1)
+    type_into(editor.inputs["height"][0], "10")
+    preview(True)
+    select(2)
+    for key, value in (("cut1_pitch_x", "36"), ("cut1_diameter", "8")):
+        field = editor.inputs[key][0]
+        editor.scroll.ensureWidgetVisible(field)
+        type_into(field, value)
+    click(editor.counts[0])
+    QTest.keyClick(editor.counts[0], Qt.Key_Up)
+    preview(True)
+    base = editor.timeline
+    assert base.current["stop"] == first["stop"] and base.current["guide"] == first["guide"]
+    file_action("save", "jaw-base.json")
+    file_action("zip", "jaw-base.zip")
+    edit("BA")
+    moved = editor.timeline
+    assert moved.cursor == base.cursor+1
+    assert moved.current["stop"]["start"] == [144, 108] and moved.current["guide"]["start"] == [96, 72]
+    file_action("save", "jaw-ba.json")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == base.current
+    edit("AB")
+    assert moved == editor.timeline
+    file_action("save", "jaw-ab.json")
+    file_action("zip", "jaw-moved.zip")
+    file_action("load", "jaw-ba.json")
+    edit("cancel")
+    assert moved == editor.timeline == History.unpack(state_file.read_bytes())
+    edit("split")
+    split = editor.timeline
+    assert split.current["stop"]["id"] != first["stop"]["id"]
+    assert split.current["guide"] == moved.current["guide"]
+    edit("merge")
+    assert split == editor.timeline == History.unpack(state_file.read_bytes())
+    command(editor.tools["undo"])
+    assert editor.timeline.current == moved.current
+    file_action("save", "jaw-redo.json")
+    file_action("load", "jaw-redo.json")
+    command(editor.tools["redo"])
+    assert split == editor.timeline == History.unpack(state_file.read_bytes())
+    file_action("save", "jaw-split.json")
+    file_action("load", "jaw-split.json")
+    file_action("zip", "jaw-split.zip")
+    assert (out / "jaws.json").read_bytes() == original
+    print("PASS jaws A+B", flush=True)
+
+
 def bench_session():
     from forge.outline_editor import OutlineDialog
 
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v7.")
+    assert state_file.name.startswith("features.v8.")
 
     def sketch(action):
         select(0)
@@ -941,8 +1054,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench:
-        if args.bench:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws:
+        if args.jaws:
+            jaws_session()
+        elif args.bench:
             bench_session()
         elif args.outline:
             outline_session()
@@ -1387,6 +1502,7 @@ try:
     taper_session()
     outline_session()
     bench_session()
+    jaws_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

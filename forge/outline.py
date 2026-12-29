@@ -102,6 +102,9 @@ def edge_table(spec):
     if "stop" in spec["design"]:
         stop = spec["design"]["stop"]
         rows[stop_index(loop, stop, spec["design"]["features"][0]["id"])]["stop_ref"] = stop["id"]
+    if "guide" in spec["design"]:
+        guide = spec["design"]["guide"]
+        rows[stop_index(loop, guide, spec["design"]["features"][0]["id"])]["guide_ref"] = guide["id"]
     return rows
 
 

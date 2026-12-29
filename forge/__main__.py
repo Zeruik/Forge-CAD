@@ -54,6 +54,9 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--mark-guide", metavar="REF", help="outline: designate guide B after stop A")
+    binding.add_argument("--move-pair", nargs=4, metavar=("REF1", "POS1", "REF2", "POS2"),
+                         help="outline: set A and B together in either order")
     binding.add_argument("--mark-stop", metavar="REF", help="outline: bind a new stop to a current edge ref")
     binding.add_argument("--move-edge", nargs=2, metavar=("REF", "POSITION"),
                          help="outline: current features plan edge ref and absolute X or Y")
@@ -79,6 +82,15 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.mark_guide is not None or args.move_pair:
+                if args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --mark-guide or --move-pair and -o NEW.json")
+                from .feature_history import save_sketch, mark_guide, move_pair
+                if args.move_pair:
+                    _print(save_sketch(args.file, args.out, args.move_pair, move_pair))
+                else:
+                    _print(save_sketch(args.file, args.out, args.mark_guide, mark_guide))
+                return 0
             if args.mark_stop is not None:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --mark-stop REF -o NEW.json")

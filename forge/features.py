@@ -21,7 +21,8 @@ V4 = "forge.features/4"
 V5 = "forge.features/5"
 V6 = "forge.features/6"
 V7 = "forge.features/7"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7)
+V8 = "forge.features/8"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8)
 TRIMS = ("lower_x", "lower_y", "upper_x", "upper_y")
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
@@ -108,12 +109,12 @@ def _fields(doc):
         _check(type(value) is dict, "length", path)
         if value in ({"layout": "symmetric"}, {"layout": "center"}):
             if value["layout"] == "center":
-                _check(doc["format"] in (V3, V4, V5, V6, V7), "center", path)
+                _check(doc["format"] in (V3, V4, V5, V6, V7, V8), "center", path)
             local[field] = value.copy()
             solved[field] = {**value, "source": "constraint"}
         elif value.keys() == {"layout", "offset", "owner", "target"}:
             n = value["offset"]
-            _check(doc["format"] in (V4, V5, V6, V7) and value["layout"] in SIDES
+            _check(doc["format"] in (V4, V5, V6, V7, V8) and value["layout"] in SIDES
                    and _identifier(value["owner"]) and _identifier(value["target"])
                    and type(n) in (int, float) and 0 < n <= 600, "datum", path)
             local[field] = {**value, "offset": float(n)}
@@ -397,13 +398,14 @@ def compile_design(doc):
     """Rebuild a detached plan, including optional v2 driver validation on every call."""
     if isinstance(doc, dict) and isinstance(doc.get("format"), str) and doc["format"].startswith("forge.features/"):
         _check(doc["format"] in VERSIONS, "version", "format")
-    _check(type(doc) is dict and doc.keys() - {"driver", "stop"} == {"format", "unit", "fields", "features"}
-           and doc["format"] in VERSIONS and ("stop" in doc) == (doc["format"] == V7)
+    _check(type(doc) is dict and doc.keys() - {"driver", "stop", "guide"} == {"format", "unit", "fields", "features"}
+           and doc["format"] in VERSIONS and ("stop" in doc) == (doc["format"] in (V7, V8))
+           and ("guide" in doc) == (doc["format"] == V8)
            and doc["unit"] == "mm", "schema", "document")
     features = doc["features"]
     _check(type(features) is list and 2 <= len(features) <= 24, "limit", "features")
     _check(isinstance(features[0], dict) and (features[0].get("type") == "taper") == (doc["format"] == V5)
-           and (features[0].get("type") == "outline") == (doc["format"] in (V6, V7)),
+           and (features[0].get("type") == "outline") == (doc["format"] in (V6, V7, V8)),
            "version", "features[0].type")
     fields, solved, driver = _fields(doc)
     plan, reference = _plan(features, solved)
@@ -412,14 +414,21 @@ def compile_design(doc):
     if version == FORMAT and any("layout" in value for value in fields.values()):
         version = V2
     design = {"format": version, "unit": "mm", "fields": fields, "features": [f.copy() for f in features]}
-    if version in (V6, V7):
+    if version in (V6, V7, V8):
         design["features"][0]["points"] = [p[:] for p in plan["ops"][0]["points"]]
-    if version == V7:
-        from .outline import stop_index
+    if version in (V7, V8):
+        from .outline import stop_index, OutlineError
         item = design["features"][0]
-        i = stop_index(item["points"], doc["stop"], item["id"])
-        design["stop"] = dict(id=doc["stop"]["id"], profile=item["id"],
-                              start=item["points"][i][:], end=item["points"][i+1][:])
+        taken = set()
+        for role in ("stop", "guide") if version == V8 else ("stop",):
+            i = stop_index(item["points"], doc[role], item["id"])
+            identity = doc[role]["id"]
+            if i in taken or identity in taken:
+                raise OutlineError("A and B need distinct edges and identities.",
+                                   "A 与 B 必须使用不同的边和标识。", i)
+            taken.update((i, identity))
+            design[role] = dict(id=identity, profile=item["id"],
+                                start=item["points"][i][:], end=item["points"][i+1][:])
     if driver:
         design["driver"] = driver
     data = encode(design)
@@ -548,14 +557,16 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] not in (V3, V4, V5, V6, V7):
+    if spec["design"]["format"] not in (V3, V4, V5, V6, V7, V8):
         return {}
     solved = spec["solved"]
     result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
-    if spec["design"]["format"] in (V4, V5, V6, V7):
-        if spec["design"]["format"] in (V6, V7):
+    if spec["design"]["format"] in (V4, V5, V6, V7, V8):
+        if spec["design"]["format"] in (V6, V7, V8):
             if "stop" in spec["design"]:
                 result["locating_stop"] = spec["design"]["stop"]
+            if "guide" in spec["design"]:
+                result["locating_guide"] = spec["design"]["guide"]
             result["outline_mm"] = spec["plan"]["ops"][0]["points"]
         if spec["design"]["format"] == V5:
             result["setbacks_mm"] = dict(zip(TRIMS, spec["plan"]["ops"][0]["setbacks"]))
@@ -636,7 +647,7 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
     if action == "plan":
         spec = compile_design(doc)
         extra = {}
-        if spec["design"]["format"] in (V6, V7):
+        if spec["design"]["format"] in (V6, V7, V8):
             from .outline import edge_table
             extra["revision_edges"] = edge_table(spec)
         return {"stage": "analytical_only", "fields": spec["solved"], **extra,

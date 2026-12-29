@@ -12,7 +12,8 @@ V4 = "forge.feature-history/4"
 V5 = "forge.feature-history/5"
 V6 = "forge.feature-history/6"
 V7 = "forge.feature-history/7"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7)
+V8 = "forge.feature-history/8"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -23,6 +24,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V8 in versions:
+        return V8
     if features.V7 in versions:
         return V7
     if features.V6 in versions:
@@ -96,12 +99,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] not in (features.V5, features.V6, features.V7):
+            if result["format"] not in (features.V5, features.V6, features.V7, features.V8):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -163,7 +166,7 @@ def set_outline(doc, points):
     return sketch_revision(doc, points, None)
 
 
-def sketch_revision(doc, points, binding):
+def sketch_revision(doc, points, binding, guide=None):
     """The sketch editor tracks the stop through explicit splice operations."""
     from .outline import analyze, direction, OutlineError
     result = features.compile_design(doc)["design"]
@@ -176,26 +179,31 @@ def sketch_revision(doc, points, binding):
                    "长宽有共享或驱动关系，请使用独立尺寸。")
     elif item["type"] != "outline":
         reject("Start from a rectangle or orthogonal loop.", "请从矩形或正交轮廓开始。")
-    if binding is None and "stop" in result:
-        reject("Stop split or merged. Select a new stop or cancel.",
-               "定位边已分裂、合并或删除。请重新指定定位边或取消。")
-    if binding is not None:
+    if guide and not binding:
+        reject("Assign A first.", "请先指定 A。")
+    if binding:
         analyze(points)
-        i, identity, original_direction = binding
-        a, b = points[i:i+2]
-        if direction(a, b) != original_direction:
-            raise OutlineError("Stop reversed. Select a new stop or cancel.", "定位边方向反转，请重新指定或取消。", i)
-        result["stop"] = dict(id=identity, profile=item["id"], start=a[:], end=b[:])
-    result["format"] = features.V7 if binding else features.V6
+    for role, label, link in (("stop", "A", binding), ("guide", "B", guide)):
+        if link is None:
+            if role in result:
+                reject(f"{label} was lost. Select another edge or cancel.",
+                       f"{label} 已失效。请重新选边或取消。")
+            continue
+        i, identity, original_direction = link
+        if not 0 <= i < len(points)-1 or direction(*points[i:i+2]) != original_direction:
+            raise OutlineError(f"{label} reversed or missing. Reassign or cancel.",
+                               f"{label} 方向反转或缺失，请重新指定或取消。", i)
+        result[role] = dict(id=identity, profile=item["id"], start=points[i][:], end=points[i+1][:])
+    result["format"] = features.V8 if guide else features.V7 if binding else features.V6
     result["features"][0] = dict(id=item["id"], type="outline", source="manual", points=points)
     prune(result)
     return features.compile_design(result)["design"]
 
 
-def current_stop(doc):
+def current_stop(doc, role="stop"):
     from .outline import stop_index, direction
-    if "stop" in doc:
-        item, stop = doc["features"][0], doc["stop"]
+    if role in doc:
+        item, stop = doc["features"][0], doc[role]
         return (stop_index(item["points"], stop, item["id"]), stop["id"],
                 direction(stop["start"], stop["end"]))
 
@@ -206,35 +214,53 @@ def fresh_stop(points, i):
     return i, "stop:"+uuid4().hex, direction(points[i], points[(i+1) % len(points)])
 
 
-def mark_stop(doc, ref):
+def mark_guide(doc, ref):
+    return mark_stop(doc, ref, "guide")
+
+
+def mark_stop(doc, ref, role="stop"):
     from .outline import edge_table
     spec = features.compile_design(doc)
-    if spec["design"]["format"] in (features.V6, features.V7):
+    if spec["design"]["format"] in (features.V6, features.V7, features.V8):
         for i, edge in enumerate(edge_table(spec)):
             if edge["ref"] == ref:
                 pts = spec["design"]["features"][0]["points"]
-                return sketch_revision(doc, pts, fresh_stop(pts[:-1], i))
+                links = {key: current_stop(doc, key) for key in ("stop", "guide")}
+                links[role] = fresh_stop(pts[:-1], i)
+                return sketch_revision(doc, pts, links["stop"], links["guide"])
     reject("Select a current orthogonal edge ref.", "请重新选择当前正交草图的边引用。")
 
 
+def move_pair(doc, request):
+    if (not isinstance(request, (tuple, list)) or len(request) != 4
+            or not all(isinstance(request[i], str) for i in (0, 2))
+            or "guide" not in doc or {request[0], request[2]} != {doc["stop"]["id"], doc["guide"]["id"]}):
+        reject("Use both current A and B identities once each.", "请各使用一次当前 A、B 的标识。")
+    return _move_edges(doc, (request[:2], request[2:]))
+
+
 def move_edge(doc, request):
+    return _move_edges(doc, (request,))
+
+
+def _move_edges(doc, requests):
+    """Resolve all refs against one unmodified revision before editing either endpoint."""
     from .outline import edge_table
     spec = features.compile_design(doc)
-    if spec["design"]["format"] not in (features.V6, features.V7):
+    if spec["design"]["format"] not in (features.V6, features.V7, features.V8):
         reject("Select an orthogonal sketch first.", "仅正交草图支持按边修改。")
-    ref, value = request
-    for i, edge in enumerate(edge_table(spec)):
-        if edge["ref"] == ref or ("stop_ref" in edge and edge["stop_ref"] == ref):
-            pts = spec["design"]["features"][0]["points"]
-            axis = "XY".index(edge["axis"])
-            pts[i][axis] = pts[i+1][axis] = catalog.length_mm(value)
-            if i == 0:
-                pts[-1] = pts[0][:]
-            elif i == len(pts)-2:
-                pts[0] = pts[-1][:]
-            return sketch_revision(doc, pts, current_stop(doc))
-    reject("Stale or unknown edge. Run features plan again and select the current ref.",
-           "边引用失效或未知。请重新运行 features plan 并选择当前引用。")
+    table = edge_table(spec)
+    pts = spec["design"]["features"][0]["points"][:-1]
+    for ref, value in requests:
+        for i, edge in enumerate(table):
+            if ref in (edge[k] for k in ("ref", "stop_ref", "guide_ref") if k in edge):
+                axis = "XY".index(edge["axis"])
+                pts[i][axis] = pts[(i+1) % len(pts)][axis] = catalog.length_mm(value)
+                break
+        else:
+            reject("Stale or unknown edge. Run features plan again and select the current ref.",
+                   "边引用失效或未知。请重新运行 features plan 并选择当前引用。")
+    return sketch_revision(doc, pts+pts[:1], current_stop(doc), current_stop(doc, "guide"))
 
 
 def save_sketch(source, out, values, transform=taper):
@@ -514,7 +540,7 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] in (features.V5, features.V6, features.V7):
+        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
                    "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
@@ -561,7 +587,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v7.{__version__}"
+        prefix = f"features.v8.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

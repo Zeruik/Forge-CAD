@@ -291,8 +291,15 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
-        if candidate["format"] in (features.V6, features.V7) and self.tree.currentRow() == 0:
+        if candidate["format"] in (features.V6, features.V7, features.V8) and self.tree.currentRow() == 0:
             n = len(candidate["features"][0]["points"])-1
+            if "guide" in candidate:
+                labels = []
+                for role, letter in (("stop", "A"), ("guide", "B")):
+                    i, token, _ = history.current_stop(candidate, role)
+                    status = self.t("new", "新") if token != previous.get(role, {}).get("id") else self.t("kept", "保留")
+                    labels.append(f"{letter} E{i+1} ({status})")
+                return " · ".join(labels) + self.t(" · Save v8 separately", " · 请单独保存 v8 历史")
             if "stop" in candidate:
                 i, token, _ = history.current_stop(candidate)
                 changed = token != previous.get("stop", {}).get("id")
@@ -392,7 +399,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -609,7 +616,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6, features.V7) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7, features.V8) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":

@@ -87,7 +87,7 @@ class Plan(QWidget):
             if second-gap < 2:
                 self.dialog.edges.setCurrentRow(-1)
                 for control in (self.dialog.apply, self.dialog.add, self.dialog.remove,
-                                self.dialog.pin, self.dialog.offset):
+                                self.dialog.pin, self.dialog.pin_b, self.dialog.offset):
                     control.setEnabled(False)
                 self.dialog.notice.setText(self.dialog.t("Ambiguous pick. Select from the list.",
                                                         "点击位置接近多条边，请在列表中选择。"))
@@ -131,7 +131,17 @@ class OutlineDialog(QDialog):
             right.addWidget(b)
             return b
 
-        self.pin = action("Set selected edge as stop", "将选中边设为定位边", self.pin_edge)
+        self.pin = action("Assign selected edge to A", "选中边设为定位边 A", lambda: self.pin_edge(False))
+        self.pin_b = action("Assign selected edge to B", "选中边设为定位边 B", lambda: self.pin_edge(True))
+        jumps = QHBoxLayout()
+        left.insertLayout(1, jumps)
+        self.jumps = []
+        for slot in ("binding", "guide"):
+            jump = QPushButton()
+            jump.setAutoDefault(False)
+            jump.clicked.connect(lambda checked=False, key=slot: self.edges.setCurrentRow(getattr(self, key)[0]))
+            self.jumps.append(jump)
+            jumps.addWidget(jump)
         self.add = action("Insert notch", "插入凹口", self.insert)
         self.remove = action("Remove at notch floor", "按底边移除凹口", self.erase)
         action("Reset sketch", "还原草图", self.reset)
@@ -144,29 +154,34 @@ class OutlineDialog(QDialog):
         x, y = op["size"][:2]
         self.points = op["points"][:-1] if "points" in op else [[0, 0], [x, 0], [x, y], [0, y]]
         self.binding = history.current_stop(self.doc)
-        self.lost = False
+        self.guide = history.current_stop(self.doc, "guide")
+        self.lost = set()
         self.refresh(self.binding[0] if self.binding else 0)
 
-    def pin_edge(self):
+    def pin_edge(self, secondary):
         i = self.edges.currentRow()
-        self.binding = history.fresh_stop(self.points, i)
-        self.lost = False
+        setattr(self, "guide" if secondary else "binding", history.fresh_stop(self.points, i))
+        self.lost.discard("B" if secondary else "A")
         for j in range(len(self.points)):
             self.edges.item(j).setText(self.caption(j))
         self.review()
 
     def splice(self, first, consumed, created):
-        if self.binding:
-            i, key, direction = self.binding
-            if first <= i < first+consumed:
-                self.binding = None
-                self.lost = True
-            elif i >= first+consumed:
-                self.binding = (i+created-consumed, key, direction)
+        for attr, label in (("binding", "A"), ("guide", "B")):
+            link = getattr(self, attr)
+            if link:
+                i, key, direction = link
+                if first <= i < first+consumed:
+                    setattr(self, attr, None)
+                    self.lost.add(label)
+                elif i >= first+consumed:
+                    setattr(self, attr, (i+created-consumed, key, direction))
 
     def caption(self, i):
         axis = self.axes[i]
-        mark = self.t(" · Stop", " · 定位边") if self.binding and self.binding[0] == i else ""
+        mark = " · A" if self.binding and self.binding[0] == i else ""
+        if self.guide and self.guide[0] == i:
+            mark = " · B"
         return f"E{i+1}    {'XY'[axis]} = {editable(self.points[i][axis])} mm{mark}"
 
     def refresh(self, index):
@@ -226,26 +241,40 @@ class OutlineDialog(QDialog):
         self.candidate, self.errors = None, ()
         i = self.edges.currentRow()
         pts = self.points
+        for jump, name, link in zip(self.jumps, "AB", (self.binding, self.guide)):
+            jump.setEnabled(link is not None)
+            if link:
+                k = link[0]
+                jump.setText(f"{name}   {self.caption(k).rsplit(' · ', 1)[0]}")
+            else:
+                jump.setText(name + (self.t(" · reselect", " · 请重选") if name in self.lost else "  —"))
         try:
             if self.invalid:
                 from .outline import OutlineError
                 error = next(iter(self.invalid.values()))[1]
                 raise OutlineError(error.en, error.zh, *self.invalid)
             if self.lost:
-                raise catalog.DesignError("Stop split, merged or removed. Select a new stop or cancel.",
-                                          "原定位边已分裂、合并或删除。请重新指定定位边或取消。")
-            doc = history.sketch_revision(self.doc, pts+pts[:1], self.binding)
+                lost = " + ".join(sorted(self.lost))
+                raise catalog.DesignError(f"{lost} split, merged or removed. Reassign or cancel.",
+                                          f"{lost} 已分裂、合并或删除。请重新指定或取消。")
+            doc = history.sketch_revision(self.doc, pts+pts[:1], self.binding, self.guide)
             self.candidate = features.compile_design(doc)
             x, y, _ = self.candidate["plan"]["ops"][0]["size"]
             note = self.t("Closed · 1 mm clearance checked", "轮廓闭合 · 已检查 1 mm 余量")
-            if self.binding:
+            if self.guide:
+                note = self.t("A and B · save v8 separately", "A 与 B · 请另存 v8 历史")
+            elif self.binding:
                 note = self.t("Stop", "定位边") + f" E{self.binding[0]+1} · v7"
             self.notice.setText(f"{note}   ·   {len(pts)} E   ·   {x:g} × {y:g} mm")
         except catalog.DesignError as exc:
             self.errors = getattr(exc, "edges", (i,))
             self.notice.setText(self.t(exc.en, exc.zh))
-        self.pin.setEnabled(not self.invalid and pts[i] != pts[(i+1) % len(pts)] and
-                            (not self.binding or self.binding[0] != i or self.candidate is None))
+        valid = not self.invalid and pts[i] != pts[(i+1) % len(pts)]
+        for button, link, other, role in ((self.pin, self.binding, self.guide, "A"),
+                                          (self.pin_b, self.guide, self.binding, "B")):
+            allowed = (role == "A" or self.binding is not None) and (not self.lost or role in self.lost)
+            button.setEnabled(bool(valid and allowed and (not other or other[0] != i)
+                                   and (not link or link[0] != i or self.candidate is None)))
         self.apply.setEnabled(bool(self.candidate and self.candidate["design"] != self.doc))
         self.add.setEnabled(bool(self.candidate and len(pts) <= 16 and
                                  abs(pts[i][1-self.axes[i]]-pts[(i+1)%len(pts)][1-self.axes[i]]) >= 3))

@@ -3,6 +3,37 @@
 Forge 0.2.0rc8. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc8。0.1.0 安装包不包含此编辑器。
 
+## Two locating edges · 双定位边（开发分支 / after RC8）
+
+Open [jaws.features.json](../examples/jaws.features.json). This 180 × 108 mm fixture has a 48 mm opening. Select **outline → Edit orthogonal sketch**. Assign the right wall E4 to A and the left wall E6 to B, preview and commit. In the feature form set extrusion height to 10 mm, then change cut1 to four columns, 36 mm pitch and Ø8 mm.
+
+打开[夹具工程](../examples/jaws.features.json)。板件为 180 × 108 mm，开口宽 48 mm。在 **outline → 编辑正交草图** 中将右壁 E4 设为 A，左壁 E6 设为 B，预览并确认。在特征参数表中把拉伸高度设为 10 mm，再将 cut1 改为四列、孔距 36 mm、孔径 8 mm。
+
+Use the A and B buttons below the drawing to jump between edges. Set **B to 96 mm**. The previous A at 84 mm now crosses the slot and preview is disabled. In the same dialog set **A to 144 mm**. Preview and commit once. The opening moves 60 mm right without changing its width. Entering A first gives the same result. Undo restores both walls together.
+
+点图下方的 A、B 按钮可跳到对应边。先把 **B 设为 96 mm**，此时越过了原来位于 84 mm 的 A，轮廓自交，无法预览。留在同一个窗口中把 **A 设为 144 mm**，再预览并确认一次。开口整体向右平移 60 mm，宽度保持不变。先输入 A 也能得到相同结果。一次撤销会同时恢复两壁。
+
+Insert a notch on A. The split retires A on commit. Select the new floor E6 at X = 156 mm and explicitly assign A again, or cancel. B now appears at E10 and keeps its identity at X = 96 mm. If a merge consumes both references, reassign both. The editor never chooses a nearest replacement.
+
+在 A 上插入凹口。提交拆分时旧 A 失效。请选中 X = 156 mm 的新底边 E6，重新指定为 A，或取消。B 变为 E10，仍在 X = 96 mm，身份不变。合并若涉及两条定位边，两者都需重选。编辑器不会按距离猜测替代边。
+
+![Qt offscreen · B retained after splitting A / Qt 离屏实测，拆分 A 后 B 保持](images/jaws.png)
+
+```sh
+python -m forge features plan examples/jaws.features.json
+python -m forge features outline examples/jaws.features.json --mark-stop E4_REF -o one.json
+python -m forge features plan one.json
+python -m forge features outline one.json --mark-guide E6_REF -o two.json
+python -m forge features plan two.json
+python -m forge features outline two.json --move-pair GUIDE_REF 96 STOP_REF 144 -o moved.json
+python -m forge features build moved.json -o moved.zip
+python -m forge features check moved.zip --against moved.json
+```
+
+Replace E4_REF and E6_REF with the full current `ref` from the plan immediately above each command. Use `guide_ref` for B and `stop_ref` for A from two.json. The CLI example moves the walls only. Use the GUI history after editing the array to include those changes. The two references identify directed segments of one orthogonal sketch. They do not constrain bore offsets or name solid faces. Assigning B creates v8. Keep complete JSON under a new name, including redo. Recovery uses a separate v8 slot. RC8 reads the original v6 example, RC7 does not. Neither reads v7/v8 history. ZIP omits history.
+
+E4_REF、E6_REF 分别替换为上一步输出中对应边的完整 `ref`。在 two.json 的结果中，B 用 `guide_ref`，A 用 `stop_ref`。此命令行示例只移动两壁；若需要包含阵列变化，请使用从界面修改阵列后保存的历史。两条引用仅标识同一正交草图中的有向边，不约束孔位，也不标识实体面。指定 B 后使用 v8。请另存包含重做分支的完整 JSON，恢复位置按 v8 隔离。原始 v6 样例可由 RC8 打开，RC7 无法打开。两者都不能读取 v7/v8 历史。ZIP 不含历史。
+
 ## Bench stop · 台面夹具定位边（开发分支 / after RC8）
 
 Open [bench.features.json](../examples/bench.features.json) in the feature editor. On the orthogonal sketch pick the upper notch floor E5, then **Set selected edge as stop → Preview solid** and commit. Increase the cut1 array from three to four columns. Insert a notch on E2 and commit. Save and reopen. The stop now appears at E9 with the same identity. Enter 74 mm to move the stop down 8 mm. Splitting the stop itself blocks preview until you select a new edge or cancel. Select the new middle floor E11 at 62 mm to replace the stop. Undo restores the old reference and redo restores the replacement.
@@ -18,13 +49,13 @@ python -m forge features plan marked.json
 python -m forge features outline marked.json --move-edge STOP_REF 74 -o moved.json
 ```
 
-Replace REF with the current E5 `ref` from `revision_edges`. Replace STOP_REF with the entire new `stop_ref` from the second plan. Every assignment creates a new identity. Only one directed orthogonal sketch edge can be designated. A revision ref expires on design edits. A stop survives ordinary size edits, array changes and insertions elsewhere. Splitting, merging or deleting its span never chooses a nearby replacement. Whole-loop replacement is blocked. This is a sketch selection, not a B-rep face ID or hole constraint. Hole offsets still use the bounding rectangle.
+Replace REF with the current E5 `ref` from `revision_edges`. Replace STOP_REF with the entire new `stop_ref` from the second plan. Every assignment creates a new identity. This single-stop example uses v7. Adding B upgrades it to v8. A revision ref expires on design edits. A stop survives ordinary size edits, array changes and insertions elsewhere. Splitting, merging or deleting its span never chooses a nearby replacement. Whole-loop replacement is blocked. This is a sketch selection, not a B-rep face ID or hole constraint. Hole offsets still use the bounding rectangle.
 
-将 REF 换成首次 `revision_edges` 中 E5 的完整 `ref`，将 STOP_REF 换成第二次输出的完整 `stop_ref`。每次指定都会生成新身份。仅支持一条有方向的正交草图边。设计改变后普通引用失效，定位边可随常规尺寸修改、阵列变更及其他位置的凹口编辑保留。分裂、合并或移除定位边时不会自动匹配邻边。禁止整圈替换。定位边仅用于草图选择，不标识实体面，也不驱动孔位。孔边距仍以外接矩形为准。
+将 REF 换成首次 `revision_edges` 中 E5 的完整 `ref`，将 STOP_REF 换成第二次输出的完整 `stop_ref`。每次指定都会生成新身份。此例仅指定 A，使用 v7；增加 B 后升级到 v8。设计改变后普通引用失效，定位边可随常规尺寸修改、阵列变更及其他位置的凹口编辑保留。分裂、合并或移除定位边时不会自动匹配邻边。禁止整圈替换。定位边仅用于草图选择，不标识实体面，也不驱动孔位。孔边距仍以外接矩形为准。
 
-Keep the original v6 file. RC8 opens the starting sketch. RC7 rejects it. Neither opens a history containing v7, including redo. Save complete JSON separately. The development editor uses a separate v7 recovery slot. No frozen compatibility copy can preserve this stop.
+Keep the original v6 file. RC8 opens the starting sketch. RC7 rejects it. Neither opens a history containing v7, including redo. Save complete JSON separately. The current development editor uses a separate v8 recovery slot. No frozen compatibility copy can preserve this stop.
 
-请保留原 v6 工程。RC8 能打开起始草图，RC7 不能。含 v7 的历史即使仅在重做分支也无法用 RC7 或 RC8 打开。请另存完整 JSON。开发版使用独立的 v7 恢复位置。冻结副本不能保留定位边。
+请保留原 v6 工程。RC8 能打开起始草图，RC7 不能。含 v7 的历史即使仅在重做分支也无法用 RC7 或 RC8 打开。请另存完整 JSON。当前开发版使用独立的 v8 恢复位置。冻结副本不能保留定位边。
 
 ## Two-access fixture · 双向让位夹具 (RC8)
 

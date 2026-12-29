@@ -114,6 +114,8 @@ def read_bundle(data: bytes, *, features_only=False) -> Bundle:
             hashes = {"design.forge": sha(document), "model.stl": sha(stl), "model.step": sha(step)}
             if features_only:
                 features.check_claims(spec, info, stl)
+            if ("locating_guide" in info) != ("locating_guide" in provenance):
+                raise ValueError("Unexpected or missing secondary guide")
             if ("locating_stop" in info) != ("locating_stop" in provenance):
                 raise ValueError("Unexpected or missing locating stop")
             if ("outline_mm" in info) != ("outline_mm" in provenance):

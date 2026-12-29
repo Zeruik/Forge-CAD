@@ -36,6 +36,20 @@ def measure(folder, name, bounds, circles, expected, tolerance):
     return edges
 
 
+def jaws(folder, name, left, split=False):
+    right = left+48
+    notch = [(right, 96), (right+12, 96), (right+12, 84), (right, 84)] if split else []
+    path = ([(0, 0), (180, 0), (180, 108), (right, 108)] + notch +
+            [(right, 72), (left, 72), (left, 108), (0, 108)])
+    holes = [(x, 22, 4, 10) for x in (24, 60, 96, 132)]
+    volume = 10*(180*108 - 48*36 - 144*split - 64*math.pi)
+    edges = measure(folder, name, (180, 108, 10), holes, volume, 3)
+    for a, b in zip(path, path[1:]+path[:1]):
+        assert ((*a, 0), (*a, 10)) in edges, ("corner", a)
+        for z in (0, 10):
+            assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
+
+
 def bench(folder, name, count=3, right=False, floor=82, split=False):
     """180 × 108 bench stop. All dimensions independent of the archive receipt."""
     side = [(180, 36), (168, 36), (168, 72), (180, 72)] if right else []
@@ -103,6 +117,10 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--jaws" in sys.argv[2:]:
+        jaws(root, "jaw-base", 36)
+        jaws(root, "jaw-moved", 96)
+        jaws(root, "jaw-split", 96, True)
     if "--bench" in sys.argv[2:]:
         bench(root, "renumbered", 4, True)
         bench(root, "located", 4, True, 74)

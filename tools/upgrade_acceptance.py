@@ -109,6 +109,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS jaws A+B" in output, "Installed pair")
             require(b"PASS bench stop" in output, "Installed bench stop")
             require(b"PASS outline" in output, "Installed orthogonal sketch")
             require(b"PASS taper" in output, "Installed tapered profile")
@@ -120,6 +121,19 @@ def exercise(out, cache, fetch):
                     "Export changed after history replay")
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    require((bundle / "examples/jaws.features.json").read_bytes() == (guide / "jaws.json").read_bytes(),
+            "Missing two-edge fixture")
+    refs = json.loads(run("jaw refs", *cli, "features", "plan", guide / "jaw-assigned.json"))["revision_edges"]
+    a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]
+    for order, args in (("ab", (a, "144", b, "96")), ("ba", (b, "96", a, "144"))):
+        path = guide / ("jaw-cli-" + order + ".json")
+        run("jaw " + order, *cli, "features", "outline", guide / "jaw-base.json", "--move-pair", *args,
+            "-o", path)
+        require(path.read_bytes() == (guide / "jaw-ab.json").read_bytes(), "Paired history mismatch")
+    run("jaw stale", *cli, "features", "outline", guide / "jaw-split.json", "--move-pair",
+        a, "148", b, "92", "-o", guide / "jaw-rejected.json", expected=2)
+    require(not (guide / "jaw-rejected.json").exists(), "Retired A accepted")
+    run("jaw export", *cli, "features", "check", guide / "jaw-split.zip", "--against", guide / "jaw-split.json")
     source = bundle / "examples/bench.features.json"
     table = json.loads(run("bench plan", *cli, "features", "plan", source))["revision_edges"]
     marked = guide / "assigned.json"
@@ -197,7 +211,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench", "--jaws")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",
