@@ -6,7 +6,35 @@ Development workflow for a synthetic desktop cable plate. The rectangular window
 
 ![Qt offscreen editing / Qt 离屏编辑](images/cable-routing.png)
 
-## Try it / 操作
+## Desktop cable box / 桌面理线盒
+
+In the feature editor, click **New cable box**. This starts a single 200 × 150 × 24 mm solid with a front storage pocket and a solid rear strip. The blue floor is 4 mm above the base. White areas pass through, and the amber channel has a floor. The same starter is available as [editable JSON](../examples/cable-box.features.json).
+
+在组合特征编辑器点**新建理线盒**。单体尺寸为 200 × 150 × 24 mm，前部收纳仓的蓝色底面距底板下表面 4 mm，后部为实心理线区。白色代表贯穿，橙色为有底的直槽。也可打开[可编辑示例](../examples/cable-box.features.json)。
+
+![Restored cuts in Qt offscreen / 离屏 Qt 恢复两处开口](images/cable-box.png)
+
+1. Select the outline. Under **Twin circular ports**, set row 2 to `R - L = 76`. Preview and keep. The two centers move to (62,104) and (138,104).
+2. Under **Window / blind channel**, try a window drop of 34. The window would enter pocket `cut1`. Set drop to 25 and length to 46. Set channel extension to 14 per end and depth to 6. Preview and cancel once, repeat and keep.
+3. Uncheck the window, preview and keep. Then uncheck the channel and keep. Undo and redo. Save a new full JSON, open it and recheck both groups. The dialog proposes the last dimensions for each group from earlier retained revisions of the same port pair. Verify before keeping. Deleting the pair ends inheritance. Redo-only revisions are ignored. A single design without such history only has defaults.
+4. Export the restored design. Its window starts at (77,73,0) and measures 46 × 12 × 24. The channel starts at (48,124,18) and measures 104 × 6 × 6. The storage pocket starts at (8,8,4) and measures 184 × 56 × 20. All coordinates are in mm.
+
+1. 选轮廓，进入**双圆开口**，将第 2 行改为 `R - L = 76`，预览并保留。圆心移至 (62,104) 和 (138,104)。
+2. 进入**矩形窗 / 平底盲槽**，窗口下移量填 34，观察与收纳仓 `cut1` 的冲突。下移量改 25，长度改 46。槽两端各延伸 14，深度 6。先预览取消，再重复并保留。
+3. 取消勾选矩形窗，预览保留。再关闭盲槽并保留。撤销、重做，另存完整 JSON，重开后重新勾选两组。程序从当前分支仍保留的早期修订中分别取回上次尺寸，确认数值再保留。删除双圆会中断继承。不会使用重做分支。单独设计没有这些历史时只能使用默认值。
+4. 重新导出。窗口起点 (77,73,0)，尺寸 46 × 12 × 24。槽起点 (48,124,18)，尺寸 104 × 6 × 6。仓起点 (8,8,4)，尺寸 184 × 56 × 20。单位均为 mm。
+
+**Keep the originals.** Open copy loads a working document into memory. Automatic recovery does not create a named backup. Save As to a fresh JSON path for each of RC9 v8, RC10 v9 and development v10/v11. Undo leaves redo in history and cannot downgrade the file. ZIP, STEP and STL cannot restore the editable timeline.
+
+**保留原件。** 打开副本只把工作文档载入内存。自动恢复不能代替具名备份。RC9 v8、RC10 v9、开发版 v10 和 v11 的完整历史应分别另存为新 JSON。撤销仍留有重做记录，无法降级。ZIP、STEP、STL 均不能恢复完整编辑历史。
+
+### Measurement / 测量
+
+The final analytic volume is 200×150×24 − 184×56×20 − 46×12×24 − 104×6×6 − 225π×24 = 479963.399671 mm³. Independent binary STL measurements found 479973.862221 mm³ due to faceting. Moving the front pocket 3 mm right preserves both volumes but fails the corner check at (8,8,4). A separate Gmsh process read STEP with the same OCCT kernel family. The workflow uses synthetic geometry and Qt offscreen.
+
+最终解析体积为 479963.399671 mm³。独立解析二进制 STL 得到 479973.862221 mm³，存在三角近似误差。前仓右移 3 mm 后两种体积均不变，但角点 (8,8,4) 检查能拒绝错件。Gmsh 在单独进程回读 STEP，仍共用 OCCT 内核家族。只验证合成几何和 Qt 离屏操作。
+
+## Cable plate / 理线板操作
 
 1. Create a fresh pair with the first command below. In the feature editor load `pair.json`, select the outline, then **Window / blind channel**. The two groups can be toggled separately. Clearing both on an existing layout previews removal.
 2. Enter a depth of 8 mm on the 8 mm plate. Preview is blocked. Restore 3 mm. Try a window drop of 8 mm to see the conflict with `port_left`. Restore 27 mm. Preview the solid and cancel, then preview again and commit.

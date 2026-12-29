@@ -71,6 +71,9 @@ class Editor(QDialog):
         self.tree.setObjectName("featureTree")
         self.tree.currentRowChanged.connect(self.select)
         column.addWidget(self.tree, 1)
+        self.tools["cable"] = button("feature_cable", self.t("New cable box", "新建理线盒"),
+                                     callback=self.new_cable, role="line")
+        column.addWidget(self.tools["cable"])
         self.adds = []
         for kind in ("pocket", "hole", "array"):
             b = button("add_" + kind, "+  " + self.t(*NAMES[kind]), role="line",
@@ -142,7 +145,7 @@ class Editor(QDialog):
         clean = not busy and not self.preview and not self.dirty()
         valid = self.timeline is not None
         for key, tool in self.tools.items():
-            enabled = clean and (valid or key in ("load", "plate", "case"))
+            enabled = clean and (valid or key in ("load", "plate", "case", "cable"))
             if enabled and key == "undo":
                 enabled = self.timeline.cursor > 0
             if enabled and key == "redo":
@@ -244,6 +247,10 @@ class Editor(QDialog):
         elif self.persisted == self.timeline or self.discard_ok():
             super().reject()
 
+    def new_cable(self):
+        from .routing import cable_box
+        self.new(cable_box())
+
     def new(self, doc):
         if self.discard_ok():
             self.start(history.History.first(doc), "new")
@@ -294,6 +301,12 @@ class Editor(QDialog):
                 self.persisted = timeline
                 self.notice.setText(self.t("Feature session restored and checked.", "已恢复并核验组合特征。"))
             elif action != "initial":
+                if action == "open":
+                    self.notice.setText(self.t("Working in memory. Save as a new JSON for a separate copy.",
+                                               "仅在内存中打开，另存新 JSON 才有独立副本。"))
+                elif action == "new" and "routing" in timeline.current:
+                    self.notice.setText(self.t("Edit ports and cuts on the outline. Save full history as JSON.",
+                                               "选择轮廓修改双圆和开口。请另存 JSON 完整历史。"))
                 self.checkpoint()
             if self.damaged and action in ("initial", "recover"):
                 self.notice.setText(self.t("Damaged checkpoint. Review history before editing.",
@@ -567,6 +580,10 @@ class Editor(QDialog):
                     self.route_button = button("routing", self.t("Window / blind channel", "矩形窗 / 平底盲槽"),
                                                callback=self.edit_route, role="line")
                     self.form.addWidget(self.route_button)
+                    active = doc.get("routing", {})
+                    labels = [self.t("Window", "矩形窗") if "window" in active else self.t("Window off", "矩形窗已关"),
+                              self.t("Channel", "盲槽") if "channel" in active else self.t("Channel off", "盲槽已关")]
+                    self.form.addWidget(label("  ·  ".join(labels), "hint", wrap=True))
                 self.splice_button = button("splice", self.t("Split / merge a notch", "拆边开口 / 合边"),
                                             callback=self.edit_splice, role="line")
                 self.form.addWidget(self.splice_button)
@@ -1002,6 +1019,9 @@ class Editor(QDialog):
             if not archive and not compat:
                 self.saved = self.timeline
             title = self.t(f"{compat} copy only · no history", f"仅已导出 {compat} 副本 · 无历史") if compat else self.t("Saved", "已保存")
+            if archive:
+                title = self.t("Active design only · save history separately as JSON",
+                               "仅导出当前设计 · 完整历史请另存 JSON")
             self.notice.setText(title + "   ·   " + path.name)
         except (ValueError, OSError) as exc:
             self.error(exc)

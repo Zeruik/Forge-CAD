@@ -1,0 +1,116 @@
+{
+  "features": [
+    {
+      "id": "outline",
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          200.0,
+          0.0
+        ],
+        [
+          200.0,
+          150.0
+        ],
+        [
+          0.0,
+          150.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "source": "manual",
+      "type": "outline"
+    },
+    {
+      "height": "height",
+      "id": "base",
+      "profile": "outline",
+      "source": "rules",
+      "type": "extrude"
+    },
+    {
+      "id": "sketch1",
+      "length": "cut1_length",
+      "source": "manual",
+      "type": "rectangle",
+      "width": "cut1_width",
+      "x": "cut1_x",
+      "y": "cut1_y"
+    },
+    {
+      "depth": "cut1_depth",
+      "id": "cut1",
+      "profile": "sketch1",
+      "source": "manual",
+      "type": "pocket"
+    }
+  ],
+  "fields": {
+    "cut1_depth": {
+      "mm": 20.0,
+      "source": "manual"
+    },
+    "cut1_length": {
+      "mm": 184.0,
+      "source": "manual"
+    },
+    "cut1_width": {
+      "mm": 56.0,
+      "source": "manual"
+    },
+    "cut1_x": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "cut1_y": {
+      "mm": 8.0,
+      "source": "manual"
+    },
+    "height": {
+      "mm": 24.0,
+      "source": "manual"
+    }
+  },
+  "format": "forge.features/11",
+  "ports": {
+    "format": "forge.ports/1",
+    "rules": [
+      "L + R = E2 + E4",
+      "R - L = 60",
+      "Y - E3 = -46",
+      "DL = 24",
+      "DR = 18"
+    ]
+  },
+  "routing": {
+    "channel": {
+      "depth": "3",
+      "extension": "10",
+      "rise": "23",
+      "width": "6"
+    },
+    "format": "forge.routing/1",
+    "window": {
+      "drop": "27",
+      "length": "34",
+      "width": "12"
+    }
+  },
+  "sketch": {
+    "directions": "RULD",
+    "format": "forge.linear/1",
+    "rules": [
+      "E1 = 0 mm",
+      "E2 = 200 mm",
+      "E3 = 150 mm",
+      "E4 = 0 mm"
+    ]
+  },
+  "unit": "mm"
+}

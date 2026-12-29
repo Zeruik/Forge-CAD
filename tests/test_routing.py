@@ -75,3 +75,32 @@ class CablePlate(unittest.TestCase):
             self.assertEqual(recovered.move(2), seq)
             store.clear()
             self.assertEqual(prior.read_bytes(), old.pack())
+
+    def test_adopt_uses_named_pocket_before_derived_cuts(self):
+        box = routing.cable_box()
+        self.assertEqual(box, json.loads((EXAMPLES / "cable-box.features.json").read_bytes()))
+        for source in (box, routing.apply(box, request(box, remove=True))):
+            plate, tag = h.append(source, "hole", "base", dict(x="20", y="80", diameter="6"))
+            before = f.compile_design(plate)
+            result, target = h.append(plate, "pocket", None, dict(x="10", y="70", length="25",
+                                                                width="20", depth="12"), adopt=True)
+            after = f.compile_design(result)
+            bores = after["reference"]["bores"]
+            self.assertEqual(bores[tag], dict(center=[20, 80, 6], depth=12, radius=3, target=target))
+            for role in ("port_left", "port_right"):
+                self.assertEqual(bores[role], before["reference"]["bores"][role])
+            self.assertEqual(after.get("routing"), before.get("routing"))
+            self.assertEqual(f.compile_design(plate), before)
+
+    def test_disabled_dimensions_come_only_from_active_port_lineage(self):
+        plate = routing.cable_box()
+        custom = dict(self.recipe["window"], length="46")
+        edited = routing.apply(plate, request(plate, window=custom))
+        off = routing.apply(edited, request(edited, remove=True))
+        history = h.History.first(plate).change(edited).change(off)
+        self.assertEqual(routing.previous_sizes(history)["window"], custom)
+        self.assertEqual(routing.previous_sizes(history.move(-1))["window"]["length"], "34")
+        self.assertFalse(routing.previous_sizes(history.move(-2)))
+        plain = ports.apply(off, request(off, remove=True))
+        self.assertFalse(routing.previous_sizes(history.change(plain).change(off)))
+        self.assertFalse(routing.previous_sizes(h.History.first(off)))

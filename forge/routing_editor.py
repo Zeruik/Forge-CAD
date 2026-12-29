@@ -32,8 +32,16 @@ class RoutingDialog(QDialog):
                         "两处开口跟随 L、R 中点，长度默认 mm。请另存 v11 完整历史。"))
         hint.setWordWrap(True)
         right.addWidget(hint)
+        if any(it["type"] == "pocket" for it in doc["features"]):
+            hint.setText(hint.text() + "\n" + t("Blue · pocket floor     White · through", "蓝色 · 仓底    白色 · 贯穿"))
         self.groups, self.fields = {}, {}
-        active = doc.get("routing", routing.DEFAULT)
+        previous = routing.previous_sizes(parent.timeline)
+        active = doc.get("routing", {} if previous else routing.DEFAULT)
+        restored = [self.t("window", "矩形窗") if k == "window" else self.t("channel", "盲槽")
+                    for k in routing.DEFAULT if k in previous and k not in active]
+        if restored:
+            hint.setText(hint.text() + "\n" + self.t("From previous edits · ", "从历史载入尺寸 · ")
+                         + " / ".join(restored))
         names = {"length": t("Length", "长度"), "width": t("Width", "宽度"),
                  "drop": t("Center below Y", "中心低于圆心"),
                  "extension": t("Past L and R per end", "两端各超出圆心"),
@@ -45,7 +53,7 @@ class RoutingDialog(QDialog):
             group.setCheckable(True)
             form = QFormLayout(group)
             for name in defaults:
-                value = active.get(role, defaults)[name]
+                value = active.get(role, previous.get(role, defaults))[name]
                 field = QLineEdit(value)
                 field.setMaxLength(32)
                 self.fields[role+"."+name] = field

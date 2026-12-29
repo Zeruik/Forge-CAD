@@ -50,13 +50,43 @@ def transfer(folder):
                 assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
 
 
-def check_cuts(edges, cuts):
+def check_cuts(edges, cuts, top=8):
     for x, y, z, a, b in cuts:
         corners = [(x, y), (x+a, y), (x+a, y+b), (x, y+b)]
         for u, v in zip(corners, corners[1:]+corners[:1]):
-            assert ((*u, z), (*u, 8)) in edges, ("wall", u, z)
-            for h in (z, 8):
+            assert ((*u, z), (*u, top)) in edges, ("wall", u, z)
+            for h in (z, top):
                 assert ((*u, h), (*v, h)) in edges, ("rim", u, v, h)
+
+
+def cable_box(folder):
+    pocket = (8, 8, 4, 184, 56)
+    window = (77, 73, 0, 46, 12)
+    channel = (48, 124, 18, 104, 6)
+    for name, cuts in (("box-off", [pocket]), ("box-channel", [pocket, channel]),
+                       ("box-tuned", [pocket, window, channel]),
+                       ("box-restored", [pocket, window, channel]),
+                       ("box-shift", [pocket, window, channel])):
+        expected = 200*150*24 - 24*math.pi*(12**2+9**2)
+        expected -= sum(a*b*(24-z) for x, y, z, a, b in cuts)
+        edges = measure(folder, name, (200, 150, 24), [(62, 104, 12, 24), (138, 104, 9, 24)], expected, 15)
+        if name == "box-shift":
+            try:
+                check_cuts(edges, cuts, 24)
+            except AssertionError as exc:
+                if exc.args != (("wall", (8, 8), 4),):
+                    raise
+                cuts[0] = (11, 8, 4, 184, 56)
+                print("Rejected shifted storage pocket")
+            else:
+                raise AssertionError("Missed shifted storage pocket")
+        check_cuts(edges, cuts, 24)
+        # Count all straight vertical walls outside the two measured circular rims.
+        vertical = {(x, y, z) for (x, y, z), (u, v, h) in edges
+                    if x == u and y == v and z < h == 24
+                    and all(abs(math.dist((x, y), (cx, 104))-r) > .0001 for cx, r in ((62, 12), (138, 9)))}
+        assert vertical == {(x+i, y+j, z) for x, y, z, a, b in [(0, 0, 0, 200, 150), *cuts]
+                            for i in (0, a) for j in (0, b)}, name
 
 
 def ports(folder, shifted=False, routing=False):
@@ -234,6 +264,9 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--cable"]:
+        cable_box(root)
+        sys.exit(0)
     if sys.argv[2:] == ["--routing"]:
         ports(root, routing=True)
         sys.exit(0)

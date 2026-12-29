@@ -114,6 +114,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS cable box" in output, "Installed cable box")
             require(b"PASS routing" in output, "Installed routing")
             require(b"PASS twin ports" in output, "Installed twin ports")
             require(b"PASS splice" in output, "Installed notch transaction")
@@ -245,6 +246,16 @@ def exercise(out, cache, fetch):
     measured = run("routing geometry", sys.executable, "-I", "-S", "-B", reader, guide, "--routing")
     require(b"Rejected shifted window" in measured, "Missing routing negative control")
     print(measured.decode("ascii"))
+    box = guide / "box-restored.json"
+    require(json.loads((bundle / "examples/cable-box.features.json").read_bytes()) ==
+            json.loads((guide / "box-original.json").read_bytes())["revisions"][0], "Box starter")
+    run("box verify", *cli, "features", "check", guide / "box-restored.zip", "--against", box)
+    run("box shifted build", *cli, "features", "build", box, "--move-pocket", "cut1", "11", "8",
+        "-o", guide / "box-shift.zip")
+    run("box wrong pocket", *cli, "features", "check", guide / "box-shift.zip", "--against", box, expected=1)
+    checked = run("box walls", sys.executable, "-I", "-S", "-B", reader, guide, "--cable")
+    require(b"Rejected shifted storage pocket" in checked, "Missed pocket shift")
+    print(checked.decode("ascii"))
     source = guide / "transfer-start.json"
     refs = json.loads(run("row refs", *cli, "features", "plan", source))["revision_edges"]
     a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]

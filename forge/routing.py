@@ -106,3 +106,32 @@ def apply(doc, request):
                 "Specify a window or channel.", "请指定矩形窗或盲槽。")
         result.update(format=f.V11, routing={"format": FORMAT, **{k: request[k] for k in DEFAULT if k in request}})
     return f.compile_design(result)["design"]
+
+
+def cable_box():
+    """Single-piece desktop tray with a solid rear cable strip."""
+    from . import feature_history as history, ports, sketch_linear
+    points = [[0, 0], [200, 0], [200, 150], [0, 150], [0, 0]]
+    doc = history.set_outline(f.plate(200, 150, 24), points)
+    doc = sketch_linear.apply(doc, sketch_linear.fixed(points))
+    doc, _ = history.append(doc, "pocket", None, dict(x="8", y="8", length="184", width="56", depth="20"))
+    doc = ports.apply(doc, dict(revision=f.compile_design(doc)["fingerprint"],
+                                rules=["L + R = E2 + E4", "R - L = 60", "Y - E3 = -46",
+                                       "DL = 24", "DR = 18"]))
+    return apply(doc, dict(revision=f.compile_design(doc)["fingerprint"], **DEFAULT))
+
+
+def previous_sizes(timeline):
+    """Suggest only dimensions from the active branch of this same port pair."""
+    from .projects import decode
+    found = {}
+    for data in reversed(timeline.revisions[:timeline.cursor]):
+        prior = decode(data, f.DESIGN_LIMIT)
+        if "ports" not in prior:
+            break
+        for key in DEFAULT:
+            if key in prior.get("routing", {}):
+                found.setdefault(key, prior["routing"][key])
+        if len(found) == len(DEFAULT):
+            break
+    return found

@@ -425,7 +425,7 @@ def _transfer(before, result, source, destination, region=None):
     moved = set()
     for item in result["features"]:
         key = item["id"]
-        if key not in groups:
+        if item["type"] not in ("hole", "array") or key not in groups:
             continue
         if region is not None:
             bores = groups[key]
@@ -510,7 +510,9 @@ def append(doc, kind, target, values, columns=2, rows=2, *, adopt=False):
             body = {**result, "features": items[:index+2]}
             prune(body)
             operations = features.compile_design(body)["plan"]["ops"]
-            base, cut = operations[0], operations[-1]
+            # Derived ports and routing cuts follow the pocket in the native plan.
+            base = operations[0]
+            cut = next(op for op in operations if op["id"] == tag and op["shape"] == "box")
             x, y, floor = cut["origin"]
             region = features.Region(x, y, *cut["size"][:2], floor)
             return _transfer(before, result, base["id"], tag, region), tag

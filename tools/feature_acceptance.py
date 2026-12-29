@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--cable", action="store_true", help="Cable box")
 sessions.add_argument("--routing", action="store_true", help="Cable plate")
 sessions.add_argument("--ports", action="store_true", help="Twin circular openings")
 sessions.add_argument("--dimensions", action="store_true", help="Paired openings with linear constraints")
@@ -30,7 +31,10 @@ sessions.add_argument("--edges", action="store_true", help="Run only the opposin
 sessions.add_argument("--compare", action="store_true", help="Run only the asymmetric locator workflow")
 sessions.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
 parser.add_argument("--tray-action", choices=["save", "edit", "redo"], default="edit")
+parser.add_argument("--copy-set", type=Path, nargs=4, help="Four synthetic v8 through v11 full histories")
 args = parser.parse_args()
+if args.copy_set:
+    args.copy_set = [p.resolve(strict=True) for p in args.copy_set]
 base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base))
 if args.installed:
@@ -38,7 +42,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -182,6 +186,106 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def backup_session(paths):
+    import json
+    for version, path in enumerate(paths, 8):
+        original = path.read_bytes()
+        assert json.loads(original)["format"] == f"forge.feature-history/{version}"
+        name = f"v{version}-original.json"
+        target = f"v{version}-separate.json"
+        (out / name).write_bytes(original)
+        file_action("load", name)
+        assert "JSON" in editor.notice.text() and not (out / target).exists()
+        assert editor.timeline == History.unpack(original)
+        file_action("save", target)
+        assert (out / target).read_bytes() == (out / name).read_bytes() == original
+        print("Full history preserved", version, len(editor.timeline.revisions), flush=True)
+
+
+def cable_session():
+    import json
+    from forge import features
+    sample = Path(__file__).resolve().parents[1] / "examples/cable-box.features.json"
+    command(editor.tools["cable"])
+    assert editor.timeline.current == json.loads(sample.read_bytes())
+    file_action("save", "box-original.json")
+    original = (out / "box-original.json").read_bytes()
+
+    def edit(action, keep=True):
+        select(0)
+        failed = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                if action == "ports":
+                    type_into(box.table.cellWidget(1, 0), "R - L = 76")
+                    assert box.candidate["routing"]["xyz_lwd_mm"]["tie_channel"][3] == 96
+                elif action == "tune":
+                    type_into(box.fields["window.drop"], "34")
+                    assert not box.apply.isEnabled() and "cut1" in box.notice.text(), box.notice.text()
+                    type_into(box.fields["window.drop"], "25")
+                    type_into(box.fields["window.length"], "46")
+                    type_into(box.fields["channel.extension"], "14")
+                    type_into(box.fields["channel.depth"], "6")
+                else:
+                    key = "window" if action == "hide" else "channel"
+                    if action == "restore":
+                        assert not any(g.isChecked() for g in box.groups.values())
+                        assert box.fields["window.length"].text() == "46"
+                        assert box.fields["channel.depth"].text() == "6"
+                        key = "window"
+                    for name in ([key, "channel"] if action == "restore" else [key]):
+                        box.groups[name].setFocus()
+                        QTest.keyClick(box.groups[name], Qt.Key_Space)
+                    if action == "restore":
+                        assert box.grab().save(str(out / "box-restored.png"))
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failed.append(exc)
+                box.reject()
+
+        QTimer.singleShot(150, drive)
+        click(editor.ports_button if action == "ports" else editor.route_button)
+        if failed:
+            raise failed[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.commit if keep else editor.cancel)
+
+    edit("ports")
+    before = editor.timeline
+    saved = state_file.read_bytes()
+    edit("tune", False)
+    assert editor.timeline == before and saved == state_file.read_bytes()
+    edit("tune")
+    tuned = editor.timeline.current
+    assert features.compile_design(tuned)["routing"]["xyz_lwd_mm"] == {
+        "cable_window": [77, 73, 0, 46, 12, 24], "tie_channel": [48, 124, 18, 104, 6, 6]}
+    file_action("zip", "box-tuned.zip")
+    assert "JSON" in editor.notice.text()
+    edit("hide")
+    assert "window" not in editor.timeline.current["routing"]
+    file_action("zip", "box-channel.zip")
+    edit("clear")
+    assert "routing" not in editor.timeline.current and "v11" in editor.history_hint.text()
+    file_action("zip", "box-off.zip")
+    command(editor.tools["undo"])
+    assert "channel" in editor.timeline.current["routing"]
+    command(editor.tools["redo"])
+    file_action("save", "box-off.json")
+    file_action("load", "box-off.json")
+    assert "JSON" in editor.notice.text()
+    edit("restore")
+    assert editor.timeline.current == tuned
+    file_action("save", "box-restored.json")
+    file_action("zip", "box-restored.zip")
+    assert (out / "box-restored.zip").read_bytes() == (out / "box-tuned.zip").read_bytes()
+    assert (out / "box-original.json").read_bytes() == original
+    print("PASS cable box", flush=True)
 
 
 def routing_session():
@@ -1586,8 +1690,12 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing:
-        if args.routing:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable:
+        if args.cable:
+            if args.copy_set:
+                backup_session(args.copy_set)
+            cable_session()
+        elif args.routing:
             routing_session()
         elif args.ports:
             ports_session()
@@ -2047,6 +2155,9 @@ try:
     dimensions_session()
     ports_session()
     routing_session()
+    backup_session([out / name for name in ("row-transfer-final.json", "bound.json",
+                                            "desk-final.json", "route-final.json")])
+    cable_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

@@ -43,6 +43,8 @@ class Plan(QWidget):
                         if op["id"] in box.candidate.get("routing", {}).get("xyz_lwd_mm", {}):
                             p.setBrush(QColor("#ffd58c" if op["id"] == "tie_channel" else "#ffffff"))
                             p.setPen(QPen(QColor("#985200" if op["id"] == "tie_channel" else "#006c66"), 2))
+                        elif "ports" in box.candidate:
+                            p.setBrush(QColor("#a3cde6"))
                         p.drawRect(QRectF(project(x, y+b), project(x+a, y)))
                         p.restore()
                     else:
