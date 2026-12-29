@@ -54,6 +54,8 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--impact", type=Path, metavar="PROPOSED",
+                         help="plan: show cable layout dependencies and changes without saving")
     binding.add_argument("--routing", type=Path, help="outline: replace window/channel from revisioned JSON")
     binding.add_argument("--ports", type=Path, help="outline: twin circles from revision and rules JSON")
     binding.add_argument("--splice", type=Path, help="outline: split or merge a dimensioned edge using a JSON request")
@@ -88,6 +90,13 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.impact:
+                if args.action != "plan" or args.out:
+                    parser.error("Use features plan ORIGINAL --impact PROPOSED without -o")
+                from .impact import compare
+                from .feature_history import History, LIMIT
+                _print(compare(*(History.unpack(read_limited(p, LIMIT)).current for p in (args.file, args.impact))))
+                return 0
             if args.ports or args.routing:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --ports or --routing and -o NEW.json")

@@ -208,6 +208,47 @@ def backup_session(paths):
         print("Full history preserved", version, len(editor.timeline.revisions), flush=True)
 
 
+def inspect_impact(name):
+    import json
+    failed = []
+    before = editor.timeline.pack(), state_file.read_bytes()
+
+    def drive():
+        box = app.activeModalWidget()
+        try:
+            rows = {row["id"]: row for row in box.report["rows"]}
+            assert len(rows) == box.table.rowCount() == 5
+            assert rows["pocket.cut1"]["state"] == "same"
+            slot = rows["tie_channel"]
+            if name == "grow":
+                assert slot["after"]["mm"]["cx"] == 196 and slot["before"]["mm"]["cx"] == 180
+                assert rows["cable_window"]["after"]["mm"]["cx"] == 108
+                assert rows["port_left"]["after"]["mm"]["cx"] == 78
+            if name == "notch":
+                assert slot["state"] == "reference" and slot["after"]["drivers"]["cx"] == "E6 - offset"
+                assert all(row["state"] != "geometry" for row in rows.values())
+            if name == "swap":
+                assert slot["after"]["drivers"]["cx"] == "E8 + offset"
+                assert [key for key, row in rows.items() if row["state"] != "same"] == ["tie_channel"]
+            if name == "round":
+                assert slot["after"]["shape"] == "round_channel"
+            if name in ("grow", "notch", "swap"):
+                assert box.grab().save(str(out / (name+"-impact.png")))
+            (out / (name+"-impact.json")).write_text(json.dumps(box.report), encoding="utf8")
+            click(box.close_button)
+        except BaseException as exc:
+            failed.append(exc)
+            if box:
+                box.reject()
+
+    assert editor.impact_button.isVisible() and editor.impact_button.isEnabled()
+    QTimer.singleShot(160, drive)
+    click(editor.impact_button)
+    if failed:
+        raise failed[0]
+    assert before == (editor.timeline.pack(), state_file.read_bytes())
+
+
 def round_session(resume):
     assert state_file.name.startswith("features.v13.")
 
@@ -218,7 +259,21 @@ def round_session(resume):
         def drive():
             box = app.activeModalWidget()
             try:
-                if action == "side":
+                if action == "notch":
+                    QTest.keyClick(box.edge, Qt.Key_Home)
+                    for _ in range(2):
+                        QTest.keyClick(box.edge, Qt.Key_Down)
+                    for key, value in (("offset", "24"), ("width", "10"), ("depth", "5")):
+                        type_into(box.fields[key], value)
+                    QTest.keyClick(box.keep, Qt.Key_Down)
+                    assert not box.apply.isEnabled() and "E2" in box.notice.text(), box.notice.text()
+                    QTest.keyClick(box.keep, Qt.Key_Down)
+                    assert "E6" in box.rows.item(0).text()
+                elif action == "swap":
+                    assert box.datum.currentText().startswith("E6 ")
+                    QTest.keyClick(box.datum, Qt.Key_End)
+                    assert box.datum.currentText().startswith("E8 ")
+                elif action == "side":
                     QTest.keyClick(box.axis, Qt.Key_End)
                     assert not box.apply.isEnabled()
                     QTest.keyClick(box.datum, Qt.Key_Down)
@@ -275,12 +330,15 @@ def round_session(resume):
                 box.reject()
 
         QTimer.singleShot(140, drive)
-        click(editor.dimension_button if action == "grow" else
+        click(editor.splice_button if action == "notch" else
+              editor.dimension_button if action == "grow" else
               editor.ports_button if action == "pitch" else editor.route_button)
         if failed:
             raise failed[0]
         wait(lambda: not editor.pending)
         assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        if action in ("grow", "notch", "swap", "round") and keep:
+            inspect_impact(action)
         click(editor.commit if keep else editor.cancel)
 
     if args.vertical:
@@ -293,7 +351,9 @@ def round_session(resume):
         assert editor.history_hint.text().startswith("v13")
         assert editor.timeline.current == History.unpack(original).current
         command(editor.tools["redo"])
+        file_action("save", "narrow-side.json")
         edit("grow")
+        file_action("save", "grown-side.json")
         before, recovery = editor.timeline.pack(), state_file.read_bytes()
         edit("slide", False)
         assert editor.timeline.pack() == before and state_file.read_bytes() == recovery
@@ -316,6 +376,19 @@ def round_session(resume):
         file_action("load", "vertical.json")
         file_action("zip", "replay.zip")
         assert (out / "replay.zip").read_bytes() == (out / "vertical.zip").read_bytes()
+        before = editor.timeline.pack(), state_file.read_bytes()
+        edit("notch", False)
+        assert before == (editor.timeline.pack(), state_file.read_bytes())
+        edit("notch")
+        file_action("save", "notched.json")
+        file_action("zip", "notched.zip")
+        edit("swap")
+        file_action("save", "left.json")
+        file_action("zip", "left.zip")
+        command(editor.tools["undo"])
+        assert editor.timeline.current == History.unpack((out / "notched.json").read_bytes()).current
+        command(editor.tools["redo"])
+        assert editor.timeline.current == History.unpack((out / "left.json").read_bytes()).current
         print("PASS vertical replay", flush=True)
         return
     if resume:

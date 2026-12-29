@@ -77,6 +77,27 @@ def slot_walls(edges, left, right, y, radius, floor, top):
             assert ((left, v, z), (right, v, z)) in edges, ("tangent", v, z)
 
 
+def inherited_slots(folder):
+    volume = (216*150-5*10-34*12-225*math.pi)*24 - 184*56*20 - (54*10+25*math.pi)*6
+    path = [(0, 0), (216, 0), (216, 24), (211, 24), (211, 34), (216, 34), (216, 150), (0, 150)]
+    for name, x in (("notched", 194), ("left", 22)):
+        edges = measure(folder, name, (216, 150, 24), [(78, 104, 12, 24), (138, 104, 9, 24)], volume, 15)
+        check_cuts(edges, [(8, 8, 4, 184, 56), (91, 71, 0, 34, 12)], 24)
+        for a, b in zip(path, path[1:]+path[:1]):
+            assert ((*a, 0), (*a, 24)) in edges
+            for z in (0, 24):
+                assert ((*a, z), (*b, z)) in edges
+        rotated = {((b, a, c), (e, d, f)) for (a, b, c), (d, e, f) in edges}
+        slot_walls(rotated, 81, 135, x, 5, 18, 24)
+        try:
+            slot_walls(rotated, 81, 135, 216-x, 5, 18, 24)
+        except AssertionError as exc:
+            assert exc.args == (("arc", 81, 216-x, 5, 18),)
+        else:
+            raise AssertionError("Accepted opposite datum")
+    print("Rejected opposite datum")
+
+
 def vertical_slots(folder):
     # Independent drawing. Transpose only for the rim walk, never for signed volume.
     for name, span, x, low, high, radius, floor in (
@@ -337,6 +358,7 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     if sys.argv[2:] == ["--vertical"]:
         vertical_slots(root)
+        inherited_slots(root)
         sys.exit(0)
     if sys.argv[2:] == ["--round"]:
         slots(root)

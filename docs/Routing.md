@@ -127,3 +127,29 @@ The final two cap centres are (194, 81) and (194, 135), R5, floor Z18. The separ
 Keep separate full JSON originals for v8 through v12. This editor uses its own v13 recovery slot. Save a new JSON even after opening a copy. Undo retains redo and cannot downgrade a v13 history for v12 or RC11. Geometry exports omit history.
 
 v8 到 v12 各自保留完整 JSON 原件。本编辑器使用独立 v13 恢复槽。打开副本后仍需另存新 JSON。撤销保留重做记录，不能将 v13 历史降级给 v12 或 RC11。几何导出不含历史。
+
+## Review the impact before keeping a revision · 确认前核对变更影响
+
+In a cable layout, click **Impact** beside the view controls. Open it again during a rebuilt preview. Compare each cut with the confirmed revision, then return to cancel or keep. The Sources tabs show the sketch rules, driving equations and named inputs. Use the same two full JSON files at the command line.
+
+在理线盒视图控制旁打开**变更影响**。重建预览后再打开，对照已确认版本，返回后取消或保留。来源页列出草图规则、参与求解的双圆方程和开口输入。命令行可直接使用两份完整历史的活动修订。
+
+```sh
+python -m forge features plan side.json --impact grown-side.json
+```
+
+1. Save the first vertical example as `side.json`. Change E2 from 200 to 216 mm. Before confirming, check that the slot follows by 16 mm, the two ports and window by 8 mm and the pocket by zero. Keep and save as `grown-side.json`. Apply the final dimensions above.
+2. Split E2 inward at 24 mm, width 10 and depth 5. The first segment is too short. Explicitly inherit the last segment. The slot reference becomes E6. The listed cuts retain their geometry even though the **outer outline changes**. Cancel to discard the notch or keep it to continue.
+3. In routing, select E8 on the left. Only the slot moves, from X 194 to X 22. Check before keeping. A missing segment requires returning to a valid revision and explicitly selecting a surviving edge.
+
+![Qt offscreen · inherited edge](images/impact-en.png)
+
+1. 将首步竖槽另存为 `side.json`。把 E2 从 200 改至 216 mm，确认前检查槽移动 16 mm，双圆和窗各移动 8 mm，仓不动。保留后另存为 `grown-side.json`，再按上文调到最终尺寸。
+2. 从 E2 起点偏移 24 mm，向内开宽 10、深 5 mm 的凹口。前段过短，请明确选择后段继承。竖槽改引 E6。此时**外轮廓已变**，表内各开口几何不变。可取消凹口，也可保留后继续。
+3. 在理线开口中重新选择左壁 E8。只有竖槽从 X 194 移至 X 22。确认前核对，若原边已消失，退回有效修订再明确选取保留边。
+
+![Qt 离屏 · 加宽预览](images/impact-zh.png)
+
+Brackets give exact coefficients of resolved edge coordinates for the paired ports and linked cuts, holding the other coordinates fixed. They can cancel. Changing pitch alone does not move a centred window. Read the actual values for simultaneous edits. Pocket rows identify immediate dimension fields. This report covers the named cuts only. It does not certify the outer profile, unrelated holes or exported solids. The two Qt offscreen views use saved synthetic revisions.
+
+方括号给出其余边坐标固定时，双圆及关联开口对已求解边坐标的精确系数。贡献可抵消，例如只改孔距时，居中窗不移动。多项同时改动时应核对实际前后值。收纳仓列出直接尺寸字段。报告只覆盖所列开口，外轮廓、其他孔和导出实体须分别检查。两张图由保存的合成修订在 Qt 离屏视图中生成。

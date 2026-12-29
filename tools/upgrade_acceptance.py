@@ -185,10 +185,10 @@ def exercise(out, cache, fetch):
                      ROOT / "tools/feature_acceptance.py", "--installed", packages, option, "--out", side)
         require(success in result and ("Installed Forge " + CURRENT).encode() in result, "Vertical GUI")
 
-    def side_edit(source, target, sizes, expected=0):
+    def side_edit(source, target, sizes, expected=0, edge="E2"):
         revision = json.loads(run("side refs", *cli, "features", "plan", source))["revision"]
         request = dict(revision=revision, window=dict(length="34", width="12", drop="27"),
-                       channel=dict(axis="vertical", ends="round", edge=revision+":E2", **sizes))
+                       channel=dict(axis="vertical", ends="round", edge=revision+":"+edge, **sizes))
         path = side / ("request-"+target.name)
         path.write_text(json.dumps(request), encoding="utf8")
         run("side "+target.stem, *cli, "features", "outline", source, "--routing", path,
@@ -213,9 +213,29 @@ def exercise(out, cache, fetch):
     side_edit(last, side / "overlap.json", dict(sizes, offset="78"), expected=2)
     run("side check", *cli, "features", "check", side / "vertical.zip", "--against", last)
     run("side shifted", *cli, "features", "check", side / "displaced.zip", "--against", last, expected=1)
+    revision = json.loads(run("slot datum", *cli, "features", "plan", last))["revision"]
+    split_file = side / "split-slot.json"
+    for keep, code in (("first", 2), ("last", 0)):
+        payload = dict(mode="split", ref=revision+":E2", keep=keep, offset="24", width="10", depth="5")
+        split_req = side / ("keep-"+keep+".json")
+        split_req.write_text(json.dumps(payload), encoding="utf8")
+        run("slot keep "+keep, *cli, "features", "outline", last, "--splice", split_req, "-o", split_file,
+            expected=code)
+        require(split_file.exists() == (code == 0), "Rejected segment persisted")
+    require(split_file.read_bytes() == (side / "notched.json").read_bytes(), "Inherited slot history")
+    swapped_side = side / "other-side.json"
+    side_edit(split_file, swapped_side, sizes, edge="E8")
+    require(swapped_side.read_bytes() == (side / "left.json").read_bytes(), "Side selection history")
+    for stage, original_file, proposed_file in (("grow", "narrow-side", "grown-side"),
+                                                 ("notch", "vertical", "notched"), ("swap", "notched", "left")):
+        report = run("impact "+stage, *cli, "features", "plan", side / (original_file+".json"),
+                     "--impact", side / (proposed_file+".json"))
+        require(json.loads(report) == json.loads((side / (stage+"-impact.json")).read_bytes()), "Impact mismatch")
+    run("opposite datum", *cli, "features", "check", side / "notched.zip", "--against",
+        side / "left.json", expected=1)
     measured = run("vertical walls", sys.executable, "-I", "-S", "-B",
                    ROOT / "tools/wall_readback.py", side, "--vertical")
-    require(b"Rejected shifted vertical slot" in measured, "Vertical control")
+    require(b"Rejected shifted vertical slot" in measured and b"Rejected opposite datum" in measured, "Vertical control")
     print(measured.decode("ascii"))
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"

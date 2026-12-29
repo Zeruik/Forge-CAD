@@ -96,6 +96,9 @@ class Editor(QDialog):
                                      callback=lambda k=key: self.viewer.set_view(k))
             angles.addWidget(self.views[key])
         angles.addStretch()
+        self.impact_button = button("layoutImpact", self.t("Impact", "变更影响"), role="line", height=29,
+                                    callback=self.show_impact)
+        angles.addWidget(self.impact_button)
         self.tools["compare"] = button("feature_compare", self.t("Compare ZIP", "对照 ZIP"),
                                        role="line", height=29, callback=self.compare_export)
         angles.addWidget(self.tools["compare"])
@@ -144,6 +147,9 @@ class Editor(QDialog):
         busy = self.pending is not None
         clean = not busy and not self.preview and not self.dirty()
         valid = self.timeline is not None
+        self.impact_button.setVisible(bool(valid and ("ports" in self.timeline.current or
+                                                     (self.preview and "ports" in self.preview[0].current))))
+        self.impact_button.setEnabled(not busy and (clean or bool(self.preview)))
         for key, tool in self.tools.items():
             enabled = clean and (valid or key in ("load", "plate", "case", "cable"))
             if enabled and key == "undo":
@@ -938,6 +944,12 @@ class Editor(QDialog):
             self.start(self.timeline.change(result), "preview")
         except catalog.DesignError as exc:
             self.error(exc)
+
+    def show_impact(self):
+        from .impact_editor import ImpactDialog
+        before = self.timeline.current
+        after = self.preview[0].current if self.preview else before
+        ImpactDialog(self, before, after).exec()
 
     def compare_export(self):
         from .feature_compare import compare
