@@ -109,6 +109,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS bench stop" in output, "Installed bench stop")
             require(b"PASS outline" in output, "Installed orthogonal sketch")
             require(b"PASS taper" in output, "Installed tapered profile")
             require(b"PASS link preflight" in output, "Installed joint edit")
@@ -119,6 +120,23 @@ def exercise(out, cache, fetch):
                     "Export changed after history replay")
     guide = out / "feature"
     bundle = current if WIN else out / CURRENT / f"Forge-{CURRENT}-Linux-x86_64"
+    source = bundle / "examples/bench.features.json"
+    table = json.loads(run("bench plan", *cli, "features", "plan", source))["revision_edges"]
+    marked = guide / "assigned.json"
+    run("bench mark", *cli, "features", "outline", source, "--mark-stop", table[4]["ref"], "-o", marked)
+    prior = json.loads(run("bench original", *cli, "features", "plan", guide / "marked.json"))["revision_edges"]
+    stop = prior[4]["stop_ref"]
+    table = json.loads(run("bench after notch", *cli, "features", "plan",
+                           guide / "renumbered.json"))["revision_edges"]
+    require(table[8]["stop_ref"] == stop and "stop_ref" not in table[4], "Reused edge number")
+    run("bench move", *cli, "features", "outline", guide / "renumbered.json", "--move-edge", stop,
+        "74", "-o", guide / "located-cli.json")
+    require((guide / "located-cli.json").read_bytes() == (guide / "located.json").read_bytes(),
+            "CLI selected wrong stop")
+    run("bench stale", *cli, "features", "outline", guide / "reselected.json", "--move-edge", stop,
+        "76", "-o", guide / "invalid-stop.json", expected=2)
+    require(not (guide / "invalid-stop.json").exists(), "Retired stop accepted")
+    run("bench check", *cli, "features", "check", guide / "reselected.zip", "--against", guide / "reselected.json")
     source = bundle / "examples/clearance.features.json"
     for stage in ("top", "side"):
         target = guide / (stage + "-cli.json")
@@ -179,7 +197,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

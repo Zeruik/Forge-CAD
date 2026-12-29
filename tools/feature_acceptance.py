@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--bench", action="store_true", help="Bench stop identity")
 sessions.add_argument("--outline", action="store_true", help="Two-access fixture")
 sessions.add_argument("--taper", action="store_true", help="Six-sided locating cradle")
 sessions.add_argument("--link-test", action="store_true", help="Run the five-hole alignment plate")
@@ -32,7 +33,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -176,6 +177,111 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def bench_session():
+    from forge.outline_editor import OutlineDialog
+
+    original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
+    (out / "bench.json").write_bytes(original)
+    file_action("load", "bench.json")
+    assert state_file.name.startswith("features.v7.")
+
+    def sketch(action):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                assert isinstance(box, OutlineDialog)
+
+                def choose(row):
+                    item = box.edges.item(row)
+                    box.edges.scrollToItem(item)
+                    QTest.mouseClick(box.edges.viewport(), Qt.LeftButton, Qt.NoModifier,
+                                     box.edges.visualItemRect(item).center())
+                    assert box.edges.currentRow() == row
+
+                if action == "mark":
+                    corner = box.canvas.lines[2][0].toPoint()
+                    QTest.mouseClick(box.canvas, Qt.LeftButton, Qt.NoModifier, corner)
+                    assert box.edges.currentRow() == -1 and not box.offset.isEnabled()
+                    assert not box.apply.isEnabled() and not box.pin.isEnabled()
+                    a, b = box.canvas.lines[4]
+                    QTest.mouseClick(box.canvas, Qt.LeftButton, Qt.NoModifier, ((a+b)/2).toPoint())
+                    assert box.edges.currentRow() == 4
+                    click(box.pin)
+                elif action == "right":
+                    assert box.edges.currentRow() == 4
+                    choose(1)
+                    click(box.add)
+                    assert box.binding[0] == 8
+                elif action == "move":
+                    assert box.edges.currentRow() == 8
+                    type_into(box.offset, "7.4 cm")
+                else:
+                    assert box.edges.currentRow() == (10 if action == "merge" else 8)
+                    click(box.remove if action == "merge" else box.add)
+                    assert box.lost and not box.apply.isEnabled()
+                    print("INVALIDATED", box.notice.text(), flush=True)
+                    if action != "rebind":
+                        click(box.cancel)
+                        return
+                    assert box.edges.currentRow() == 10
+                    click(box.pin)
+                    assert box.grab().save(str(out / "bench-stop.png"))
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(120, drive)
+        click(editor.outline_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        if action not in ("cancel", "merge"):
+            assert editor.preview, editor.notice.text()
+            click(editor.commit)
+
+    sketch("mark")
+    token = editor.timeline.current["stop"]["id"]
+    file_action("save", "marked.json")
+    select(2)
+    click(editor.counts[0])
+    QTest.keyClick(editor.counts[0], Qt.Key_Up)
+    preview(True)
+    assert editor.timeline.current["features"][2]["columns"] == 4
+    sketch("right")
+    file_action("save", "renumbered.json")
+    file_action("zip", "renumbered.zip")
+    file_action("load", "renumbered.json")
+    assert editor.timeline.current["stop"]["id"] == token
+    sketch("move")
+    file_action("save", "located.json")
+    file_action("zip", "located.zip")
+    old = editor.timeline
+    assert old.current["stop"]["start"] == [120, 74] and old.current["stop"]["id"] == token
+    sketch("cancel")
+    assert old == editor.timeline == History.unpack(state_file.read_bytes())
+    sketch("rebind")
+    new = editor.timeline
+    assert new.current["stop"]["id"] != token and new.current["stop"]["start"] == [100, 62]
+    sketch("merge")
+    assert new == editor.timeline == History.unpack(state_file.read_bytes())
+    command(editor.tools["undo"])
+    assert editor.timeline.current == old.current
+    file_action("save", "stop-redo.json")
+    file_action("load", "stop-redo.json")
+    command(editor.tools["redo"])
+    assert new == editor.timeline == History.unpack(state_file.read_bytes())
+    file_action("save", "reselected.json")
+    file_action("load", "reselected.json")
+    file_action("zip", "reselected.zip")
+    assert (out / "bench.json").read_bytes() == original
+    print("PASS bench stop", flush=True)
 
 
 def outline_session():
@@ -835,8 +941,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline:
-        if args.outline:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench:
+        if args.bench:
+            bench_session()
+        elif args.outline:
             outline_session()
         elif args.taper:
             taper_session()
@@ -1278,6 +1386,7 @@ try:
     link_session()
     taper_session()
     outline_session()
+    bench_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

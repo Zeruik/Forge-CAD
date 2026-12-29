@@ -36,6 +36,21 @@ def measure(folder, name, bounds, circles, expected, tolerance):
     return edges
 
 
+def bench(folder, name, count=3, right=False, floor=82, split=False):
+    """180 × 108 bench stop. All dimensions independent of the archive receipt."""
+    side = [(180, 36), (168, 36), (168, 72), (180, 72)] if right else []
+    inner = [(100, floor), (100, floor-12), (80, floor-12), (80, floor)] if split else []
+    path = ([(0, 0), (180, 0)] + side + [(180, 108), (120, 108), (120, floor)] +
+            inner + [(60, floor), (60, 108), (0, 108)])
+    area = 180*108 - 60*(108-floor) - 12*36*right - 12*20*split
+    holes = [(24+36*i, 22, 3, 10) for i in range(count)]
+    edges = measure(folder, name, (180, 108, 10), holes, 10*(area-9*math.pi*count), 2)
+    for a, b in zip(path, path[1:]+path[:1]):
+        assert ((*a, 0), (*a, 10)) in edges, ("corner", a)
+        for z in (0, 10):
+            assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
+
+
 def orthogonal(folder):
     holes = [(25, 25, 3, 7), (25, 61, 3, 7), (72, 48, 4, 12), (124, 70, 4, 12)]
     for name, right in (("top", 144), ("side", 110), ("access", 118)):
@@ -88,6 +103,10 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--bench" in sys.argv[2:]:
+        bench(root, "renumbered", 4, True)
+        bench(root, "located", 4, True, 74)
+        bench(root, "reselected", 4, True, 74, True)
     if "--outline" in sys.argv[2:]:
         orthogonal(root)
     if "--taper" in sys.argv[2:]:

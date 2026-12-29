@@ -71,6 +71,26 @@ def clearance(points, x, y, length=0, width=0):
     return (gap if inside else -gap), edge
 
 
+def direction(a, b):
+    return ((b[0] > a[0]) - (b[0] < a[0]), (b[1] > a[1]) - (b[1] < a[1]))
+
+
+def stop_index(loop, stop, owner):
+    """Match the complete directed segment. Never fall back to proximity or ordinal."""
+    import re
+    if (type(stop) is dict and set(stop) == {"id", "profile", "start", "end"}
+            and stop["profile"] == owner and isinstance(stop["id"], str)
+            and re.fullmatch(r"stop:[0-9a-f]{32}", stop["id"])
+            and all(type(p) is list and len(p) == 2 and all(type(v) in (int, float) for v in p)
+                    for p in (stop["start"], stop["end"]))):
+        matches = [i for i, (a, b) in enumerate(zip(loop, loop[1:]))
+                   if a == stop["start"] and b == stop["end"]]
+        if len(matches) == 1:
+            return matches[0]
+    raise OutlineError("Missing or changed stop. Reopen the last valid history and select the edge again.",
+                       "定位边缺失或已改变。请打开上次有效历史并重新选边。")
+
+
 def edge_table(spec):
     """References name one directed segment of one canonical design only."""
     loop = spec["plan"]["ops"][0]["points"]
@@ -79,6 +99,9 @@ def edge_table(spec):
         axis = int(a[1] == b[1])
         rows.append({"ref": f"{spec['fingerprint']}:E{i+1}", "axis": "XY"[axis],
                      "mm": a[axis], "start": a[:], "end": b[:]})
+    if "stop" in spec["design"]:
+        stop = spec["design"]["stop"]
+        rows[stop_index(loop, stop, spec["design"]["features"][0]["id"])]["stop_ref"] = stop["id"]
     return rows
 
 

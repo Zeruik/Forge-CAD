@@ -11,7 +11,8 @@ V3 = "forge.feature-history/3"
 V4 = "forge.feature-history/4"
 V5 = "forge.feature-history/5"
 V6 = "forge.feature-history/6"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6)
+V7 = "forge.feature-history/7"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -22,6 +23,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V7 in versions:
+        return V7
     if features.V6 in versions:
         return V6
     if features.V5 in versions:
@@ -93,12 +96,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] not in (features.V5, features.V6):
+            if result["format"] not in (features.V5, features.V6, features.V7):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -154,6 +157,15 @@ def taper(doc, values):
 
 
 def set_outline(doc, points):
+    if "stop" in doc:
+        reject("A replacement loop cannot carry the stop. Edit individual edges instead.",
+               "替换整圈无法继承定位边。请单独编辑边。")
+    return sketch_revision(doc, points, None)
+
+
+def sketch_revision(doc, points, binding):
+    """The sketch editor tracks the stop through explicit splice operations."""
+    from .outline import analyze, direction, OutlineError
     result = features.compile_design(doc)["design"]
     item = result["features"][0]
     if item["type"] == "rectangle":
@@ -164,20 +176,55 @@ def set_outline(doc, points):
                    "长宽有共享或驱动关系，请使用独立尺寸。")
     elif item["type"] != "outline":
         reject("Start from a rectangle or orthogonal loop.", "请从矩形或正交轮廓开始。")
-    result["format"] = features.V6
+    if binding is None and "stop" in result:
+        reject("Stop split or merged. Select a new stop or cancel.",
+               "定位边已分裂、合并或删除。请重新指定定位边或取消。")
+    if binding is not None:
+        analyze(points)
+        i, identity, original_direction = binding
+        a, b = points[i:i+2]
+        if direction(a, b) != original_direction:
+            raise OutlineError("Stop reversed. Select a new stop or cancel.", "定位边方向反转，请重新指定或取消。", i)
+        result["stop"] = dict(id=identity, profile=item["id"], start=a[:], end=b[:])
+    result["format"] = features.V7 if binding else features.V6
     result["features"][0] = dict(id=item["id"], type="outline", source="manual", points=points)
     prune(result)
     return features.compile_design(result)["design"]
 
 
+def current_stop(doc):
+    from .outline import stop_index, direction
+    if "stop" in doc:
+        item, stop = doc["features"][0], doc["stop"]
+        return (stop_index(item["points"], stop, item["id"]), stop["id"],
+                direction(stop["start"], stop["end"]))
+
+
+def fresh_stop(points, i):
+    from uuid import uuid4
+    from .outline import direction
+    return i, "stop:"+uuid4().hex, direction(points[i], points[(i+1) % len(points)])
+
+
+def mark_stop(doc, ref):
+    from .outline import edge_table
+    spec = features.compile_design(doc)
+    if spec["design"]["format"] in (features.V6, features.V7):
+        for i, edge in enumerate(edge_table(spec)):
+            if edge["ref"] == ref:
+                pts = spec["design"]["features"][0]["points"]
+                return sketch_revision(doc, pts, fresh_stop(pts[:-1], i))
+    reject("Select a current orthogonal edge ref.", "请重新选择当前正交草图的边引用。")
+
+
 def move_edge(doc, request):
     from .outline import edge_table
     spec = features.compile_design(doc)
-    if spec["design"]["format"] != features.V6:
+    if spec["design"]["format"] not in (features.V6, features.V7):
         reject("Select an orthogonal sketch first.", "仅正交草图支持按边修改。")
     ref, value = request
     for i, edge in enumerate(edge_table(spec)):
-        if edge["ref"] == ref:
+        if edge["ref"] == ref or ("stop_ref" in edge and edge["stop_ref"] == ref):
             pts = spec["design"]["features"][0]["points"]
             axis = "XY".index(edge["axis"])
             pts[i][axis] = pts[i+1][axis] = catalog.length_mm(value)
@@ -185,7 +232,7 @@ def move_edge(doc, request):
                 pts[-1] = pts[0][:]
             elif i == len(pts)-2:
                 pts[0] = pts[-1][:]
-            return set_outline(doc, pts)
+            return sketch_revision(doc, pts, current_stop(doc))
     reject("Stale or unknown edge. Run features plan again and select the current ref.",
            "边引用失效或未知。请重新运行 features plan 并选择当前引用。")
 
@@ -467,7 +514,7 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] in (features.V5, features.V6):
+        if self.current["format"] in (features.V5, features.V6, features.V7):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
                    "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
@@ -514,7 +561,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v6.{__version__}"
+        prefix = f"features.v7.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

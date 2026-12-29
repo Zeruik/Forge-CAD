@@ -32,7 +32,7 @@ def manifest() -> list[dict]:
 
 
 def compile_design(design: dict) -> dict:
-    if isinstance(design, dict) and design.get("format") in ("forge.features/1", "forge.features/2", "forge.features/3", "forge.features/4", "forge.features/5", "forge.features/6"):
+    if isinstance(design, dict) and design.get("format") in ("forge.features/1", "forge.features/2", "forge.features/3", "forge.features/4", "forge.features/5", "forge.features/6", "forge.features/7"):
         from . import features
         return features.compile_design(design)
     design = normalized(design)

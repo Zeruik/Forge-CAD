@@ -54,6 +54,7 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--mark-stop", metavar="REF", help="outline: bind a new stop to a current edge ref")
     binding.add_argument("--move-edge", nargs=2, metavar=("REF", "POSITION"),
                          help="outline: current features plan edge ref and absolute X or Y")
     binding.add_argument("--loop", type=Path, help="outline: closed CCW orthogonal XY list in mm (JSON)")
@@ -78,6 +79,12 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.mark_stop is not None:
+                if args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --mark-stop REF -o NEW.json")
+                from .feature_history import save_sketch, mark_stop
+                _print(save_sketch(args.file, args.out, args.mark_stop, mark_stop))
+                return 0
             if args.move_edge:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --move-edge REF POSITION -o NEW.json")

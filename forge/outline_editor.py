@@ -44,16 +44,35 @@ class Plan(QWidget):
                         radius = op["radius"]*scale
                         p.drawEllipse(project(x, y), radius, radius)
             self.lines = list(zip(poly, poly[1:]+poly[:1]))
+            labels = []
             for i, (u, v) in enumerate(self.lines):
                 active = i == box.edges.currentRow()
                 color = "#bb3028" if i in box.errors else "#00766e" if active else "#243e54"
                 p.setPen(QPen(QColor(color), 4 if active or i in box.errors else 2))
                 p.drawLine(u, v)
                 d = v-u
-                mid = (u+v)/2 + QPointF(d.y(), -d.x()) * (-17/max(1, d.manhattanLength()))
+                normal = QPointF(-d.y(), d.x()) / max(1, d.manhattanLength())
+                priority = 0 if active else 1 if i in box.errors else 2
+                labels.append((priority, i, (u+v)/2, normal, color))
+            # Reserve active and conflict labels first. Crowded edges remain
+            # selectable in the list even when neither side has room for text.
+            occupied = []
+            for _, i, mid, normal, color in sorted(labels):
                 tag = f"E{i+1}"
-                p.setPen(QColor(color))
-                p.drawText(mid+QPointF(-p.fontMetrics().horizontalAdvance(tag)/2, 5), tag)
+                metrics = p.fontMetrics()
+                w, h = metrics.horizontalAdvance(tag)+6, metrics.height()+2
+                for sign in (1, -1):
+                    center = mid + normal * (sign * (w/2+5 if normal.x() else h/2+5))
+                    rect = QRectF(center.x()-w/2, center.y()-h/2, w, h)
+                    if not QRectF(self.rect()).contains(rect) or any(rect.intersects(r) for r in occupied):
+                        continue
+                    if any(rect.intersects(QRectF(a, b).normalized().adjusted(-2, -2, 2, 2))
+                           for a, b in self.lines):
+                        continue
+                    occupied.append(rect)
+                    p.setPen(QColor(color))
+                    p.drawText(rect, Qt.AlignCenter, tag)
+                    break
 
     def mousePressEvent(self, event):
         x, y = event.position().x(), event.position().y()
@@ -63,8 +82,16 @@ class Plan(QWidget):
             return (max(0, min(a.x(), b.x())-x, x-max(a.x(), b.x())) +
                     max(0, min(a.y(), b.y())-y, y-max(a.y(), b.y())))
 
-        gap, i = min((distance(pair), i) for i, pair in enumerate(self.lines))
+        (gap, i), (second, _) = sorted((distance(pair), i) for i, pair in enumerate(self.lines))[:2]
         if gap <= 12:
+            if second-gap < 2:
+                self.dialog.edges.setCurrentRow(-1)
+                for control in (self.dialog.apply, self.dialog.add, self.dialog.remove,
+                                self.dialog.pin, self.dialog.offset):
+                    control.setEnabled(False)
+                self.dialog.notice.setText(self.dialog.t("Ambiguous pick. Select from the list.",
+                                                        "点击位置接近多条边，请在列表中选择。"))
+                return
             self.dialog.edges.setCurrentRow(i)
 
 
@@ -104,6 +131,7 @@ class OutlineDialog(QDialog):
             right.addWidget(b)
             return b
 
+        self.pin = action("Set selected edge as stop", "将选中边设为定位边", self.pin_edge)
         self.add = action("Insert notch", "插入凹口", self.insert)
         self.remove = action("Remove at notch floor", "按底边移除凹口", self.erase)
         action("Reset sketch", "还原草图", self.reset)
@@ -115,11 +143,31 @@ class OutlineDialog(QDialog):
         op = features.compile_design(self.doc)["plan"]["ops"][0]
         x, y = op["size"][:2]
         self.points = op["points"][:-1] if "points" in op else [[0, 0], [x, 0], [x, y], [0, y]]
-        self.refresh(0)
+        self.binding = history.current_stop(self.doc)
+        self.lost = False
+        self.refresh(self.binding[0] if self.binding else 0)
+
+    def pin_edge(self):
+        i = self.edges.currentRow()
+        self.binding = history.fresh_stop(self.points, i)
+        self.lost = False
+        for j in range(len(self.points)):
+            self.edges.item(j).setText(self.caption(j))
+        self.review()
+
+    def splice(self, first, consumed, created):
+        if self.binding:
+            i, key, direction = self.binding
+            if first <= i < first+consumed:
+                self.binding = None
+                self.lost = True
+            elif i >= first+consumed:
+                self.binding = (i+created-consumed, key, direction)
 
     def caption(self, i):
         axis = self.axes[i]
-        return f"E{i+1}    {'XY'[axis]} = {editable(self.points[i][axis])} mm"
+        mark = self.t(" · Stop", " · 定位边") if self.binding and self.binding[0] == i else ""
+        return f"E{i+1}    {'XY'[axis]} = {editable(self.points[i][axis])} mm{mark}"
 
     def refresh(self, index):
         self.invalid = {}
@@ -131,6 +179,7 @@ class OutlineDialog(QDialog):
     def select(self, index):
         if index < 0:
             return
+        self.offset.setEnabled(True)
         self.offset.blockSignals(True)
         self.offset.setText(self.invalid[index][0] if index in self.invalid else editable(self.points[index][self.axes[index]]))
         self.offset.blockSignals(False)
@@ -163,11 +212,13 @@ class OutlineDialog(QDialog):
         def inward(pt):
             return [pt[0]-12*(dy/span), pt[1]+12*(dx/span)]
 
+        self.splice(i, 1, 5)
         self.points[i+1:i+1] = [u, inward(u), inward(v), v]
         self.refresh(i+2)
 
     def erase(self):
         i = self.edges.currentRow()
+        self.splice(i-2, 5, 1)
         del self.points[i-1:i+3]
         self.refresh(i-2)
 
@@ -180,14 +231,21 @@ class OutlineDialog(QDialog):
                 from .outline import OutlineError
                 error = next(iter(self.invalid.values()))[1]
                 raise OutlineError(error.en, error.zh, *self.invalid)
-            doc = history.set_outline(self.doc, pts+pts[:1])
+            if self.lost:
+                raise catalog.DesignError("Stop split, merged or removed. Select a new stop or cancel.",
+                                          "原定位边已分裂、合并或删除。请重新指定定位边或取消。")
+            doc = history.sketch_revision(self.doc, pts+pts[:1], self.binding)
             self.candidate = features.compile_design(doc)
             x, y, _ = self.candidate["plan"]["ops"][0]["size"]
             note = self.t("Closed · 1 mm clearance checked", "轮廓闭合 · 已检查 1 mm 余量")
+            if self.binding:
+                note = self.t("Stop", "定位边") + f" E{self.binding[0]+1} · v7"
             self.notice.setText(f"{note}   ·   {len(pts)} E   ·   {x:g} × {y:g} mm")
         except catalog.DesignError as exc:
             self.errors = getattr(exc, "edges", (i,))
             self.notice.setText(self.t(exc.en, exc.zh))
+        self.pin.setEnabled(not self.invalid and pts[i] != pts[(i+1) % len(pts)] and
+                            (not self.binding or self.binding[0] != i or self.candidate is None))
         self.apply.setEnabled(bool(self.candidate and self.candidate["design"] != self.doc))
         self.add.setEnabled(bool(self.candidate and len(pts) <= 16 and
                                  abs(pts[i][1-self.axes[i]]-pts[(i+1)%len(pts)][1-self.axes[i]]) >= 3))

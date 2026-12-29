@@ -3,6 +3,29 @@
 Forge 0.2.0rc8. The 0.1.0 installer does not include this editor.
 Forge 0.2.0rc8。0.1.0 安装包不包含此编辑器。
 
+## Bench stop · 台面夹具定位边（开发分支 / after RC8）
+
+Open [bench.features.json](../examples/bench.features.json) in the feature editor. On the orthogonal sketch pick the upper notch floor E5, then **Set selected edge as stop → Preview solid** and commit. Increase the cut1 array from three to four columns. Insert a notch on E2 and commit. Save and reopen. The stop now appears at E9 with the same identity. Enter 74 mm to move the stop down 8 mm. Splitting the stop itself blocks preview until you select a new edge or cancel. Select the new middle floor E11 at 62 mm to replace the stop. Undo restores the old reference and redo restores the replacement.
+
+在组合特征中打开[台面夹具](../examples/bench.features.json)。编辑正交草图，点选顶部凹口底边 E5，选择 **将选中边设为定位边 → 预览实体** 并确认。将 cut1 阵列从三列改成四列。在 E2 插入凹口并确认。保存后重开，原定位边变成 E9，身份不变。输入 74 mm，将定位边下移 8 mm。若在定位边上再开凹口，必须重选或取消。将高度为 62 mm 的新底边 E11 设为定位边后确认。撤销恢复旧引用，重做恢复新引用。
+
+![Qt offscreen · reselected stop / Qt 离屏重选定位边](images/bench-stop.png)
+
+```sh
+python -m forge features plan examples/bench.features.json
+python -m forge features outline examples/bench.features.json --mark-stop REF -o marked.json
+python -m forge features plan marked.json
+python -m forge features outline marked.json --move-edge STOP_REF 74 -o moved.json
+```
+
+Replace REF with the current E5 `ref` from `revision_edges`. Replace STOP_REF with the entire new `stop_ref` from the second plan. Every assignment creates a new identity. Only one directed orthogonal sketch edge can be designated. A revision ref expires on design edits. A stop survives ordinary size edits, array changes and insertions elsewhere. Splitting, merging or deleting its span never chooses a nearby replacement. Whole-loop replacement is blocked. This is a sketch selection, not a B-rep face ID or hole constraint. Hole offsets still use the bounding rectangle.
+
+将 REF 换成首次 `revision_edges` 中 E5 的完整 `ref`，将 STOP_REF 换成第二次输出的完整 `stop_ref`。每次指定都会生成新身份。仅支持一条有方向的正交草图边。设计改变后普通引用失效，定位边可随常规尺寸修改、阵列变更及其他位置的凹口编辑保留。分裂、合并或移除定位边时不会自动匹配邻边。禁止整圈替换。定位边仅用于草图选择，不标识实体面，也不驱动孔位。孔边距仍以外接矩形为准。
+
+Keep the original v6 file. RC8 opens the starting sketch. RC7 rejects it. Neither opens a history containing v7, including redo. Save complete JSON separately. The development editor uses a separate v7 recovery slot. No frozen compatibility copy can preserve this stop.
+
+请保留原 v6 工程。RC8 能打开起始草图，RC7 不能。含 v7 的历史即使仅在重做分支也无法用 RC7 或 RC8 打开。请另存完整 JSON。开发版使用独立的 v7 恢复位置。冻结副本不能保留定位边。
+
 ## Two-access fixture · 双向让位夹具 (RC8)
 
 Open [clearance.features.json](../examples/clearance.features.json) in the feature editor. Select **outline → Edit orthogonal sketch**. Pick E3, insert a notch and enter `5.4 cm` on its floor. At 52 mm the edge touches bore cut3. At 53 mm exactly 1 mm remains. Preview the solid and commit. Reopen the sketch, insert a notch on E2 and set its floor to X = 110 mm. At X = 95 mm the notches intersect. Cancel the sketch or discard the solid preview to keep the last committed state. Save the full JSON, reopen and move E4 to 118 mm to narrow the side opening.

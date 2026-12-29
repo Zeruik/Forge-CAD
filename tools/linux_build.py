@@ -25,7 +25,7 @@ DOCS = (
     "examples/plate.features.json", "examples/case.features.json", "examples/symmetric.features.json",
     "examples/nest.features.json", "examples/tray.features.json", "examples/holder.features.json",
     "examples/organizer.features.json", "examples/alignment.features.json", "examples/saddle.features.json",
-    "examples/clearance.features.json", "examples/clearance.top.json", "examples/clearance.side.json",
+    "examples/clearance.features.json", "examples/clearance.top.json", "examples/clearance.side.json", "examples/bench.features.json",
     "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json",
 )
 

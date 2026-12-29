@@ -291,9 +291,15 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
-        if candidate["format"] == features.V6 and self.tree.currentRow() == 0:
+        if candidate["format"] in (features.V6, features.V7) and self.tree.currentRow() == 0:
             n = len(candidate["features"][0]["points"])-1
-            return self.t(f"{n} edges · save full v6 JSON", f"{n} 条边 · 请另存完整 v6 JSON")
+            if "stop" in candidate:
+                i, token, _ = history.current_stop(candidate)
+                changed = token != previous.get("stop", {}).get("id")
+                prefix = self.t("New stop", "新定位边") if changed else self.t("Retained stop", "保留定位边")
+                return prefix + f" E{i+1} · " + self.t("Save v7 separately. RC8 cannot open it.",
+                                                        "请另存 v7 历史，RC8 无法读取。")
+            return self.t(f"{n} edges · save full history JSON", f"{n} 条边 · 请另存完整历史 JSON")
         if candidate["format"] == features.V5 and self.tree.currentRow() == 0:
             op = features.compile_design(candidate)["plan"]["ops"][0]
             a, b, c, d = op["setbacks"]
@@ -386,7 +392,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -603,7 +609,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":
