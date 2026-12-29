@@ -72,9 +72,17 @@ class RoutingDialog(QDialog):
                 self.axis.addItems([t("Horizontal", "水平"), t("Vertical · round", "竖直 · 圆端")])
                 for slope, angle in zip(inclined.SLOPES, ("+53.13°", "−53.13°")):
                     self.axis.addItem(t("Inclined", "斜向")+f"  {slope}  ({angle})", slope)
-                self.axis.setCurrentIndex(self.axis.findData(values["slope"]) if "slope" in values
+                self.axis.addItem(t("Angle from +X · round", "从 +X 量角 · 圆端"), "degrees")
+                slope = values.get("slope")
+                custom = inclined.is_angle(slope)
+                self.axis.setCurrentIndex(self.axis.findData("degrees" if custom else slope) if slope
                                           else int(values.get("axis") == "vertical"))
                 form.addRow(t("Direction", "方向"), self.axis)
+                self.angle = QLineEdit(slope[:-3] if custom else "")
+                self.angle.setPlaceholderText(t("10–80° · negative falls", "10–80° · 负值向下"))
+                self.fields["channel.slope"] = self.angle
+                form.addRow(t("Degrees ±", "角度 ±"), self.angle)
+                self.angle.textChanged.connect(self.review)
                 self.datum = QComboBox()
                 self.datum.addItem(t("Select side…", "请选侧边…"))
                 link = active.get(role, {}).get("datum")
@@ -115,6 +123,7 @@ class RoutingDialog(QDialog):
             self.form.setRowVisible(self.fields["channel."+key], not side_bound)
         self.form.setRowVisible(self.ends, not side_bound)
         self.form.setRowVisible(self.datum, side_bound)
+        self.form.setRowVisible(self.angle, self.axis.currentData() == "degrees")
         for key in ("offset", "center_y", "length"):
             self.form.setRowVisible(self.fields["channel."+key], side_bound)
         if "channel" in request:
@@ -122,7 +131,11 @@ class RoutingDialog(QDialog):
                 values = {k: self.fields["channel."+k].text().strip() for k in routing.SIDE}
                 request["channel"] = dict(values, axis="vertical", ends="round", edge=self.datum.currentData())
                 if self.axis.currentData():
-                    request["channel"].update(axis="inclined", slope=self.axis.currentData())
+                    slope = self.axis.currentData()
+                    if slope == "degrees":
+                        entry = self.angle.text().strip()
+                        slope = entry + ("" if "." in entry else ".0") + "deg"
+                    request["channel"].update(axis="inclined", slope=slope)
             else:
                 request["channel"]["ends"] = self.ends.currentData()
         if not request:
@@ -133,11 +146,12 @@ class RoutingDialog(QDialog):
             self.candidate = features.compile_design(doc)
             lines = []
             for key, (x, y, z, a, b, d) in self.candidate.get("routing", {}).get("xyz_lwd_mm", {}).items():
-                if key == "tie_channel" and doc["format"] == features.V14:
+                if key == "tie_channel" and doc["format"] in (features.V14, features.V15):
                     op = self.candidate["plan"]["ops"][-1]
                     length, width = op["size"][:2]
                     lines.append(self.t("Envelope", "外接范围")+f" {a:g} × {b:g}   Z={z:g}")
-                    lines.append(f'{op["slope"]}   X={x+a/2:g}   Y={y+b/2:g}   L{length:g}   R{width/2:g}   · v14')
+                    version = doc["format"].split("/")[-1]
+                    lines.append(f'{op["slope"]}   X={x+a/2:g}   Y={y+b/2:g}   L{length:g}   R{width/2:g}   · v{version}')
                     continue
                 lines.append(f"{key}   ({x:g}, {y:g})   {a:g} × {b:g} × {d:g} mm   Z={z:g}")
             if doc["format"] == features.V13:

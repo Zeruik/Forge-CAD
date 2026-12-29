@@ -75,7 +75,7 @@ class Inclined(unittest.TestCase):
         self.assertEqual(h.History.unpack(b.pack()).move(1).current, self.doc)
         with TemporaryDirectory() as root:
             store = h.Checkpoints(Path(root))
-            prior = store.latest.with_name(store.latest.name.replace("features.v14.", "features.v13."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v15.", "features.v13."))
             prior.write_bytes(a.pack())
             store.update(b)
             store.update(b.move(1))
@@ -83,6 +83,64 @@ class Inclined(unittest.TestCase):
             self.assertEqual(store.read(), (b, True))
             store.clear()
             self.assertEqual(prior.read_bytes(), a.pack())
+
+    def test_bounded_degrees(self):
+        from forge.inclined import direction
+        for tenth in range(100, 801):
+            for sign in (-1, 1):
+                angle = sign*tenth/10
+                x, y = direction(f"{angle:.1f}deg")
+                self.assertGreater(x, 0)
+                self.assertAlmostEqual(math.hypot(x, y), 1)
+                self.assertAlmostEqual(math.degrees(math.atan2(y, x)), angle)
+        for bad in ("0.0deg", "-9.9deg", "80.1deg", "-90.0deg", "215.5deg", "35.55deg",
+                    "NaNdeg", "35.5", 35.5, ["35.5deg"], True):
+            with self.assertRaises(catalog.DesignError, msg=str(bad)):
+                edit(self.doc, slope=bad)
+        for angle in ("10.0deg", "-10.0deg", "-80.0deg", "80.0deg"):
+            edit(self.doc, slope=angle, offset="32", center_y="117")
+        with self.assertRaises(catalog.DesignError):
+            edit(self.doc, slope="10.0deg")  # right rim
+        with self.assertRaises(catalog.DesignError):
+            edit(self.doc, slope="35.5deg", offset="55")  # right port
+        with self.assertRaises(catalog.DesignError):
+            edit(self.doc, slope="35.5deg", angle="35.5")
+        wrong = copy.deepcopy(self.doc)
+        wrong["routing"]["channel"]["slope"] = "35.5deg"
+        with self.assertRaises(catalog.DesignError):
+            f.compile_design(wrong)
+
+    def test_angle_reference(self):
+        doc = edit(self.doc, slope="35.5deg")
+        timeline = h.History.first(self.doc).change(doc).move(-1)
+        self.assertEqual(json.loads(timeline.pack())["format"], h.V15)
+        self.assertEqual(h.History.unpack(timeline.pack()).move(1).current, doc)
+        with TemporaryDirectory() as root:
+            store = h.Checkpoints(Path(root))
+            self.assertTrue(store.latest.name.startswith("features.v15."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v15.", "features.v14."))
+            original = h.History.first(self.doc).pack()
+            prior.write_bytes(original)
+            store.update(timeline)
+            store.update(timeline.move(1))
+            store.latest.write_bytes(b"{")
+            self.assertEqual(store.read(), (timeline, True))
+            self.assertEqual(prior.read_bytes(), original)
+        rules = doc["sketch"]["rules"][:]
+        rules[1] = "E2 = 216"
+        wide = sketch_linear.apply(doc, rules)
+        spec = f.compile_design(wide)
+        x, y, z, a, b, d = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
+        self.assertEqual((x+a/2, y+b/2, z, d), (186, 108, 18, 6))
+        self.assertAlmostEqual(a, 10+50*math.cos(math.radians(35.5)))
+        self.assertAlmostEqual(b, 10+50*math.sin(math.radians(35.5)))
+        req = dict(mode="split", ref=edge_table(spec)[1]["ref"], keep="last", offset="24", width="10", depth="5")
+        with self.assertRaises(catalog.DesignError):
+            splice(wide, dict(req, keep="first"))
+        cut = splice(wide, req)
+        self.assertEqual(cut["routing"]["channel"]["slope"], "35.5deg")
+        self.assertEqual(splice(cut, dict(mode="merge", ref=edge_table(f.compile_design(cut))[1]["ref"],
+                                         keep="last")), wide)
 
     def test_exact_short_span(self):
         doc = edit(self.doc, length="11", slope="3:-4", depth="23")

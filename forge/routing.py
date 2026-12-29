@@ -6,6 +6,7 @@ from . import catalog, features as f, inclined, outline
 
 FORMAT = "forge.routing/1"
 ROUND = "forge.routing/2"
+DEGREES = "forge.routing/5"
 ANGLED = "forge.routing/4"
 VERTICAL = "forge.routing/3"
 SIDE = {"offset": "20", "center_y": "106", "length": "60", "width": "8", "depth": "5"}
@@ -38,9 +39,9 @@ def compile_layout(doc):
     source = doc.copy()
     graph = source.pop("routing", None)
     vertical = doc.get("format") == f.V13
-    angled = doc.get("format") == f.V14
+    angled = doc.get("format") in (f.V14, f.V15)
     rounded = angled or vertical or doc.get("format") == f.V12
-    expected = {f.V11: FORMAT, f.V12: ROUND, f.V13: VERTICAL, f.V14: ANGLED}[doc["format"]]
+    expected = {f.V11: FORMAT, f.V12: ROUND, f.V13: VERTICAL, f.V14: ANGLED, f.V15: DEGREES}[doc["format"]]
     require(type(graph) is dict and graph.get("format") == expected
             and (not rounded or "channel" in graph)
             and set() < graph.keys()-{"format"} <= DEFAULT.keys() and "ports" in source,
@@ -71,8 +72,13 @@ def compile_layout(doc):
                     "Check the channel axis.", "请核对槽方向。")
             if tilted:
                 slope = raw.pop("slope", None)
-                require(slope in inclined.SLOPES, "Choose 3:4 or 3:-4. The direction must be explicit.",
-                        "请明确选择 3:4 或 3:-4，不能省略方向。", "channel.slope")
+                if expected == DEGREES:
+                    require(inclined.is_angle(slope), "From +X use ±10–80°, one decimal. Example -42.5deg.",
+                            "从 +X 起算，绝对角度 10–80°，保留一位小数。如 -42.5deg。", "channel.slope")
+                else:
+                    require(slope in inclined.SLOPES, "Choose 3:4, 3:-4 or a signed angle such as -42.5deg.",
+                            "请选择 3:4、3:-4 或带方向的角度，如 -42.5deg。", "channel.slope")
+                ux, uy = inclined.direction(slope)
             link = raw.pop("datum", None)
             i = outline.stop_index(points, link, design["features"][0]["id"])
             a, b = points[i:i+2]
@@ -93,7 +99,7 @@ def compile_layout(doc):
                 x = a[0] + (-1 if b[1] > a[1] else 1)*d["offset"] - width/2
                 y = d["center_y"] - length/2
                 low, high = sorted((a[1], b[1]))
-                extent = ((length-width)*.8+width if tilted else length)/2
+                extent = ((length-width)*abs(uy)+width if tilted else length)/2
                 require(low+1 <= d["center_y"]-extent+1e-9 and d["center_y"]+extent <= high-1+1e-9,
                         f"E{i+1} · keep both tips 1 mm inside the selected segment. Reselect or shorten.",
                         f"E{i+1} · 两端须在所选边段内各留 1 mm。请重选或缩短。", "channel.center_y")
@@ -146,7 +152,7 @@ def compile_layout(doc):
             if tilted:
                 # Operation dimensions are local. The report uses the actual world envelope.
                 plan["ops"][-1].update(shape="inclined_channel", slope=slope)
-                dx, dy = .6*span+width, .8*span+width
+                dx, dy = ux*span+width, abs(uy)*span+width
                 cuts[key] = [cx-dx/2, cy-dy/2, h-depth, dx, dy, depth]
             footprint = span*2*radius + math.pi*radius**2
             perimeter = 2*span + math.tau*radius
@@ -181,7 +187,7 @@ def apply(doc, request):
         groups = {k: request[k] for k in DEFAULT if k in request}
         channel = groups.get("channel")
         rounded = False
-        if type(channel) is dict and ("ends" in channel or doc["format"] in (f.V12, f.V13, f.V14)):
+        if type(channel) is dict and ("ends" in channel or doc["format"] in (f.V12, f.V13, f.V14, f.V15)):
             require(channel.get("ends") in ("round", "square"),
                     "Choose round or square ends explicitly.", "请明确选择圆端或方端。")
             rounded = channel["ends"] == "round"
@@ -199,8 +205,11 @@ def apply(doc, request):
                                    start=edge["start"], end=edge["end"])
             groups["channel"] = values
             tilt = channel["axis"] == "inclined"
-            result.update(format=f.V14 if tilt else f.V13,
-                          routing={"format": ANGLED if tilt else VERTICAL, **groups})
+            version, schema = (f.V13, VERTICAL)
+            if tilt:
+                version, schema = ((f.V14, ANGLED) if channel.get("slope") in inclined.SLOPES
+                                   else (f.V15, DEGREES))
+            result.update(format=version, routing={"format": schema, **groups})
         else:
             result.update(format=f.V12 if rounded else f.V11,
                           routing={"format": ROUND if rounded else FORMAT, **groups})
@@ -212,7 +221,7 @@ def verify_channel_stl(spec, stl):
     import struct
     x, y, floor, length, width, depth = spec["routing"]["xyz_lwd_mm"]["tie_channel"]
     vertical = spec["design"]["format"] == f.V13
-    angled = spec["design"]["format"] == f.V14
+    angled = spec["design"]["format"] in (f.V14, f.V15)
     if angled:
         op = spec["plan"]["ops"][-1]
         x, y = op["origin"][:2]

@@ -320,6 +320,9 @@ class Editor(QDialog):
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if features.V15 in (candidate["format"], previous["format"]):
+            return self.t("Angle · save v15 separately. Older editors cannot open it.",
+                          "角度 · 请另存 v15 完整历史，旧版不能读取。")
         if features.V14 in (candidate["format"], previous["format"]):
             return self.t("Sloping channel · save v14 separately. RC12 cannot open it.",
                           "斜槽 · 请另存 v14 完整历史。RC12 不支持。")
@@ -460,7 +463,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -468,7 +471,10 @@ class Editor(QDialog):
         self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
         version = history.decode(timeline.pack(), history.LIMIT)["format"].split("/")[-1]
         hint = self.t("Save full JSON. ZIP omits history.", "另存完整 JSON。ZIP 不含历史。")
-        if version == "14":
+        if version == "15":
+            hint = self.t("Undo retains v15. Save separately from v14 and RC12.",
+                          "撤销后仍为 v15。请与 v14 和 RC12 分开保存。")
+        elif version == "14":
             hint = self.t("RC12 cannot read v14 even after undo. Keep full JSON separately.",
                           "撤销后仍为 v14，RC12 无法读取。请单独保存完整 JSON。")
         elif version == "13":
@@ -725,7 +731,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":

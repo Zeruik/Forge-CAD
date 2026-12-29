@@ -92,8 +92,8 @@ def _validate(plan):
                      and abs(op["origin"][2]+op["size"][2]-plan["bounds"][5]-1) < 1e-8
                      and op["size"][2] >= 2, "Invalid round channel.")
             if op["shape"] == "inclined_channel":
-                from .inclined import SLOPES
-                _require(op.get("slope") in SLOPES, "Invalid channel direction.")
+                from .inclined import SLOPES, is_angle
+                _require(op.get("slope") in SLOPES or is_angle(op.get("slope")), "Invalid channel direction.")
         elif op.get("shape") == "outline":
             from .outline import analyze
             _require(i == 0 and _vector(op.get("size"), lower=1), "Invalid extrusion.")

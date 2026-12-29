@@ -1,16 +1,25 @@
-"""One signed 3:4 axis. Distances are to the finite spine, before adding the radius."""
+"""Signed ratio or bounded angle from +X. Distances are to the finite spine, before adding the radius."""
 from dataclasses import dataclass
 import math
+import re
 
 from . import outline
 
 SLOPES = ("3:4", "3:-4")
 
 
+def is_angle(value):
+    # One spelling per tenth of a degree. No implicit wrapping or axis reversal.
+    return type(value) is str and bool(re.fullmatch(r"-?(?:[1-7][0-9]\.[0-9]|80\.0)deg", value))
+
+
 def direction(slope):
-    if slope not in SLOPES:
-        raise ValueError("Expected a signed 3:4 direction")
-    return .6, .8 if slope == SLOPES[0] else -.8
+    if slope in SLOPES:
+        return .6, .8 if slope == SLOPES[0] else -.8
+    if not is_angle(slope):
+        raise ValueError("Expected a signed ratio or bounded angle")
+    theta = math.radians(float(slope[:-3]))
+    return math.cos(theta), math.sin(theta)
 
 
 def rotate(op, x, y, z, *, inverse=False):

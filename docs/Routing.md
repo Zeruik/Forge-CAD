@@ -173,9 +173,9 @@ python -m forge features build rise.json -o rise.zip
 python -m forge features check rise.zip --against rise.json
 ```
 
-To edit again, use the new plan's revision and directed edge ref in a copy of the [request](../examples/cable-box.inclined.json). Use `axis = inclined` with `slope` set to the string `3:4` or `3:-4`. Each direction runs left to right. Missing sign selection, extra angle inputs, square ends, stale references or a disappearing segment block the edit. Retain a long enough segment explicitly or cancel and reselect before merging.
+To edit again, use the new plan's revision and directed edge ref in a copy of the [request](../examples/cable-box.inclined.json). For v14 use `axis = inclined` with `slope` set to the string `3:4` or `3:-4`. Each direction runs left to right. Missing sign selection, extra angle inputs, square ends, stale references or a disappearing segment block the edit. Retain a long enough segment explicitly or cancel and reselect before merging.
 
-继续编辑时请复制[请求文件](../examples/cable-box.inclined.json)，更新为本次修订及对应的有向边引用。指定 `axis = inclined`，`slope` 字符串只能为 `3:4` 或 `3:-4`，统一从左向右读。方向缺失、重复给角度、方端、失效引用或基准段消失都会阻止提交。拆边须明确保留足够长的段，合并前可取消并重新选边。
+继续编辑时请复制[请求文件](../examples/cable-box.inclined.json)，更新为本次修订及对应的有向边引用。v14 指定 `axis = inclined`，`slope` 字符串只能为 `3:4` 或 `3:-4`，统一从左向右读。方向缺失、重复给角度、方端、失效引用或基准段消失都会阻止提交。拆边须明确保留足够长的段，合并前可取消并重新选边。
 
 **Constraint model.** A planar capsule needs five continuous values (centre X and Y, angle, length, width) plus cut depth. The directed vertical datum and inward distance fix X. Y is absolute. A 3-to-4 magnitude alone admits two mirror solutions. The selected sign fixes the final direction, leaving zero continuous freedom when the dimensions are valid. The unit vector is (3, ±4)/5. End centres are the centre plus and minus half of (length − width) times this vector. The example gives (155, 88) and (185, 128), R5, floor Z18. Local tool dimensions are rotated about the centre. The receipt's xyz_lwd_mm reports the world envelope.
 
@@ -188,3 +188,19 @@ Straight span, floor thickness, projected end margins and material gaps must eac
 **Development history v14** uses a separate recovery slot. Keep full v8–v13 JSON originals. RC12 rejects v14 even if only redo contains the inclined slot. Open Copy remains in memory until saved. Undo cannot downgrade history. Geometry exports omit history.
 
 **开发版 v14 历史**使用独立恢复槽。请保留 v8 至 v13 各自的完整 JSON 原件。仅重做分支含斜槽时 RC12 也拒绝 v14。打开副本未保存时仅在内存，撤销不能降级，几何导出不含编辑历史。
+
+## Edit a bounded angle · 编辑受限角度（开发版 v15）
+
+![Qt offscreen · 35.5 degree cable recess / Qt 离屏理线盒角度预览](images/degrees.png)
+
+Keep a separate copy of the complete history first. In the same cable box, select **Angle from +X** and keep E2, offset 30, Y 108, length 60, width 10 and depth 6 mm. Type **35.5**. The upper end moves right. Cancel the solid preview and check that the previous revision remains active. Preview again and keep it. Try **80**, undo, then enter **-35.5** to slope down toward the right. Save a new JSON before opening a copy. Compare the drawing and signed ΔY in Impact. Both mirror images remove the same volume.
+
+先另存完整历史。在上述理线盒中选择 **从 +X 量角**，保留 E2、内偏 30、中心 Y 108、总长 60、宽 10、深 6 mm。输入 **35.5**，右端升高。取消实体预览，检查仍为原修订。再次预览并保留，试改 **80**，撤销后输入 **-35.5**，右端下降。另存新 JSON 后再打开副本。两种镜像切除的体积相同，请核对图形与影响面板中 ΔY 的符号。
+
+**Domain.** Enter 10 through 80 degrees in either direction at 0.1° resolution. Positive rises toward the right. No wrapping, clamping or rounding. For horizontal and vertical cuts use their own controls. A 10° angle at the original offset places the cut too close to the rim. Try offset 32 and Y 117. An inward offset of 55 at 35.5° and Y 108 overlaps the right port. The selected edge drives X only. Changing angle keeps the centre, straight span L − 2R, radius and floor fixed. With u = (cos θ, sin θ), cap centres are C ± (L/2 − R)u. Projected size on either axis i is 2R + (L − 2R)|uᵢ|. Recheck the full segment and both ends after every edit. The direction is dimension-driven with no remaining continuous freedom.
+
+**范围。** 角度绝对值 10 至 80 度，步进 0.1°，正值向右上。拒绝越界或多余小数位，不折返、不截断。水平和竖直使用各自的选项。原偏距改成 10° 会侵入边缘留量，可改内偏 32、中心 Y 117。35.5°、Y 108、内偏 55 会与右孔冲突。所选竖边仅驱动 X。转角保持中心 C、直段 L − 2R、半径 R 与底厚。单位方向 u = (cos θ, sin θ)，两端心为 C ± (L/2 − R)u，各轴投影尺寸为 2R + (L − 2R)|uᵢ|。每次修改均检查整条轴段和两端。尺寸给齐后连续自由度为零。
+
+Copy the [routing request](../examples/cable-box.inclined.json) and replace only the slope string with `35.5deg`, `-35.5deg` or `80.0deg` for the original cable box. Use exactly one decimal digit and no plus sign. Update revision and edge together for subsequent CLI edits. The ratio 3:4 remains exact in v14. Converting it to 53.1° changes geometry. v15 has a separate recovery slot. Prior editors reject v15 even when undo leaves an angle only in redo. Keep complete v8–v14 JSON files separately. Opening a copy is in memory until saved. STEP and STL contain no history.
+
+对原理线盒复制[请求](../examples/cable-box.inclined.json)，仅把 slope 字符串替换为 `35.5deg`、`-35.5deg` 或 `80.0deg`，恰好一位小数且不写正号。后续命令行编辑同时更新修订与边引用。旧 v14 精确保留比例 3:4，换成 53.1° 会改变几何。v15 有独立恢复槽。即使角度仅在重做分支，旧编辑器也拒绝 v15。请分别保存 v8 至 v14 完整 JSON 原件。打开副本未保存时仅在内存。STEP 和 STL 不含历史。

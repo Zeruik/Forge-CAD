@@ -119,7 +119,7 @@ def splice(doc, request):
         if j == (i if split else keep):
             link["id"] = "stop:"+uuid4().hex
         link.update(start=solved[k][:], end=solved[k+1][:])
-    if result["format"] in (features.V13, features.V14):
+    if result["format"] in (features.V13, features.V14, features.V15):
         datum = result["routing"]["channel"]["datum"]
         j = outline.stop_index(pts, datum, result["features"][0]["id"])
         if j not in mapping:

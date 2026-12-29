@@ -255,7 +255,7 @@ def inspect_impact(name):
 
 
 def round_session(resume):
-    assert state_file.name.startswith("features.v14.")
+    assert state_file.name.startswith("features.v15.")
 
     def edit(action, keep=True):
         select(0)
@@ -278,10 +278,23 @@ def round_session(resume):
                     assert "3:4" in box.notice.text(), box.notice.text()
                     if keep:
                         assert box.grab().save(str(out / "inclined.png"))
+                elif action in ("35.5", "-35.5", "80"):
+                    assert box.datum.currentText().startswith("E2 ")
+                    if box.axis.currentData() != "degrees":
+                        QTest.keyClick(box.axis, Qt.Key_End)
+                        for bad in ("-80.1", "190", "0", "35.55", "10"):
+                            type_into(box.angle, bad)
+                            assert not box.apply.isEnabled(), box.notice.text()
+                    else:
+                        assert box.angle.text() == "35.5"
+                    type_into(box.angle, action)
+                    assert "v15" in box.notice.text(), box.notice.text()
+                    if keep and action == "35.5":
+                        assert box.grab().save(str(out / "degrees.png"))
                 elif action in ("fall", "shift-axis"):
                     assert box.axis.currentData() == "3:4" and box.datum.currentText().startswith("E2 ")
                     if action == "fall":
-                        QTest.keyClick(box.axis, Qt.Key_End)
+                        QTest.keyClick(box.axis, Qt.Key_Down)
                         assert "3:-4" in box.notice.text()
                     else:
                         type_into(box.fields["channel.offset"], "33")
@@ -391,10 +404,38 @@ def round_session(resume):
         command(editor.tools["undo"])
         file_action("save", "pending.json")
         assert (out / "base.json").read_bytes() == original
+        command(editor.tools["redo"])
+        before = editor.timeline.pack(), state_file.read_bytes()
+        edit("35.5", False)
+        assert before == (editor.timeline.pack(), state_file.read_bytes())
+        edit("35.5")
+        file_action("save", "degrees.json")
+        file_action("zip", "degrees.zip")
+        edit("80")
+        file_action("zip", "steep.zip")
+        command(editor.tools["undo"])
+        edit("-35.5")
+        file_action("save", "mirror.json")
+        file_action("zip", "mirror.zip")
+        command(editor.tools["undo"])
+        command(editor.tools["undo"])
+        assert "v15" in editor.history_hint.text()
+        file_action("save", "angle-pending.json")
+        assert (out / "base.json").read_bytes() == original
         print("PASS inclined edit", flush=True)
         return
     if args.resume_inclined:
-        assert editor.timeline.pack() == state_file.read_bytes() == (out / "pending.json").read_bytes()
+        assert editor.timeline.pack() == state_file.read_bytes() == (out / "angle-pending.json").read_bytes()
+        assert editor.timeline.current == History.unpack((out / "fall.json").read_bytes()).current
+        command(editor.tools["redo"])
+        command(editor.tools["redo"])
+        assert editor.timeline.pack() == (out / "mirror.json").read_bytes()
+        file_action("save", "angle-recovered.json")
+        assert (out / "angle-recovered.json").read_bytes() == (out / "mirror.json").read_bytes()
+        file_action("load", "mirror.json")
+        file_action("zip", "angle-replay.zip")
+        assert (out / "angle-replay.zip").read_bytes() == (out / "mirror.zip").read_bytes()
+        file_action("load", "pending.json")
         command(editor.tools["redo"])
         assert editor.timeline.pack() == (out / "fall.json").read_bytes()
         file_action("save", "recovered.json")
@@ -593,7 +634,7 @@ def routing_session():
     (out / "cable.json").write_bytes(original)
     file_action("load", "cable.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v14.")
+    assert state_file.name.startswith("features.v15.")
 
     def edit(action, keep=True):
         select(0)
@@ -709,7 +750,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v14.")
+    assert state_file.name.startswith("features.v15.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -822,7 +863,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v14.")
+    assert state_file.name.startswith("features.v15.")
 
     def edit(action):
         select(0)
@@ -1228,7 +1269,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v14.")
+    assert state_file.name.startswith("features.v15.")
 
     def sketch(action):
         select(0)

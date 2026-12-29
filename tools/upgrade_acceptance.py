@@ -260,10 +260,23 @@ def exercise(out, cache, fetch):
     report = run("inclined impact", *cli, "features", "plan", rise, "--impact", fall)
     require(json.loads(report) == json.loads((tilt / "fall-impact.json").read_bytes()), "Axis impact")
     run("inclined replay", *cli, "features", "check", tilt / "replay.zip", "--against", fall)
-    for label in ("fall", "translate"):
-        run("inclined wrong "+label, *cli, "features", "check", tilt / (label+".zip"), "--against", rise, expected=1)
+    prior = fall
+    for name, slope in (("degrees", "35.5deg"), ("mirror", "-35.5deg")):
+        revision = json.loads(run(name+" plan", *cli, "features", "plan", prior))["revision"]
+        axis_request["revision"] = revision
+        axis_request["channel"].update(edge=revision+":E2", slope=slope)
+        request = tilt / (name+"-request.json")
+        request.write_text(json.dumps(axis_request), encoding="utf8")
+        dest = tilt / ("cli-"+name+".json")
+        run(name+" edit", *cli, "features", "outline", prior, "--routing", request, "-o", dest)
+        require(dest.read_bytes() == (tilt / (name+".json")).read_bytes(), name+" history")
+        run(name+" verify", *cli, "features", "check", tilt / (name+".zip"), "--against", dest)
+        prior = dest
+    for label in ("fall", "translate", "mirror"):
+        correct = tilt / "degrees.json" if label == "mirror" else rise
+        run("inclined wrong "+label, *cli, "features", "check", tilt / (label+".zip"), "--against", correct, expected=1)
         wrong = tilt / (label+"-substitute.zip")
-        with zipfile.ZipFile(tilt / "rise.zip") as a, zipfile.ZipFile(tilt / (label+".zip")) as b:
+        with zipfile.ZipFile(tilt / ("degrees.zip" if label == "mirror" else "rise.zip")) as a, zipfile.ZipFile(tilt / (label+".zip")) as b:
             data = {k: a.read(k) for k in a.namelist()}
             data["model.stl"] = b.read("model.stl")
         receipt = json.loads(data["receipt.json"])

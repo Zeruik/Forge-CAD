@@ -125,6 +125,17 @@ def inclined_slots(folder):
             print("Rejected inclined substitute", name)
 
 
+    for name, degrees in (("degrees", 35.5), ("mirror", -35.5), ("steep", 80), ("angle-replay", -35.5)):
+        edges = measure(folder, name, (200, 150, 24), [(70, 104, 12, 24), (130, 104, 9, 24)], volume, 15)
+        check_cuts(edges, [(8, 8, 4, 184, 56), (83, 71, 0, 34, 12)], 24)
+        x, y, u, v, radius, depth, length = inclined_wall(edges)
+        angle = math.degrees(math.atan2(v, u))
+        print(name, "centre, degrees, R, depth, length", x, y, angle, radius, depth, length)
+        assert math.dist((x, y, angle, radius, depth, length), (170, 108, degrees, 5, 6, 60)) < .0001
+        if name == "mirror":
+            assert abs(angle-35.5) > 70
+
+
 def inherited_slots(folder):
     volume = (216*150-5*10-34*12-225*math.pi)*24 - 184*56*20 - (54*10+25*math.pi)*6
     path = [(0, 0), (216, 0), (216, 24), (211, 24), (211, 34), (216, 34), (216, 150), (0, 150)]
