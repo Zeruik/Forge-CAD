@@ -8,7 +8,8 @@ COUNT = 32
 FORMAT = "forge.feature-history/1"
 V2 = "forge.feature-history/2"
 V3 = "forge.feature-history/3"
-VERSIONS = (FORMAT, V2, V3)
+V4 = "forge.feature-history/4"
+VERSIONS = (FORMAT, V2, V3, V4)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y")
 
@@ -19,6 +20,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
+    if features.V4 in versions:
+        return V4
     return V3 if features.V3 in versions else V2 if features.V2 in versions else FORMAT
 
 
@@ -77,8 +80,18 @@ def edit(doc, values, *, resize=None):
             if name in changes and changes[name] != value:
                 reject("Conflicting edits to a shared dimension.", "共用尺寸的修改互相矛盾。")
             changes[name] = value
+        elif isinstance(value, str) and value.partition(" ")[0] in ("=left", "=right", "=bottom", "=top"):
+            side, _, distance = value[1:].partition(" ")
+            axis = "x" if side in ("left", "right") else "y"
+            owners = [f for f in result["features"] if f.get(axis) == key and "target" in f]
+            if len(owners) != 1:
+                raise features.Conflict("datum", key, side)
+            owner = owners[0]
+            result["format"] = features.V4
+            result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
+                                         offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center":
+            if value == "=center" and result["format"] != features.V4:
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -135,7 +148,7 @@ def edge_choices(items, solved, target):
             continue
         for axis in ("x", "y"):
             pitch = item.get("pitch_" + axis)
-            if solved[item[axis]].get("layout") == "center":
+            if "layout" in solved[item[axis]]:
                 continue
             if pitch and solved[pitch].get("layout") == "symmetric":
                 continue
@@ -183,7 +196,7 @@ def fit_pocket(doc, target, dimensions, *, far_edges=frozenset()):
             delta = deltas.get(axis, 0)
             if (item["id"], axis) in far_edges:
                 delta += deltas.get(span, 0)
-            if delta and field.get("layout") != "center":
+            if delta and "layout" not in field:
                 change(item, axis, field["mm"] + delta)
     # Resolve center and pitch bindings against the final rectangle only.
     return edit(spec["design"], updates)
@@ -416,8 +429,8 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        self.latest = root / "features.v3.current.json"
-        self.previous = root / "features.v3.previous.json"
+        self.latest = root / "features.v4.current.json"
+        self.previous = root / "features.v4.previous.json"
 
     def read(self):
         damaged = False

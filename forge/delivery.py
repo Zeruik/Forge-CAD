@@ -114,6 +114,8 @@ def read_bundle(data: bytes, *, features_only=False) -> Bundle:
             hashes = {"design.forge": sha(document), "model.stl": sha(stl), "model.step": sha(step)}
             if features_only:
                 features.check_claims(spec, info, stl)
+            if ("wall_offsets" in info) != ("wall_offsets" in provenance):
+                raise ValueError("Unexpected or missing wall offsets")
             if ("centered" in info) != ("centered" in provenance):
                 raise ValueError("Unexpected or missing center bindings")
             if (info.get("format") != "forge.receipt/1" or info.get("sha256") != hashes

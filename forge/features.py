@@ -17,12 +17,18 @@ from forge.projects import DESIGN_LIMIT, decode, encode, sha
 FORMAT = "forge.features/1"
 V2 = "forge.features/2"
 V3 = "forge.features/3"
-VERSIONS = (FORMAT, V2, V3)
+V4 = "forge.features/4"
+VERSIONS = (FORMAT, V2, V3, V4)
 WEB = 1.0  # Geometric clearance, not a load or manufacturing rating.
 _EPS = 1e-9
 _LOCAL = ("manual", "rules", "import")
+SIDES = ("left", "right", "bottom", "top")
 _FAULTS = {
-    "schema": ("Expected a feature document in mm (v1–3).", "需要完整的毫米特征文档（版本 1 至 3）。"),
+    "datum": ("Check wall, host ID and hole group. Use one dedicated X or Y field.",
+              "请核对边、宿主和孔组标识。每个轴必须使用独立坐标。"),
+    "edge_pitch": ("A last-hole offset needs an independent pitch. Freeze equal margins first.",
+                   "末孔边距需要独立孔距，请先冻结等边距。"),
+    "schema": ("Expected a feature document in mm (v1–4).", "需要完整的毫米特征文档（版本 1 至 4）。"),
     "version": ("Unsupported feature version. Open with the originating version and export a compatible copy.",
                 "不支持该特征版本。请用原版本打开并导出兼容副本。"),
     "limit": ("Feature document or count exceeds its limit.", "文档大小或特征数量超限。"),
@@ -92,9 +98,16 @@ def _fields(doc):
         _check(type(value) is dict, "length", path)
         if value in ({"layout": "symmetric"}, {"layout": "center"}):
             if value["layout"] == "center":
-                _check(doc["format"] == V3, "center", path)
+                _check(doc["format"] in (V3, V4), "center", path)
             local[field] = value.copy()
             solved[field] = {**value, "source": "constraint"}
+        elif value.keys() == {"layout", "offset", "owner", "target"}:
+            n = value["offset"]
+            _check(doc["format"] == V4 and value["layout"] in SIDES
+                   and _identifier(value["owner"]) and _identifier(value["target"])
+                   and type(n) in (int, float) and 0 < n <= 600, "datum", path)
+            local[field] = {**value, "offset": float(n)}
+            solved[field] = {**local[field], "source": "constraint"}
         elif value.keys() == {"driver"}:
             key = value["driver"]
             _check(driver and _identifier(key) and key in driver["params"], "source", path)
@@ -154,6 +167,23 @@ def _plan(features, solved):
             if value.get("layout") == "center":
                 _check(ref not in used and midpoint is not None, "center", path + "." + prop, key)
                 value.update(mm=midpoint, target=f["target"], axis=prop)
+            elif value.get("layout") in SIDES:
+                side = value["layout"]
+                horizontal = side in ("left", "right")
+                _check(op in ("hole", "array") and prop == ("x" if horizontal else "y")
+                       and ref not in used and value["owner"] == key and value["target"] == target,
+                       "datum", path + "." + prop, key, side)
+                start, span, count = ((host.x, host.length, cols) if horizontal
+                                      else (host.y, host.width, rows))
+                position = start + value["offset"]
+                if side in ("right", "top"):
+                    position = start + span - value["offset"]
+                    if count > 1:
+                        pitch = f["pitch_" + prop]
+                        _check(_identifier(pitch) and pitch in solved, "ref", path, key)
+                        _check("layout" not in solved[pitch], "edge_pitch", path, key, side)
+                        position -= (count - 1) * solved[pitch]["mm"]
+                value.update(mm=position, axis=prop)
             elif "layout" in value:
                 _check(ref not in used and axis is not None, "layout", path, key)
                 start, span, first, count = axis
@@ -419,9 +449,13 @@ def _verify(spec, product):
 
 def center_bindings(spec):
     """Receipt data derived only from the validated feature tree."""
-    if spec["design"]["format"] != V3:
+    if spec["design"]["format"] not in (V3, V4):
         return {}
-    return {"centered": {k: v for k, v in spec["solved"].items() if v.get("layout") == "center"}}
+    solved = spec["solved"]
+    result = {"centered": {k: v for k, v in solved.items() if v.get("layout") == "center"}}
+    if spec["design"]["format"] == V4:
+        result["wall_offsets"] = {k: v for k, v in solved.items() if v.get("layout") in SIDES}
+    return result
 
 
 def receipt(doc, product):
@@ -453,6 +487,7 @@ def receipt(doc, product):
 def execute(action, path, out, *, move=None, center=None, release=None, adopt=None, fit=None):
     """Use the regular isolated worker, then verify feature-specific invariants."""
     from .delivery import archive_data, check_bundle
+    from .feature_history import History, LIMIT
     from .jobs import Runner
     from .projects import atomic_write, read_limited
 
@@ -460,13 +495,14 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
     if edits > 1 or (edits and action not in ("plan", "build")):
         raise catalog.DesignError("Use geometry edits with plan or build.", "几何修改仅适用于 plan 或 build。")
     if action in ("rc2-copy", "rc3-copy"):
-        from .feature_history import History, LIMIT
         if out is None or out.suffix.lower() != ".json":
             raise catalog.DesignError("Choose a new JSON path.", "请选择新 JSON 路径。")
         timeline = History.unpack(read_limited(path, LIMIT))
         snapshot = timeline.rc2_copy() if action == "rc2-copy" else timeline.rc3_copy()
         atomic_write(out, snapshot)
         loss = "Centering and equal margins frozen." if action == "rc2-copy" else "Centering frozen."
+        if timeline.current["format"] == V4:
+            loss += " Wall offsets frozen."
         return {"sha256": sha(snapshot), "scope": f"Current revision only. {loss} No history."}
     if action != "build" and out is not None:
         raise ValueError("Output is only valid for build")
@@ -474,7 +510,7 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
         _, info = check_bundle(read_limited(path, 32 << 20), features_only=True)
         return {"digests_match": True, "design_sha256": info["design_sha256"],
                 "scope": "Archive integrity only. No new rebuild."}
-    doc = loads(read_limited(path, DESIGN_LIMIT))
+    doc = History.unpack(read_limited(path, LIMIT)).current
     if center is not None:
         from .feature_history import center_hole
         doc = center_hole(doc, center)

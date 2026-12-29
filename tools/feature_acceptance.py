@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--walls", action="store_true", help="Run the persistent wall workflow")
 sessions.add_argument("--edges", action="store_true", help="Run only the opposing edge fixture")
 sessions.add_argument("--compare", action="store_true", help="Run only the asymmetric locator workflow")
 sessions.add_argument("--tray", type=Path, help="Run just the seven-hole fixture workflow")
@@ -27,7 +28,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges:
+if args.compare or args.edges or args.walls:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -168,6 +169,88 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def wall_session():
+    """Resize a six-position cradle after a saved edit and a checkpoint restore."""
+    global editor
+    from forge import features, feature_history as h
+
+    doc, host = h.append(features.plate(160, 98, 16), "pocket", None,
+                         dict(x=10, y=12, length=120, width=70, depth=6))
+    doc, _ = h.append(doc, "array", host, dict(x=94, y=53, diameter=4, pitch_x=24, pitch_y=20))
+    doc, _ = h.append(doc, "hole", host, dict(x=20, y=24, diameter=6))
+    original = dumps(doc)
+    (out / "holder.json").write_bytes(original)
+    file_action("load", "holder.json")
+
+    def enter(row, **values):
+        select(row)
+        for name, value in values.items():
+            field = editor.inputs[name][0]
+            editor.scroll.ensureWidgetVisible(field)
+            type_into(field, value)
+
+    def verify(name, xs, ys, datum):
+        file_action("zip", name + ".zip")
+        design, info = check_bundle((out / (name + ".zip")).read_bytes(), features_only=True)
+        assert design == editor.timeline.current and len(info["wall_offsets"]) == 4
+        bores = features.compile_design(design)["reference"]["bores"]
+        expected = [(x, y) for y in ys for x in xs] + [datum]
+        assert [tuple(v["center"][:2]) for v in bores.values()] == expected
+        print("WALL", name, expected, flush=True)
+
+    enter(4, cut2_x="=right 1.2 cm", cut2_y="=top 9")
+    preview(True)
+    enter(5, cut3_x="=left 10", cut3_y="=bottom 12")
+    preview(True)
+    enter(2, cut1_x="16", cut1_y="10", cut1_length="96", cut1_width="64")
+    preview(True)
+    verify("linked", (76, 100), (45, 65), (26, 22))
+    file_action("save", "holder-linked.json")
+    command(editor.tools["plate"])
+    file_action("load", "holder-linked.json")
+    saved = editor.timeline
+    enter(4, cut2_pitch_x="=symmetric")
+    command(editor.build)
+    assert not editor.preview and "right" in editor.notice.text(), editor.notice.text()
+    print("REJECT", editor.notice.text(), flush=True)
+    click(editor.cancel)
+    enter(4, cut2_pitch_x="2 cm")
+    click(editor.counts[0])
+    QTest.keyClick(editor.counts[0], Qt.Key_Up)
+    preview(True)
+    expanded = editor.timeline
+    command(editor.tools["undo"])
+    assert editor.timeline.current == saved.current
+    command(editor.tools["redo"])
+    assert expanded == editor.timeline == History.unpack(state_file.read_bytes())
+    enter(2, cut1_length="40")
+    command(editor.build)
+    assert not editor.preview and "cut2" in editor.notice.text(), editor.notice.text()
+    assert editor.timeline == expanded == History.unpack(state_file.read_bytes())
+    click(editor.cancel)
+    enter(2, cut1_x="20", cut1_y="14", cut1_length="108", cut1_width="66")
+    preview(True)
+    verify("expanded", (76, 96, 116), (51, 71), (30, 26))
+    previous = editor.timeline
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == previous and editor.persisted == previous
+    enter(2, cut1_length="104")
+    preview(False)
+    assert editor.timeline == previous
+    enter(2, cut1_length="104")
+    preview(True)
+    verify("resumed", (72, 92, 112), (51, 71), (30, 26))
+    file_action("save", "holder-final.json")
+    file_action("rc2", "holder-frozen.json")
+    frozen = features.loads((out / "holder-frozen.json").read_bytes())
+    assert features.compile_design(frozen)["plan"] == features.compile_design(editor.timeline.current)["plan"]
+    assert frozen["format"] != features.V4 and (out / "holder.json").read_bytes() == original
+    print("PASS wall bindings", flush=True)
 
 
 def edge_session():
@@ -379,7 +462,7 @@ def tray_session():
             QTest.mouseClick(control, Qt.LeftButton, pos=QPoint(8, control.height() // 2))
             assert control.isChecked()
 
-        state_file = out / "state/features.v3.current.json"
+        state_file = editor.recovery.latest
         select(3)
         command(editor.release)
         assert editor.preview and "3 → 16 mm" in editor.notice.text()
@@ -452,9 +535,11 @@ try:
     assert isinstance(editor, Editor)
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
-    state_file = out / "state/features.v3.current.json"
-    if args.tray or args.compare or args.edges:
-        if args.edges:
+    state_file = editor.recovery.latest
+    if args.tray or args.compare or args.edges or args.walls:
+        if args.walls:
+            wall_session()
+        elif args.edges:
             edge_session()
         elif args.compare:
             compare_session()
@@ -881,6 +966,7 @@ try:
     print("PASS indirect thickness, height, hole offsets, cycle rejection and replay", flush=True)
     compare_session()
     edge_session()
+    wall_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

@@ -108,10 +108,14 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS wall bindings" in output, "Installed wall constraints")
             require(b"PASS edge fit" in output, "Installed opposing edge workflow")
             require((out / "feature/narrow.zip").read_bytes() == (out / "feature/restored.zip").read_bytes(),
                     "Export changed after history replay")
     guide = out / "feature"
+    run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
+    measurements = run("independent wall STL", sys.executable, "-I", "-S", "-B", ROOT / "tools/wall_readback.py", guide)
+    print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",
                                 "--against", guide / "guide-history.json", expected=expected))

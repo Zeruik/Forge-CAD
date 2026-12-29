@@ -296,7 +296,7 @@ class Editor(QDialog):
     def show_revision(self, timeline, product, focus):
         refit = self.timeline is None or timeline == self.saved and len(timeline.revisions) == 1
         self.timeline, self.product = timeline, product
-        self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] == features.V3
+        self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
@@ -393,8 +393,8 @@ class Editor(QDialog):
                                       callback=self.release_pocket, role="line")
                 self.form.addWidget(self.release)
                 self.form.addWidget(label(", ".join(children) + " · " + self.t(
-                    "Preview full-depth holes. Centering and equal margins freeze.",
-                    "预览贯穿基体的孔。居中与等边距将冻结为当前坐标和孔距。"), "hint", wrap=True))
+                    "Preview full-depth holes. Center, wall and pitch links freeze.",
+                    "预览贯穿基体的孔。居中、持续边距与等边距将冻结为当前坐标和孔距。"), "hint", wrap=True))
         if item["type"] == "array":
             self.array_counts = (item["columns"], item["rows"])
             self.count_controls(self.array_counts)
@@ -435,9 +435,15 @@ class Editor(QDialog):
             shared = [p for p in history.DIMENSIONS if item.get(p) == name]
             linked = value.get("layout")
             initial = "=" + linked if linked else ("=" + expr if expr else numeric)
+            if linked in features.SIDES:
+                initial += " " + editable(value["offset"]) + " mm"
             self.field(prop, name, initial, shared)
+            if linked in features.SIDES:
+                self.form.addWidget(label(self.t("Wall link", "持续边距") +
+                                          f" · {value['target']} · {prop.upper()} = {numeric} mm",
+                                          "hint", wrap=True))
             center = item["type"] == "hole" and prop in ("x", "y")
-            if ((center or prop in ("pitch_x", "pitch_y")) and not driver
+            if ((center or linked in features.SIDES or prop in ("pitch_x", "pitch_y")) and not driver
                     and sum(f.get(k) == name for f in doc["features"] for k in history.DIMENSIONS) == 1):
                 field = self.inputs[name][0]
                 if linked:
@@ -461,10 +467,15 @@ class Editor(QDialog):
             self.form.addWidget(label(self.t(
                 f"ƒ  {name}  ·  {numeric} mm. Changes all dependent features.",
                 f"ƒ  {name}  ·  {numeric} mm。修改会影响所有依赖此参数的特征。"), "hint", wrap=True))
+        if item["type"] in ("hole", "array"):
+            self.form.addWidget(label(self.t(
+                "Live offsets (v4) · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
+                "持续边距 (v4) · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
+                "hint", wrap=True))
         if item["type"] == "hole":
             self.form.addWidget(label(self.t(
-                "Center follows the host on that axis. Save v3 separately. Use an RC3 copy for older builds.",
-                "居中后该轴随宿主变化。请另存 v3 工程，回退 RC3 时导出副本。"), "hint", wrap=True))
+                "Center follows the host on that axis. Save history separately. Use an RC3 copy for older builds.",
+                "居中后该轴随宿主变化。请另存完整历史，回退 RC3 时导出副本。"), "hint", wrap=True))
         if self.array_counts:
             for prop in ("pitch_x", "pitch_y"):
                 if prop not in item:
@@ -526,8 +537,8 @@ class Editor(QDialog):
                 self.adopt.setObjectName("adopt_holes")
                 self.form.addWidget(self.adopt)
                 self.form.addWidget(label(self.t(
-                    "Whole groups only. Keep XY through the floor. Centering and equal margins freeze.",
-                    "仅接收完整孔组。保持 XY 并贯穿腔底，冻结居中与等边距。"), "hint", wrap=True))
+                    "Whole groups only. Keep XY through the floor. Center, wall and pitch links freeze.",
+                    "仅接收完整孔组。保持 XY 并贯穿腔底，冻结居中、持续边距与等边距。"), "hint", wrap=True))
         else:
             self.target = QComboBox()
             self.target.setObjectName("cutTarget")
@@ -569,7 +580,7 @@ class Editor(QDialog):
                 for key, (e, old) in self.inputs.items():
                     text = e.text().strip()
                     if text != old:
-                        if not text and old in ("=center", "=symmetric"):
+                        if not text and "layout" in doc["fields"].get(key, {}):
                             changes[key] = features.compile_design(doc)["solved"][key]["mm"]
                         else:
                             changes[key] = None if not text and old.startswith("=") else text
@@ -669,11 +680,13 @@ class Editor(QDialog):
                 self.error(exc)
 
     def export_copy(self):
-        rc3 = self.timeline.current["format"] == features.V3
+        rc3 = self.timeline.current["format"] in (features.V3, features.V4)
         version = "RC3" if rc3 else "RC2"
         loss = (self.t("Hole centers become fixed coordinates. Equal margins remain linked.",
                        "居中孔坐标将被冻结，等边距阵列保留联动。") if rc3 else
                 self.t("Equal margins become fixed pitches.", "等边距将变为固定孔距。"))
+        if self.timeline.current["format"] == features.V4:
+            loss += self.t(" Wall offsets also freeze.", " 持续边距也会冻结。")
         answer = QMessageBox.question(
             self, self.t(f"Export {version} copy", f"导出 {version} 副本"),
             loss + self.t(" Only the current revision is copied. Save the original history separately. Continue?",

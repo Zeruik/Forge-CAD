@@ -501,3 +501,49 @@ causes a collision. Cancel it to keep the original revision.
 用上述命令在新目录生成夹具。打开 `cradle.json`，让 cut3 跟随右边和上边，
 把 X、Y、长、宽改为 18、14、80、64 mm。左右两排分别距侧壁 10 mm，左排上下等距，
 右排保持 48 mm 孔距和 12 mm 上边距。若长度改为 24 mm，两排孔会冲突，可取消并保留原修订。
+
+## Persistent wall offsets · 持续边距
+
+**Development branch after RC5, feature format v4.** In the feature editor select an existing
+hole or array. Enter one of the expressions below in its local coordinate field and confirm
+the preview. The offset runs from the wall to the **center** of the first or last hole along
+that axis. All lengths accept units. A plain number replaces the link. Clearing the expression
+freezes the current coordinate. Keep the complete JSON history in a new file before switching
+versions. Recovery now uses separate v4 slots and leaves old v3 sessions untouched.
+
+**仅限 RC5 后开发分支，组合特征格式 v4。** 选择已有单孔或阵列，在独立的坐标字段输入下列表达式，
+预览并确认。边距从宿主边算到该轴的首孔或末孔**中心**。支持带单位输入。输入数字可替换绑定，
+清空表达式则冻结当前坐标。换版本前将完整历史另存为新的 JSON。新编辑器使用独立的 v4 恢复文件，
+保留旧 v3 会话，请从另存的历史打开旧设计。
+
+| Axis / 轴 | Expression / 输入 | Distance / 距离 |
+| --- | --- | --- |
+| X | `=left 10` | Left to first center / 左边到首孔中心 |
+| X | `=right 1.2 cm` | Right to last center / 右边到末孔中心 |
+| Y | `=bottom 12` | Bottom to first center / 下边到首孔中心 |
+| Y | `=top 9` | Top to last center / 上边到末孔中心 |
+
+The link stores the host and group IDs, wall and offset. For a right link, the solver subtracts
+the offset and (columns − 1) × pitch from the right wall X. Top works the same way for rows.
+A symmetric pitch would depend on that same first coordinate. Freeze that pitch before
+linking the far wall. A stale ID, wrong axis, collision or insufficient clearance rejects the edit.
+Transferring a group to another host freezes its layout. The receipt records solved links under
+`wall_offsets`. The one-edit **Move holes with pocket** controls skip linked axes.
+
+工程保存宿主与孔组标识、边和距离。右边绑定的首孔 X 等于右边坐标减去边距，再减去
+（列数 − 1）× 孔距；上边按行数同理。等边距孔距又取决于首孔坐标，同轴绑定远边前应先冻结孔距。
+标识失效、轴向错误、碰撞或边距不足会拒绝修改。转移到另一宿主将冻结布局。收据的
+`wall_offsets` 记录求解后的关系。单次“随凹腔移动孔”操作跳过已有持续绑定的轴。
+
+RC5 rejects v4 histories. **RC3 copy** produces a separate active revision with wall offsets
+and centering frozen and equal-margin pitch preserved. It omits undo and redo.
+RC5 拒绝 v4 历史。**RC3 副本**只导出活动修订，冻结边距与居中，保留等边距孔距，不包含撤销和重做历史。
+
+Run in a fresh folder. The last command checks the exported STL coordinates and volume without
+using the Forge solver or a CAD reader. / 在新目录复现，最后一条命令独立检查 STL 孔位与体积。
+
+```text
+python -I -B tools/feature_acceptance.py --walls --out out/walls
+python -m forge features build out/walls/holder-final.json -o out/walls/rebuilt.zip
+python -I -B -S tools/wall_readback.py out/walls
+```
