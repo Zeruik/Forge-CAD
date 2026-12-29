@@ -54,6 +54,7 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--splice", type=Path, help="outline: split or merge a dimensioned edge using a JSON request")
     binding.add_argument("--dimensions", type=Path, help="outline: JSON with a rules array for this sketch")
     binding.add_argument("--fit-row", nargs=9, metavar=("REF1", "POS1", "REF2", "POS2", "ID", "X", "Y", "PITCH", "N"),
                          help="outline: move both locating edges and one independent base row together")
@@ -85,6 +86,15 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.splice:
+                if args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --splice and -o NEW.json")
+                from .projects import decode
+                from .feature_history import save_sketch
+                from .splice import splice
+                payload = decode(read_limited(args.splice, 4096), 4096)
+                _print(save_sketch(args.file, args.out, payload, splice))
+                return 0
             if args.dimensions:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --dimensions and -o NEW.json")

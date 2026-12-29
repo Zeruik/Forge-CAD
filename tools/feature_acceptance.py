@@ -227,6 +227,19 @@ def dimensions_session():
                     print("FREE", box.notice.text(), flush=True)
                     click(box.add)
                     write(11, rules[11])
+                elif action == "expand":
+                    write(1, "E2 = 24 cm")
+                    click(box.add)
+                    write(16, "E7 = E11")
+                    assert not box.apply.isEnabled() and "#17" in box.notice.text()
+                    write(16, "E7 - E11 = 2")
+                    assert not box.apply.isEnabled() and "#17" in box.notice.text()
+                    click(box.remove)
+                    box.table.setCurrentCell(15, 0)
+                    click(box.remove)
+                    assert not box.apply.isEnabled()
+                    click(box.add)
+                    write(15, "E11 - E9 = 16")
                 else:
                     write(1, "E2 = 22 cm")
                     write(6, "E3 - E5 = 26")
@@ -278,6 +291,78 @@ def dimensions_session():
     file_action("zip", "solved.zip")
     assert (out / "profile.json").read_bytes() == example
     print("PASS dimensions", flush=True)
+
+    def change_loop(merge=False, cancel=False):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                if merge:
+                    QTest.keyClick(box.mode, Qt.Key_Down)
+                QTest.keyClick(box.edge, Qt.Key_Home)
+                for _ in range(7):
+                    QTest.keyClick(box.edge, Qt.Key_Down)
+                assert box.edge.currentIndex() == 7
+                if not merge:
+                    for field, value in zip(box.fields.values(), ("24", "24", "16")):
+                        type_into(field, value)
+                assert not box.apply.isEnabled()
+                QTest.keyClick(box.keep, Qt.Key_Down)
+                if merge:
+                    assert not box.apply.isEnabled() and "#" in box.notice.text()
+                QTest.keyClick(box.keep, Qt.Key_Down)
+                assert box.apply.isEnabled(), box.notice.text()
+                if not cancel:
+                    assert box.grab().save(str(out / ("merge.png" if merge else "split.png")))
+                click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(100, drive)
+        click(editor.splice_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        click(editor.cancel if cancel else editor.commit)
+
+    data = state_file.read_bytes()
+    change_loop(cancel=True)
+    assert editor.timeline == final and state_file.read_bytes() == data
+    change_loop()
+    assert editor.timeline.cursor == final.cursor+1
+    file_action("save", "notched.json")
+    file_action("zip", "notched.zip")
+    edit("expand")
+    expanded = editor.timeline
+    file_action("save", "wider.json")
+    file_action("zip", "wider.zip")
+    change_loop(merge=True)
+    merged = editor.timeline
+    assert merged.cursor == expanded.cursor+1
+    expected = final.current
+    expected["sketch"]["rules"][1] = "E2 = 24 cm"
+    assert merged.current["sketch"] == expected["sketch"]
+    file_action("save", "flush.json")
+    file_action("zip", "flush.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == expanded.current
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == merged.move(-1)
+    command(editor.tools["redo"])
+    assert editor.timeline == merged
+    file_action("save", "recovered-notch.json")
+    assert (out / "recovered-notch.json").read_bytes() == (out / "flush.json").read_bytes()
+    file_action("load", "flush.json")
+    assert editor.timeline == merged
+    assert History.unpack((out / "solved.json").read_bytes()) == final
+    print("PASS splice", flush=True)
 
 
 def transfer_session():

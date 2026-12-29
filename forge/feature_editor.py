@@ -33,7 +33,7 @@ class Editor(QDialog):
         self.setMinimumSize(930, 560)
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
-        self.dimension_button = self.outline_button = self.taper_button = None
+        self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.timer = QTimer(self)
@@ -152,6 +152,8 @@ class Editor(QDialog):
             control.setEnabled(bool(valid and clean))
         self.remove.setEnabled(bool(clean and valid and self.tree.currentRow() >= 0
                                     and self.selected()["type"] in ("pocket", "hole", "array")))
+        if self.splice_button is not None:
+            self.splice_button.setEnabled(clean)
         if self.dimension_button is not None:
             self.dimension_button.setEnabled(clean)
         if self.outline_button is not None:
@@ -490,7 +492,7 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
-        self.dimension_button = self.outline_button = self.taper_button = None
+        self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
         self.diameter_choice = None
         self.release = self.adopt = None
         self.follow = None
@@ -538,6 +540,10 @@ class Editor(QDialog):
             self.dimension_button = button("dimensions", self.t("Sketch dimensions", "草图尺寸约束"),
                                            callback=self.edit_dimensions, role="line")
             self.form.addWidget(self.dimension_button)
+            if "sketch" in doc:
+                self.splice_button = button("splice", self.t("Split / merge a notch", "拆边开口 / 合边"),
+                                            callback=self.edit_splice, role="line")
+                self.form.addWidget(self.splice_button)
         if index == 0 and item["type"] in ("rectangle", "outline") and "sketch" not in doc:
             self.outline_button = button("outline", self.t("Edit orthogonal sketch", "编辑正交草图"),
                                          callback=self.edit_outline, role="line")
@@ -749,9 +755,15 @@ class Editor(QDialog):
                 self.inputs[key] = (field, str(value))
                 field.setText(str(value))
 
+    def edit_splice(self):
+        from .splice_editor import SpliceDialog
+        self.preview_sketch(SpliceDialog(self, self.timeline.current))
+
     def edit_dimensions(self):
         from .sketch_editor import DimensionDialog
-        box = DimensionDialog(self, self.timeline.current)
+        self.preview_sketch(DimensionDialog(self, self.timeline.current))
+
+    def preview_sketch(self, box):
         if box.exec() and box.candidate:
             try:
                 self.start(self.timeline.change(box.candidate["design"]), "preview", self.selected()["id"])

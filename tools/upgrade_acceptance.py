@@ -114,6 +114,7 @@ def exercise(out, cache, fetch):
         require(("Installed Forge " + CURRENT).encode() in output, "Installed package identity")
         if test == "feature":
             require(b"PASS compare fixture" in output, "Installed comparison workflow")
+            require(b"PASS splice" in output, "Installed notch transaction")
             require(b"PASS dimensions" in output, "Installed dimension graph")
             require(b"PASS transfer" in output, "Installed combined edit")
             require(b"PASS jaws A+B" in output, "Installed pair")
@@ -141,6 +142,40 @@ def exercise(out, cache, fetch):
     run("dimension solve", *cli, "features", "outline", guide / "bound.json", "--dimensions", rules, "-o", solved)
     require(solved.read_bytes() == (guide / "solved.json").read_bytes(), "Dimension history mismatch")
     run("dimension check", *cli, "features", "check", guide / "solved.zip", "--against", solved)
+    def notch(source, name, mode, keep="last", offset="24"):
+        edge = json.loads(run(name+" refs", *cli, "features", "plan", source))["revision_edges"][6]
+        request = dict(ref=edge["ref"], mode=mode, keep=keep)
+        if mode == "split":
+            request.update(offset=offset, width="24", depth="16")
+        edit = guide / (name+"-request.json")
+        edit.write_text(json.dumps(request), encoding="utf8")
+        dest = guide / (name+"-cli.json")
+        run(name+" splice", *cli, "features", "outline", source, "--splice", edit, "-o", dest,
+            expected=2 if keep == "first" else 0)
+        if keep == "first":
+            require(not dest.exists(), "Wrong merge published")
+        return dest
+
+    notched = notch(solved, "notched", "split")
+    graph = json.loads(notched.read_bytes())["revisions"][-1]["sketch"]["rules"]
+    graph[1] = "E2 = 24 cm"
+    expand = guide / "expand.json"
+    expand.write_text(json.dumps({"rules": graph}), encoding="utf8")
+    wider = guide / "wider-cli.json"
+    run("expand", *cli, "features", "outline", notched, "--dimensions", expand, "-o", wider)
+    notch(wider, "incorrect", "merge", "first")
+    flush = notch(wider, "flush", "merge")
+    for name, path in (("notched", notched), ("wider", wider), ("flush", flush)):
+        require(path.read_bytes() == (guide / (name+".json")).read_bytes(), name+" history")
+        run(name+" export", *cli, "features", "check", guide / (name+".zip"), "--against", path)
+    shifted = notch(solved, "shifted", "split", offset="27")
+    wrong = guide / "wrong-notch"
+    wrong.mkdir()
+    run("shifted build", *cli, "features", "build", shifted, "-o", wrong / "notched.zip")
+    run("shifted check", *cli, "features", "check", wrong / "notched.zip", "--against", notched, expected=1)
+    evidence = run("shifted STL", sys.executable, "-I", "-S", "-B", ROOT / "tools/wall_readback.py",
+                   wrong, "--shifted-notch")
+    require(b"Rejected shifted top span" in evidence, "Missing exact span rejection")
     source = guide / "transfer-start.json"
     refs = json.loads(run("row refs", *cli, "features", "plan", source))["revision_edges"]
     a, b = refs[3]["stop_ref"], refs[5]["guide_ref"]
@@ -242,7 +277,7 @@ def exercise(out, cache, fetch):
     run("reject incorrect group", *cli, "features", "check", wrong, expected=2)
     run("wall rebuild", *cli, "features", "build", guide / "holder-final.json", "-o", guide / "rebuilt.zip")
     measurements = run("independent wall and organizer STL", sys.executable, "-I", "-S", "-B",
-                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench", "--jaws", "--transfer", "--dimensions")
+                       ROOT / "tools/wall_readback.py", guide, "--organizer", "--taper", "--outline", "--bench", "--jaws", "--transfer", "--dimensions", "--splice")
     print(measurements.decode("ascii").strip(), flush=True)
     for stage, expected in (("c", 0), ("b", 1)):
         report = json.loads(run("compare fixture " + stage, *cli, "features", "check", guide / f"guide-{stage}.zip",

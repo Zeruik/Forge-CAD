@@ -21,9 +21,9 @@ Normalize lengths to mm, then eliminate with rational arithmetic on the decimal 
 
 长度换算为毫米后，对十进制值做有理数消元。矛盾、冗余及仍有自由变量均禁止提交。秩只描述线性方程，唯一解还需通过方向、闭合、余量、下游特征和原生 CAD 检查。不会自动补尺寸或删约束。
 
-Feature and history v9 store the graph, direction sequence and solved loop. Recompute and compare on load. Edge numbers have meaning only in this fixed sketch. Topology changes are locked while dimensioned. Undo to the previous sketch to change topology. The separate v9 recovery slot leaves RC9's v8 slot intact. Keep the old full JSON. RC9 cannot open v9 even when the new sketch is only in redo.
+Feature and history v9 store the graph, direction sequence and solved loop. Recompute and compare on load. Edge numbers have meaning only in this fixed sketch. Use the dedicated notch transaction below for topology changes. Other topology edits require undoing to the unconstrained sketch. The separate v9 recovery slot leaves RC9's v8 slot intact. Keep the old full JSON. RC9 cannot open v9 even when the new sketch is only in redo.
 
-特征和历史 v9 保留约束图、方向序列与解出的闭合轮廓，读取时重新求解核对。边号只在当前固定草图中有效。添加尺寸后不允许直接改拓扑，需要撤销到之前的草图。v9 恢复槽独立于 RC9 的 v8 槽。请保留旧版完整 JSON。即使只有重做分支包含 v9，RC9 也无法打开。
+特征和历史 v9 保留约束图、方向序列与解出的闭合轮廓，读取时重新求解核对。边号只在当前固定草图中有效。添加尺寸后可使用下方开口事务，其他拓扑修改需要撤销到之前的无约束草图。v9 恢复槽独立于 RC9 的 v8 槽。请保留旧版完整 JSON。即使只有重做分支包含 v9，RC9 也无法打开。
 
 ## Try the two-slot fixture · 双槽定位板
 
@@ -65,3 +65,49 @@ Create `resize.json` before the third command by copying the rules file and edit
 For the 10 mm plate, target volume in mm³ is `10 × (100 × span − 2 × slot width × slot depth − 48π)`. The original and edited STEP volumes measured 179292.035526 and 199772.035526 mm³. A control shifted both slots right 3 mm at equal volume. The standalone STL reader rejected the first wrong top span. STL triangulates the holes, so its volume differs slightly. Gmsh imports STEP in a separate process using the same OCCT kernel family. These checks cover geometry only.
 
 板厚 10 mm。目标体积为 `10 × (100 × 板宽 − 2 × 槽宽 × 槽深 − 48π)` mm³。原始及改后 STEP 体积实测 179292.035526 和 199772.035526 mm³。两槽同时右移 3 mm 的对照件体积相同，独立 STL 读取程序在首条错位顶边处拒绝。STL 的孔壁由三角面近似，体积略有不同。Gmsh 在独立进程读取 STEP，与建模侧同属 OCCT 内核。验证范围仅限几何。
+
+## F16.2 · Split or merge a dimensioned edge / 拆分与合并尺寸边
+
+Use **Split / merge a notch** on the dimensioned outline. The start selector always lists the original directed edges. The drawing and lower list show the candidate when valid. Choose the first or last shoulder explicitly. Changing the source or action clears that choice. A dot marks equations using the selected successor. The operation inserts one rectangular inward notch or joins five consecutive segments. It cannot change arbitrary topology.
+
+选择已加尺寸的轮廓，点击 **拆边开口 / 合边**。起始边列表始终对应原图。输入有效时，图和下方列表显示候选轮廓。明确重选前段或后段，切换起始边或操作会清空选择。圆点标记引用继承段的方程。仅支持插入一个向内的矩形开口或将连续五段合回一边。
+
+![Qt offscreen split and successor / Qt 离屏拆边与重选](images/sketch-splice.png)
+
+1. Use the 220 mm `solved.json` from above. Choose E7 from (150, 100) to (70, 100), last segment, offset 24, width 24, depth 16 mm. E11 inherits E7. Preview and cancel once, then repeat and commit. Save as `notched.json`.
+2. Set the second dimension to `E2 = 24 cm`. The middle opening moves from X = 102–126 to 112–136. Verify the Ø8 holes remain fixed. Save as `wider.json`.
+3. Merge starting at E7. Choosing first should block rows 5, 13 and 16. Select last. Confirm the two outer slots remain at 44–80 and 160–196. Save as `flush.json`. Undo one step, close, recover and redo. Save a separate backup before opening another file.
+
+1. 打开上文 220 mm 的 `solved.json`，选择从 (150, 100) 指向 (70, 100) 的 E7，后段继承。距起点 24、宽 24、深 16 mm。原 E7 由 E11 继承。预览取消一次，再操作并确认，另存为 `notched.json`。
+2. 把第 2 行改为 `E2 = 24 cm`，中间开口从 X = 102–126 移至 112–136。检查 Ø8 孔位保持不动。另存为 `wider.json`。
+3. 从 E7 开始合并。选择前段会因第 5、13、16 行受阻。改选后段，确认两侧槽保持在 44–80 和 160–196。另存为 `flush.json`。撤销一步，关闭，恢复后重做。打开其他文件之前先另存备份。
+
+### CLI
+
+Get the current `revision_edges[6].ref` from `features plan` before **each** change. Replace the placeholders below with those complete values. Put each object in its own UTF-8 JSON file. Never reuse a reference after a dimension change. To widen, copy the last revision's complete `sketch.rules` to the rules file, change row 2 and use `--dimensions`.
+
+每次操作前用 `features plan` 获取当前 `revision_edges[6].ref`，分别替换下方占位符，每个对象单独保存为 UTF-8 JSON 文件。改尺寸后重新获取引用。加宽时复制末次修订的完整 `sketch.rules` 数组到规则文件中，修改第 2 行，再使用 `--dimensions`。
+
+```json
+{"mode":"split","ref":"<solved E7 ref>","keep":"last","offset":"24","width":"24","depth":"16"}
+```
+```json
+{"mode":"merge","ref":"<wider E7 ref>","keep":"last"}
+```
+```sh
+python -m forge features plan solved.json
+python -m forge features outline solved.json --splice split.json -o notched.json
+python -m forge features outline notched.json --dimensions expand.json -o wider.json
+python -m forge features plan wider.json
+python -m forge features outline wider.json --splice merge.json -o flush.json
+```
+
+### Limits and checks / 边界与核验
+
+Split remaps equation tokens by insertion order. Four local equations drive shoulder alignment, offset from the previous edge, width and depth. Merge requires those exact directed relationships, even if equivalent equations could be written another way. Reordering rows is allowed. A new dependency on a disappearing edge blocks the merge. Reassign that equation through Sketch dimensions or undo. If a locating edge is split or joined, the chosen successor gets a fresh locator identity. Other locators retain theirs. Original corners must stay fixed during a splice. Only the committed solved revisions persist in v9. Keep the full history to replay the change.
+
+拆分按插入顺序重排边引用，新增四式分别控制两肩对齐、距前边偏移、宽度和深度。合并要求这四个有向关系，允许调换行序，代数等价的其他写法仍可能被拒绝。待删除边有额外依赖时必须先在草图尺寸中重新指定或撤销。被拆合的定位边按选择生成新身份，其他定位边保留身份。拆合本身不能移动保留的顶点。v9 持久化确认后的各版求解结果，回放需要保留完整历史。
+
+Independent control: the opening removes 3840 mm³. Moving it 3 mm toward the left leaves volume unchanged. A standalone binary STL check must reject the missing top span from (150, 100) to (126, 100) at Z = 0. The 220 mm notched, 240 mm notched and merged plates measured 195932.035526, 215932.035526 and 219772.035526 mm³ in Gmsh STEP readback, sharing OCCT with the builder. Qt testing uses offscreen rendering.
+
+独立对照中，开口去除 3840 mm³。将它向左错移 3 mm 不改变体积。独立二进制 STL 检查须发现 Z = 0 处缺少 (150, 100) 至 (126, 100) 的顶边。220 mm 开口板、240 mm 开口板和合边后的 STEP 体积依次为 195932.035526、215932.035526 和 219772.035526 mm³。Gmsh 与建模端共用 OCCT，Qt 使用离屏渲染。

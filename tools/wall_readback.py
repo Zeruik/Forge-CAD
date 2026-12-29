@@ -50,6 +50,24 @@ def transfer(folder):
                 assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
 
 
+def splice(folder):
+    # Coordinates from the fixture drawing. Width changes leave the three bores fixed.
+    for name, width, a, b, c, d, u, v in (
+            ("notched", 220, 186, 150, 70, 34, 126, 102),
+            ("wider", 240, 196, 160, 80, 44, 136, 112),
+            ("flush", 240, 196, 160, 80, 44, None, None)):
+        slot = [(u, 100), (u, 84), (v, 84), (v, 100)] if u else []
+        path = ([(0, 0), (width, 0), (width, 100), (a, 100), (a, 74), (b, 74), (b, 100)]
+                + slot + [(c, 100), (c, 74), (d, 74), (d, 100), (0, 100)])
+        holes = [(x, 20, 4, 10) for x in (30, 100, 170)]
+        volume = 10*(width*100 - 2*36*26 - (384 if slot else 0) - 48*math.pi)
+        edges = measure(folder, name, (width, 100, 10), holes, volume, 3)
+        for p, q in zip(path, path[1:]+path[:1]):
+            assert ((*p, 0), (*p, 10)) in edges, ("corner", p)
+            for z in (0, 10):
+                assert ((*p, z), (*q, z)) in edges, ("span", p, q, z)
+
+
 def dimensions(folder):
     # Plate and cut coordinates from the fixture drawing, independent of the solver.
     for name, width, a, b, c, d, y in (("bound", 200, 168, 136, 64, 32, 70),
@@ -146,6 +164,19 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--shifted-notch"]:
+        try:
+            splice(root)
+        except AssertionError as exc:
+            if exc.args != (("span", (150, 100), (126, 100), 0),):
+                raise
+            print("Rejected shifted top span")
+            sys.exit(0)
+        raise AssertionError("Missed shifted notch")
+    if "--splice" in sys.argv[2:]:
+        splice(root)
+        if sys.argv[2:] == ["--splice"]:
+            sys.exit(0)
     if "--dimensions" in sys.argv[2:]:
         dimensions(root)
         if sys.argv[2:] == ["--dimensions"]:
