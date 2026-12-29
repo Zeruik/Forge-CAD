@@ -1,5 +1,11 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc11 · Release candidate / 候选版
+
+- Start a cable box with two driven circles, a window and a blind channel. Restore prior cut sizes from retained history. / 新建理线盒，双圆驱动矩形窗和盲槽，可从保留历史取回尺寸。
+- Transfer holes to the selected pocket by identifier even when other cuts follow it. / 修复后续开口干扰凹腔孔组转移的问题。
+- Keep separate JSON histories. RC10 rejects v10 and v11 even on redo. / 请分别另存完整历史，RC10 无法读取 v10 或 v11，包括重做分支。
+
 ## 0.2.0rc10 · Release candidate / 候选版
 
 - Solve orthogonal edge positions, distances, alignments and shared midpoints. Locate conflicting, redundant and missing equations. / 联立求解正交边位置、间距、对齐与共用中线，定位矛盾、冗余及自由变量。

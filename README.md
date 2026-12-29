@@ -1,10 +1,14 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc10 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc11 · [简体中文](README.zh-CN.md)
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**[0.2.0rc10 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc10).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+**[0.2.0rc11 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc11).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
+
+RC11 · [New cable box](docs/Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
+
+![Cable box / 理线盒](docs/images/cable-box.png)
 
 RC10 · [Constrain a two-slot plate](docs/Sketch.md). Set the width and symmetry, split a rim, choose which segment inherits the equations and merge it again. Keep the original RC9 JSON. RC9 rejects v9 history even after undo.
 

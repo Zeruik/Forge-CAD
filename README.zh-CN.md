@@ -1,10 +1,14 @@
 # Forge
 
-**离线参数化机械设计工作台** · 0.2.0rc10 · [English](README.md)
+**离线参数化机械设计工作台** · 0.2.0rc11 · [English](README.md)
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**[0.2.0rc10 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc10)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+**[0.2.0rc11 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc11)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
+
+RC11 · [新建理线盒](docs/Routing.md)。收纳仓旁可联动编辑双圆、贯穿窗和方端盲槽。打开副本仅载入内存，切换前请分别另存 v8 至 v11 完整 JSON 原件。RC10 最高读取 v9，撤销仍保留重做记录，无法降级。ZIP、STEP、STL 不保留编辑历史。RC11 使用独立恢复槽。
+
+![Cable box / 理线盒](docs/images/cable-box.png)
 
 RC10 · [双槽定位板草图](docs/Sketch.md)。联立设置宽度与对称关系，拆边开口，明确指定继承约束的边，再合回原边。请保留 RC9 原始 JSON。撤销后若重做中含 v9，RC9 仍无法打开。
 

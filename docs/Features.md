@@ -1,11 +1,15 @@
 # Feature editor · 组合特征
 
+RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
+
+RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯穿窗和方端盲槽。打开副本仅载入内存，切换前请分别另存 v8 至 v11 完整 JSON 原件。RC10 最高读取 v9，撤销仍保留重做记录，无法降级。ZIP、STEP、STL 不保留编辑历史。RC11 使用独立恢复槽。
+
 **RC10 ⇄ RC9** · Close the other editor. Save a complete RC9 JSON backup first. Open a copy, then save under a new name. RC10 can read v8. RC9 cannot read v9, even when only redo contains a solved sketch. Recovery slots are separate. History is local JSON and needs no QR code, account or network. ZIP, STEP and STL omit undo history. Follow the [two-slot plate walkthrough](Sketch.md).
 
 **RC10 与 RC9 切换** · 先另存完整 RC9 JSON 并关闭另一编辑器。打开副本只读入内存，请用新名称另存。RC10 可以读取 v8。RC9 无法打开 v9，即使只在重做分支含尺寸草图。恢复槽独立。本地 JSON 历史不依赖二维码、账号或联网。ZIP、STEP、STL 不含撤销历史。参见[双槽板实操](Sketch.md)。
 
-Forge 0.2.0rc10. The 0.1.0 installer does not include this editor.
-Forge 0.2.0rc10。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc11. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc11。0.1.0 安装包不包含此编辑器。
 
 ## Two locating edges · 双定位边（RC9）
 
@@ -321,7 +325,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0rc10. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc11. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.

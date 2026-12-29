@@ -1,8 +1,8 @@
 # Twin ports · 双圆开口
 
-F17 development scope. A desk cable plate needs two different openings that stay centered on a recessed ledge. Ordinary independent holes and equal-diameter arrays cannot express this relationship. A rounded slot would also require a new tangent-arc topology and partial-cylinder checks. Use one pair of internal circles in a dimensioned orthogonal sketch. Lower the two profiles to existing exact through cuts and reuse the full cylinder, clearance, STEP and STL checks.
+RC11 · F17. A desk cable plate needs two different openings that stay centered on a recessed ledge. Ordinary independent holes and equal-diameter arrays cannot express this relationship. A rounded slot would also require a new tangent-arc topology and partial-cylinder checks. Use one pair of internal circles in a dimensioned orthogonal sketch. Lower the two profiles to existing exact through cuts and reuse the full cylinder, clearance, STEP and STL checks.
 
-F17 开发范围。桌面理线板的两个开口直径不同，需要随凹台中线和槽底移动。独立孔及等径阵列无法直接表达该关系。圆端槽需要额外处理相切圆弧及不完整圆柱面的核验。本阶段在已标注尺寸的正交轮廓中加入一对内圆，将其编译为已有的精确贯穿切除，复用圆柱、余量和文件回读检查。
+RC11 · F17。桌面理线板的两个开口直径不同，需要随凹台中线和槽底移动。独立孔及等径阵列无法直接表达该关系。圆端槽需要额外处理相切圆弧及不完整圆柱面的核验。本阶段在已标注尺寸的正交轮廓中加入一对内圆，将其编译为已有的精确贯穿切除，复用圆柱、余量和文件回读检查。
 
 ## Contract · 约定
 

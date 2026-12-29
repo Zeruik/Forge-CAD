@@ -1,8 +1,8 @@
 # Cable plate · 理线板
 
-Development workflow for a synthetic desktop cable plate. The rectangular window passes through the plate. The amber channel has a flat bottom and square ends. Choose either or both. The existing two mounting holes stay fixed.
+RC11 workflow for a synthetic desktop cable plate. The rectangular window passes through the plate. The amber channel has a flat bottom and square ends. Choose either or both. The existing two mounting holes stay fixed.
 
-桌面理线板开发示例使用合成尺寸。矩形窗贯穿全板，橙色盲槽为直线、平底、方端。可单选或组合，两处安装孔位置保持不变。
+RC11 桌面理线板示例使用合成尺寸。矩形窗贯穿全板，橙色盲槽为直线、平底、方端。可单选或组合，两处安装孔位置保持不变。
 
 ![Qt offscreen editing / Qt 离屏编辑](images/cable-routing.png)
 
