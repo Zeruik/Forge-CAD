@@ -166,7 +166,34 @@ def set_outline(doc, points):
     return sketch_revision(doc, points, None)
 
 
-def sketch_revision(doc, points, binding, guide=None):
+def independent_rows(doc):
+    """Expose only literal, unshared dimensions on an existing base row."""
+    from collections import Counter
+    items = doc["features"]
+    uses = Counter(f[k] for f in items for k in DIMENSIONS if k in f)
+    return [item for item in items if item["type"] == "array" and item["rows"] == 1
+            and item["target"] == items[1]["id"] and item["columns"] >= 2
+            and all(uses[item[k]] == 1 and "mm" in doc["fields"][item[k]]
+                    for k in ("x", "y", "pitch_x"))]
+
+
+def _patch_row(result, row):
+    key, x, y, pitch, count = row
+    item = next((f for f in independent_rows(result) if f["id"] == key), None)
+    if item is None:
+        reject("Choose an independent single row on the base.", "请选择底板上的独立单排孔阵列。")
+    if type(count) is not int or not 2 <= count <= 6:
+        reject("Use 2–6 columns.", "请输入 2 至 6 列。")
+    if item["columns"] != count:
+        item.update(columns=count, source="manual")
+    for prop, raw in (("x", x), ("y", y), ("pitch_x", pitch)):
+        field = result["fields"][item[prop]]
+        value = catalog.length_mm(raw, item[prop])
+        if value != field["mm"]:
+            field.update(mm=value, source="manual")
+
+
+def sketch_revision(doc, points, binding, guide=None, row=None):
     """The sketch editor tracks the stop through explicit splice operations."""
     from .outline import analyze, direction, OutlineError
     result = features.compile_design(doc)["design"]
@@ -194,6 +221,8 @@ def sketch_revision(doc, points, binding, guide=None):
             raise OutlineError(f"{label} reversed or missing. Reassign or cancel.",
                                f"{label} 方向反转或缺失，请重新指定或取消。", i)
         result[role] = dict(id=identity, profile=item["id"], start=points[i][:], end=points[i+1][:])
+    if row is not None:
+        _patch_row(result, row)
     result["format"] = features.V8 if guide else features.V7 if binding else features.V6
     result["features"][0] = dict(id=item["id"], type="outline", source="manual", points=points)
     prune(result)
@@ -231,19 +260,25 @@ def mark_stop(doc, ref, role="stop"):
     reject("Select a current orthogonal edge ref.", "请重新选择当前正交草图的边引用。")
 
 
-def move_pair(doc, request):
+def fit_row(doc, request):
+    if len(request) != 9 or request[-1] not in ("2", "3", "4", "5", "6"):
+        reject("Use 2–6 columns.", "请输入 2 至 6 列。")
+    return move_pair(doc, request[:4], row=(*request[4:-1], int(request[-1])))
+
+
+def move_pair(doc, request, *, row=None):
     if (not isinstance(request, (tuple, list)) or len(request) != 4
             or not all(isinstance(request[i], str) for i in (0, 2))
             or "guide" not in doc or {request[0], request[2]} != {doc["stop"]["id"], doc["guide"]["id"]}):
         reject("Use both current A and B identities once each.", "请各使用一次当前 A、B 的标识。")
-    return _move_edges(doc, (request[:2], request[2:]))
+    return _move_edges(doc, (request[:2], request[2:]), row)
 
 
 def move_edge(doc, request):
     return _move_edges(doc, (request,))
 
 
-def _move_edges(doc, requests):
+def _move_edges(doc, requests, row=None):
     """Resolve all refs against one unmodified revision before editing either endpoint."""
     from .outline import edge_table
     spec = features.compile_design(doc)
@@ -260,7 +295,7 @@ def _move_edges(doc, requests):
         else:
             reject("Stale or unknown edge. Run features plan again and select the current ref.",
                    "边引用失效或未知。请重新运行 features plan 并选择当前引用。")
-    return sketch_revision(doc, pts+pts[:1], current_stop(doc), current_stop(doc, "guide"))
+    return sketch_revision(doc, pts+pts[:1], current_stop(doc), current_stop(doc, "guide"), row)
 
 
 def save_sketch(source, out, values, transform=taper):

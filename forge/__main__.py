@@ -54,6 +54,8 @@ def main(argv=None):
                          help="plan/build: remove pocket, freeze its layouts and keep bores through plate")
     binding.add_argument("--adopt-pocket", nargs=5, metavar=("X", "Y", "L", "W", "DEPTH"),
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
+    binding.add_argument("--fit-row", nargs=9, metavar=("REF1", "POS1", "REF2", "POS2", "ID", "X", "Y", "PITCH", "N"),
+                         help="outline: move both locating edges and one independent base row together")
     binding.add_argument("--mark-guide", metavar="REF", help="outline: designate guide B after stop A")
     binding.add_argument("--move-pair", nargs=4, metavar=("REF1", "POS1", "REF2", "POS2"),
                          help="outline: set A and B together in either order")
@@ -82,6 +84,12 @@ def main(argv=None):
                           self_test=getattr(args, "self_test", False))
         if args.command == "features":
             from .features import execute
+            if args.fit_row:
+                if args.action != "outline" or not args.out:
+                    parser.error("Use features outline with --fit-row and -o NEW.json")
+                from .feature_history import save_sketch, fit_row
+                _print(save_sketch(args.file, args.out, args.fit_row, fit_row))
+                return 0
             if args.mark_guide is not None or args.move_pair:
                 if args.action != "outline" or not args.out:
                     parser.error("Use features outline with --mark-guide or --move-pair and -o NEW.json")

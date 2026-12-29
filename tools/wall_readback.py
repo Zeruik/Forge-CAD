@@ -36,6 +36,20 @@ def measure(folder, name, bounds, circles, expected, tolerance):
     return edges
 
 
+def transfer(folder):
+    for name, left, y, xs in (("transfer-start", 36, 86, (104, 128, 152)),
+                              ("transfer-final", 96, 84, (14, 36, 58, 80))):
+        path = [(0, 0), (180, 0), (180, 108), (left+48, 108),
+                (left+48, 72), (left, 72), (left, 108), (0, 108)]
+        holes = [(x, y, 4, 10) for x in xs]
+        volume = 10*(180*108 - 48*36 - 16*len(xs)*math.pi)
+        edges = measure(folder, name, (180, 108, 10), holes, volume, 3)
+        for a, b in zip(path, path[1:]+path[:1]):
+            assert ((*a, 0), (*a, 10)) in edges, ("corner", a)
+            for z in (0, 10):
+                assert ((*a, z), (*b, z)) in edges, ("span", a, b, z)
+
+
 def jaws(folder, name, left, split=False):
     right = left+48
     notch = [(right, 96), (right+12, 96), (right+12, 84), (right, 84)] if split else []
@@ -117,6 +131,10 @@ def organizer(folder):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if "--transfer" in sys.argv[2:]:
+        transfer(root)
+        if sys.argv[2:] == ["--transfer"]:
+            sys.exit(0)
     if "--jaws" in sys.argv[2:]:
         jaws(root, "jaw-base", 36)
         jaws(root, "jaw-moved", 96)

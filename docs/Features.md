@@ -719,3 +719,42 @@ python -I -B tools/feature_acceptance.py --walls --out out/walls
 python -m forge features build out/walls/holder-final.json -o out/walls/rebuilt.zip
 python -I -B -S tools/wall_readback.py out/walls
 ```
+
+## Transfer the opening and the hole row together · 同步移动开口与孔阵列
+
+**Development branch only.** Keep the original full JSON from each version. The released RC8 reads this [v6 fixture](../examples/transfer.features.json). RC7 cannot open it. Neither reads v7 or v8 histories, including a v8 redo branch. Close the other editor before switching. This branch uses a separate versioned v8 recovery slot. Roll back by opening your original backup. A frozen copy drops history and cannot represent an active orthogonal profile. A ZIP contains only the selected revision.
+
+**仅开发分支提供。** 请分版本另存完整历史 JSON。RC8 可读[原始 v6 夹具](../examples/transfer.features.json)，RC7 无法读取。两者均拒绝 v7 和 v8 历史，即使只有重做分支包含 v8。切换前关闭另一编辑器。开发分支使用独立的 v8 版本恢复槽。回退时打开旧版原始备份。冻结副本丢失历史，也无法表示当前正交轮廓。ZIP 只包含当前版本。
+
+1. Open the fixture and edit the orthogonal sketch. Set E4 (right wall) to A and E6 (left wall) to B. Preview, commit and save as `transfer-start.json`.
+2. Reopen the sketch. Enter **A = 144, B = 96** in mm. The opening now cuts into the first hole. Moving the row first would also fail because the old opening occupies the new hole positions.
+3. In the same dialog choose **Include row · cut1**. Enter **X 14, Y 84, pitch 22, count 4**. Check the four Ø8 holes to the left of the opening. Preview and cancel once. Repeat and commit. Undo restores both walls and the original three holes in one step. Save under a fresh name, reopen and redo.
+4. To test lost references, remove the opening at its floor E5. Preview stays disabled until you explicitly assign A then B to distinct edges. Cancel to keep the original.
+
+1. 打开夹具，编辑正交草图。把右壁 E4 设为 A，左壁 E6 设为 B。预览、确认，另存为 `transfer-start.json`。
+2. 再次编辑草图，输入 **A = 144、B = 96 mm**。新开口与第一孔冲突。先移动孔阵列也会失败，原开口占用了新孔位。
+3. 在同一窗口选择 **同步修改单排孔 · cut1**，填写 **X 14、Y 84、孔距 22、列数 4**。核对开口左侧四个 Ø8 孔。先预览并取消，再重复并确认。一次撤销即可恢复两壁及原来的三个孔。另存新文件，重开后重做。
+4. 选择底边 E5 移除凹口，检查失效提示。依次为 A、B 明确选择两条不同的替代边，完成前无法预览。取消可保留原件。
+
+![Joint edit · 联合编辑，Qt offscreen](images/transfer.png)
+![Both references lost · 两条引用失效，Qt offscreen](images/reassign.png)
+
+Run the plan first. Substitute the full `guide_ref` for B_ID and `stop_ref` for A_ID. Use fresh output names. The joint edit supports one existing base row with 2–6 columns and unshared literal X, Y and pitch. Only directed orthogonal sketch edges are tracked. The row keeps its own dimensions after the edit. No automatic following or persistent solid-face naming is provided.
+
+先运行 plan，用当前完整的 `guide_ref` 替换 B_ID，`stop_ref` 替换 A_ID。输出请用新文件名。联合修改只支持底板上已有的单排 2 至 6 列孔，X、Y、孔距须为独立直接数值。引用只追踪正交草图有向边。提交后孔位仍有自己的尺寸，不会自动跟随槽壁，也不提供通用实体面命名。
+
+```sh
+python -m forge features plan transfer-start.json
+python -m forge features outline transfer-start.json --fit-row B_ID 96 A_ID 144 cut1 14 84 22 4 -o transfer-final.json
+python -m forge features build transfer-final.json -o transfer-final.zip
+python -m forge features check transfer-final.zip --against transfer-final.json
+```
+
+The independent STL check reads both exported stages from the same folder. It checks the opening at X 96–144 mm and the final through holes at X 14, 36, 58, 80 and Y 84 mm. Shifting all four by 2 mm leaves volume unchanged but fails the coordinate check. Separate Gmsh STEP import shares the OCCT kernel. Screenshots show Qt offscreen.
+
+独立 STL 核验从同目录读取两阶段的 ZIP，核对最终开口 X 96–144 mm 和四个通孔中心 X 14、36、58、80，Y 84 mm。整排平移 2 mm 后体积不变，坐标检查仍会拒绝。Gmsh 单独导入 STEP，与 Forge 共用 OCCT 内核。截图来自 Qt 离屏运行。
+
+```sh
+python -I -B tools/feature_acceptance.py --transfer --out out/transfer
+python -I -B -S tools/wall_readback.py out/transfer --transfer
+```

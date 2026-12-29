@@ -15,6 +15,7 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+sessions.add_argument("--transfer", action="store_true", help="Joint sketch and array edit")
 sessions.add_argument("--jaws", action="store_true", help="Two-edge locating slot")
 sessions.add_argument("--bench", action="store_true", help="Bench stop identity")
 sessions.add_argument("--outline", action="store_true", help="Two-access fixture")
@@ -34,7 +35,7 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws:
+if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer:
     out.mkdir(parents=True)
 elif args.tray:
     out.mkdir(parents=True)
@@ -178,6 +179,105 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+
+
+def transfer_session():
+    global editor
+    original = (Path(__file__).resolve().parents[1] / "examples/transfer.features.json").read_bytes()
+    (out / "transfer.json").write_bytes(original)
+    file_action("load", "transfer.json")
+
+    def edit(action):
+        select(0)
+        failures = []
+
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                def choose(row):
+                    item = box.edges.item(row)
+                    box.edges.scrollToItem(item)
+                    QTest.mouseClick(box.edges.viewport(), Qt.LeftButton, Qt.NoModifier,
+                                     box.edges.visualItemRect(item).center())
+                    assert box.edges.currentRow() == row
+
+                if action == "assign":
+                    choose(3)
+                    click(box.pin)
+                    choose(5)
+                    click(box.pin_b)
+                elif action == "lost":
+                    choose(4)
+                    click(box.remove)
+                    assert box.lost == {"A", "B"} and not box.apply.isEnabled()
+                    assert box.notice.isVisible() and "A + B" in box.notice.text()
+                    assert box.pin.isEnabled() and not box.pin_b.isEnabled()
+                    assert box.grab().save(str(out / "reassign.png"))
+                    click(box.pin)
+                    assert box.lost == {"B"} and not box.apply.isEnabled()
+                    choose(1)
+                    click(box.pin_b)
+                    assert not box.lost
+                else:
+                    click(box.jumps[0])
+                    type_into(box.offset, "144")
+                    click(box.jumps[1])
+                    type_into(box.offset, "96")
+                    assert not box.apply.isEnabled() and "cut1" in box.notice.text(), box.notice.text()
+                    print("ROW conflict", box.notice.text(), flush=True)
+                    QTest.keyClick(box.row_choice, Qt.Key_Down)
+                    assert box.row_choice.currentIndex() == 1
+                    for field, value in zip(box.row_inputs, ("14", "84", "22", "7")):
+                        type_into(field, value)
+                    assert not box.apply.isEnabled()
+                    type_into(box.row_inputs[-1], "4")
+                    assert box.grab().save(str(out / "transfer.png"))
+                assert box.apply.isEnabled(), box.notice.text()
+                click(box.apply)
+            except BaseException as exc:
+                failures.append(exc)
+                box.reject()
+
+        QTimer.singleShot(120, drive)
+        click(editor.outline_button)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        if action in ("keep", "cancel"):
+            assert "cut1" in editor.notice.text() and "×4" in editor.notice.text(), editor.notice.text()
+        click(editor.commit if action in ("assign", "keep") else editor.cancel)
+
+    edit("assign")
+    prior = editor.timeline
+    file_action("save", "transfer-start.json")
+    file_action("zip", "transfer-start.zip")
+    data = state_file.read_bytes()
+    for action in ("lost", "cancel"):
+        edit(action)
+        assert editor.timeline == prior and state_file.read_bytes() == data
+    edit("keep")
+    done = editor.timeline
+    assert done.cursor == prior.cursor+1
+    for role in ("stop", "guide"):
+        assert done.current[role]["id"] == prior.current[role]["id"]
+    command(editor.tools["undo"])
+    assert editor.timeline.current == prior.current
+    file_action("save", "transfer-redo.json")
+    editor.reject()
+    click(window.feature_button)
+    editor = app.activeModalWidget()
+    wait(lambda: not editor.pending)
+    assert editor.timeline == done.move(-1) == History.unpack(state_file.read_bytes())
+    file_action("save", "transfer-recovered.json")
+    assert (out / "transfer-recovered.json").read_bytes() == (out / "transfer-redo.json").read_bytes()
+    command(editor.tools["redo"])
+    assert done == editor.timeline
+    file_action("save", "transfer-final.json")
+    file_action("load", "transfer-final.json")
+    file_action("zip", "transfer-final.zip")
+    assert (out / "transfer.json").read_bytes() == original
+    print("PASS transfer", flush=True)
 
 
 def jaws_session():
@@ -1054,8 +1154,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws:
-        if args.jaws:
+    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer:
+        if args.transfer:
+            transfer_session()
+        elif args.jaws:
             jaws_session()
         elif args.bench:
             bench_session()
@@ -1503,6 +1605,7 @@ try:
     outline_session()
     bench_session()
     jaws_session()
+    transfer_session()
     editor.reject()
     assert window.timeline == before and not window.runner.busy
 finally:

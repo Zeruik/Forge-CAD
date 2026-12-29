@@ -293,8 +293,22 @@ class Editor(QDialog):
         previous = self.timeline.current
         if candidate["format"] in (features.V6, features.V7, features.V8) and self.tree.currentRow() == 0:
             n = len(candidate["features"][0]["points"])-1
+            labels = []
+            before_rows = {f["id"]: f for f in history.independent_rows(previous)}
+            for item in history.independent_rows(candidate):
+                if item["id"] not in before_rows:
+                    continue
+
+                def row_pose(doc, entry):
+                    return (entry["columns"], *(doc["fields"][entry[k]]["mm"] for k in ("x", "y", "pitch_x")))
+
+                before = row_pose(previous, before_rows[item["id"]])
+                after = row_pose(candidate, item)
+                if before != after:
+                    labels.append(f"{item['id']} ×{before[0]} → ×{after[0]}  "
+                                  f"({after[1]:g}, {after[2]:g})  ΔX {after[3]:g} mm")
+            row_note = " · ".join(labels + [""])
             if "guide" in candidate:
-                labels = []
                 for role, letter in (("stop", "A"), ("guide", "B")):
                     i, token, _ = history.current_stop(candidate, role)
                     status = self.t("new", "新") if token != previous.get(role, {}).get("id") else self.t("kept", "保留")
@@ -304,9 +318,9 @@ class Editor(QDialog):
                 i, token, _ = history.current_stop(candidate)
                 changed = token != previous.get("stop", {}).get("id")
                 prefix = self.t("New stop", "新定位边") if changed else self.t("Retained stop", "保留定位边")
-                return prefix + f" E{i+1} · " + self.t("Save v7 separately. RC8 cannot open it.",
+                return row_note + prefix + f" E{i+1} · " + self.t("Save v7 separately. RC8 cannot open it.",
                                                         "请另存 v7 历史，RC8 无法读取。")
-            return self.t(f"{n} edges · save full history JSON", f"{n} 条边 · 请另存完整历史 JSON")
+            return row_note + self.t(f"{n} edges · save full history JSON", f"{n} 条边 · 请另存完整历史 JSON")
         if candidate["format"] == features.V5 and self.tree.currentRow() == 0:
             op = features.compile_design(candidate)["plan"]["ops"][0]
             a, b, c, d = op["setbacks"]

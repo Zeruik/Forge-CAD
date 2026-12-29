@@ -1,7 +1,7 @@
 """Edit absolute edge coordinates on a single orthogonal sketch."""
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QPushButton, QVBoxLayout, QWidget)
 
 from . import catalog, features, feature_history as history
@@ -142,12 +142,59 @@ class OutlineDialog(QDialog):
             jump.clicked.connect(lambda checked=False, key=slot: self.edges.setCurrentRow(getattr(self, key)[0]))
             self.jumps.append(jump)
             jumps.addWidget(jump)
+        self.rows = history.independent_rows(doc)
+        self.row_inputs = []
+        if self.rows:
+            self.row_choice = QComboBox()
+            self.row_choice.addItem(t("Outline only", "仅编辑轮廓"))
+            for item in self.rows:
+                self.row_choice.addItem(t("Include row · ", "同步修改单排孔 · ")+item["id"])
+            left.insertWidget(2, self.row_choice)
+            fields = QHBoxLayout()
+            left.insertLayout(3, fields)
+            for title in ("X", "Y", t("Pitch", "孔距"), t("Count", "列数")):
+                column = QVBoxLayout()
+                column.addWidget(QLabel(title))
+                field = QLineEdit()
+                field.setMaxLength(64)
+                field.textChanged.connect(self.row_changed)
+                self.row_inputs.append(field)
+                column.addWidget(field)
+                fields.addLayout(column)
+            self.row_choice.currentIndexChanged.connect(self.load_row)
         self.add = action("Insert notch", "插入凹口", self.insert)
         self.remove = action("Remove at notch floor", "按底边移除凹口", self.erase)
-        action("Reset sketch", "还原草图", self.reset)
+        action("Reset sketch and row", "还原草图和孔阵列", self.reset)
         self.apply = action("Preview solid", "预览实体", self.accept)
         self.cancel = action("Cancel", "取消", self.reject)
         self.reset()
+
+    def load_row(self, index):
+        values = [""]*4
+        if index:
+            item = self.rows[index-1]
+            values = [editable(self.doc["fields"][item[k]]["mm"]) for k in ("x", "y", "pitch_x")]
+            values.append(str(item["columns"]))
+        for field, value in zip(self.row_inputs, values):
+            field.blockSignals(True)
+            field.setText(value)
+            field.setEnabled(bool(index))
+            field.blockSignals(False)
+        self.row_defaults = values
+        self.row_changed()
+
+    def row_changed(self):
+        dirty = self.row_defaults != [field.text() for field in self.row_inputs]
+        self.row_choice.setEnabled(not dirty)
+        self.review()
+
+    def row_request(self):
+        if self.rows and self.row_choice.currentIndex():
+            item = self.rows[self.row_choice.currentIndex()-1]
+            x, y, pitch, n = (field.text().strip() for field in self.row_inputs)
+            if n not in ("2", "3", "4", "5", "6"):
+                raise catalog.DesignError("Use 2–6 columns.", "请输入 2 至 6 列。")
+            return item["id"], x, y, pitch, int(n)
 
     def reset(self):
         op = features.compile_design(self.doc)["plan"]["ops"][0]
@@ -156,7 +203,13 @@ class OutlineDialog(QDialog):
         self.binding = history.current_stop(self.doc)
         self.guide = history.current_stop(self.doc, "guide")
         self.lost = set()
+        if self.rows:
+            self.row_choice.blockSignals(True)
+            self.row_choice.setCurrentIndex(0)
+            self.row_choice.blockSignals(False)
         self.refresh(self.binding[0] if self.binding else 0)
+        if self.rows:
+            self.load_row(0)
 
     def pin_edge(self, secondary):
         i = self.edges.currentRow()
@@ -241,6 +294,8 @@ class OutlineDialog(QDialog):
         self.candidate, self.errors = None, ()
         i = self.edges.currentRow()
         pts = self.points
+        if i < 0:
+            return
         for jump, name, link in zip(self.jumps, "AB", (self.binding, self.guide)):
             jump.setEnabled(link is not None)
             if link:
@@ -255,9 +310,12 @@ class OutlineDialog(QDialog):
                 raise OutlineError(error.en, error.zh, *self.invalid)
             if self.lost:
                 lost = " + ".join(sorted(self.lost))
-                raise catalog.DesignError(f"{lost} split, merged or removed. Reassign or cancel.",
-                                          f"{lost} 已分裂、合并或删除。请重新指定或取消。")
-            doc = history.sketch_revision(self.doc, pts+pts[:1], self.binding, self.guide)
+                target = "A" if "A" in self.lost else "B"
+                raise catalog.DesignError(
+                    f"{lost} lost. Select an edge, then assign {target}. Cancel to keep the original.",
+                    f"{lost} 已失效。请点选替代边，再设为定位边 {target}。取消可保留原件。")
+            row = self.row_request()
+            doc = history.sketch_revision(self.doc, pts+pts[:1], self.binding, self.guide, row)
             self.candidate = features.compile_design(doc)
             x, y, _ = self.candidate["plan"]["ops"][0]["size"]
             note = self.t("Closed · 1 mm clearance checked", "轮廓闭合 · 已检查 1 mm 余量")
@@ -265,10 +323,15 @@ class OutlineDialog(QDialog):
                 note = self.t("A and B · save v8 separately", "A 与 B · 请另存 v8 历史")
             elif self.binding:
                 note = self.t("Stop", "定位边") + f" E{self.binding[0]+1} · v7"
+            if row:
+                note = self.t("One revision", "一次提交") + f" · {row[0]} × {row[-1]}"
             self.notice.setText(f"{note}   ·   {len(pts)} E   ·   {x:g} × {y:g} mm")
         except catalog.DesignError as exc:
-            self.errors = getattr(exc, "edges", (i,))
+            self.errors = getattr(exc, "edges", ())
             self.notice.setText(self.t(exc.en, exc.zh))
+        self.notice.setStyleSheet("color: #a53220; font-weight: 600" if self.lost else "")
+        for button, role in ((self.pin, "A"), (self.pin_b, "B")):
+            button.setStyleSheet("border: 2px solid #bc5126" if role in self.lost else "")
         valid = not self.invalid and pts[i] != pts[(i+1) % len(pts)]
         for button, link, other, role in ((self.pin, self.binding, self.guide, "A"),
                                           (self.pin_b, self.guide, self.binding, "B")):
