@@ -276,6 +276,8 @@ class RoutingDialog(QDialog):
                                         slope=self.degrees(self.fields["companion.slope"]))
         elif "companion" in self.doc.get("routing", {}):
             request["companion"] = None
+            if "remove" not in request:
+                request.setdefault("channel", None)
         if "companion" in request and "remove" not in request and "window" not in request:
             request["window"] = None
         chooser = self.second if self.tabs.currentIndex() else self.datum

@@ -53,6 +53,7 @@ def paired_cli(folder, samples, cli, run):
         item.pop("datum")
         request[name] = dict(item, edge=revision+":E2")
     for reason, changes in (("omit", {k:v for k,v in request.items() if k != "companion"}),
+                            ("omit-a", dict(revision=revision, window=request["window"], companion=None)),
                             ("clash", dict(request, companion=dict(request["companion"], offset="151")))):
         bad = folder/(reason+".json")
         bad.write_text(json.dumps(changes), encoding="utf8")
@@ -317,7 +318,8 @@ def exercise(out, cache, fetch):
                                  ("--resume-paired", 0, b"PASS pair tray, mounting plate and bins")):
         result = run("installed pair "+option, python, "-I", "-B", "-X", "utf8",
                      ROOT/"tools/feature_acceptance.py", "--installed", packages,
-                     "--pair-examples", example/"examples", option, "--out", paired, expected=code)
+                     "--pair-examples", example/"examples", "--prior-vertical", side/"vertical.json",
+                     option, "--out", paired, expected=code)
         require(marker in result and ("Installed Forge "+CURRENT).encode() in result, "Paired GUI")
         for line in result.splitlines():
             if line.startswith((b"Pair platform", b"PASS pair")):

@@ -59,9 +59,9 @@ python -B -m forge features check my-tray.zip --against my-tray.json
 | [Mounting plate / 安装板](../examples/mount-pair.features.json) | B Y 62 → 70, depth / 深度 6 → 7 | A unchanged, six holes / A 不动，六孔保持 |
 | [Organizer / 双仓整理盘](../examples/bin-pair.features.json) | A inset / 内偏 29 → 32 | A X 165 → 162, B X 29 → 32. Same volume / 等体积 |
 
-The [request](../examples/tray-pair.json) is tied to a specific revision. Use `features plan` to obtain current edge references. E numbers are local to a revision. Each role retains its own profile and directed segment. The history stores `forge.features/16` with `forge.routing/6`. Supply both slots when replacing routing. Use `"companion": null` to remove B and `"window": null` to drop an existing window. Removing all cuts from a pair requires `"remove": true` and `"companion": null` with the revision. Deleting either port while it still drives routing is refused.
+The [request](../examples/tray-pair.json) is tied to a specific revision. Use `features plan` to obtain current edge references. E numbers are local to a revision. Each role retains its own profile and directed segment. The history stores `forge.features/16` with `forge.routing/6`. Supply both slots when replacing routing. Use `"companion": null` to remove B and `"window": null` to drop an existing window. To keep only the window, specify both `"channel": null` and `"companion": null`. Removing all cuts from a pair requires `"remove": true` and `"companion": null` with the revision. Deleting either port while it still drives routing is refused.
 
-[请求文件](../examples/tray-pair.json)绑定特定修订。通过 `features plan` 获取最新边引用，E 编号仅在当前修订有效。每槽分别记录轮廓和有向边段。历史使用 `forge.features/16` 与 `forge.routing/6`。整体替换时须同时指定两槽。移除 B 要明确传 `"companion": null`，删除现有窗用 `"window": null`。在双槽状态移除全部理线开口需同时提供当前修订、`"remove": true` 和 `"companion": null`。仍驱动理线开口的双圆不能直接删除。
+[请求文件](../examples/tray-pair.json)绑定特定修订。通过 `features plan` 获取最新边引用，E 编号仅在当前修订有效。每槽分别记录轮廓和有向边段。历史使用 `forge.features/16` 与 `forge.routing/6`。整体替换时须同时指定两槽。移除 B 要明确传 `"companion": null`，删除现有窗用 `"window": null`。如只保留窗，须同时提供 `"channel": null` 与 `"companion": null`。在双槽状态移除全部理线开口需同时提供当前修订、`"remove": true` 和 `"companion": null`。仍驱动理线开口的双圆不能直接删除。
 
 ## Verification
 

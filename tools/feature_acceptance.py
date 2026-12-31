@@ -16,6 +16,7 @@ parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
 parser.add_argument("--pair-examples", type=Path)
+parser.add_argument("--prior-vertical", type=Path)
 sessions.add_argument("--paired", action="store_true")
 sessions.add_argument("--resume-paired", action="store_true")
 sessions.add_argument("--inclined", action="store_true")
@@ -47,6 +48,8 @@ if paired_test:
     if not args.pair_examples:
         parser.error("Use --pair-examples with the synthetic sample directory")
     args.pair_examples = args.pair_examples.resolve(strict=True)
+    if args.prior_vertical:
+        args.prior_vertical = args.prior_vertical.resolve(strict=True)
 if args.copy_set:
     args.copy_set = [p.resolve(strict=True) for p in args.copy_set]
 base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
@@ -284,6 +287,12 @@ def paired_session():
     src = args.pair_examples
     original = (src/"tray-start.json").read_bytes()
     prior = state_file.with_name("features.v15.0.2.0rc12.current.json")
+    legacy = state_file.with_name("features.v13.0.2.0rc12.current.json")
+    if args.prior_vertical:
+        import json
+        vertical = args.prior_vertical.read_bytes()
+        assert History.unpack(vertical).pack() == vertical
+        assert json.loads(vertical)["format"] == "forge.feature-history/13"
     old = out/"original.json"
 
     def page(box, index):
@@ -414,6 +423,9 @@ def paired_session():
     if args.paired:
         assert not prior.exists() and not state_file.exists()
         prior.write_bytes(original)
+        if args.prior_vertical:
+            with legacy.open("xb") as dst:
+                dst.write(vertical)
         old.write_bytes(original)
         file_action("load", old.name)
         assert not state_file.exists()
@@ -429,6 +441,7 @@ def paired_session():
         file_action("save", "pending.json")
         assert state_file.read_bytes() == (out/"pending.json").read_bytes()
         assert prior.read_bytes() == original and not window.runner.busy
+        assert not args.prior_vertical or legacy.read_bytes() == vertical
         print("PASS pair checkpoint before exit", flush=True)
         os._exit(73)
 
@@ -465,6 +478,9 @@ def paired_session():
         file_action("zip", action+"-edited.zip")
         assert (out/(name+".json")).read_bytes() == sample
     assert old.read_bytes() == prior.read_bytes() == original
+    if args.prior_vertical:
+        assert legacy.read_bytes() == vertical
+        print("PASS pair v13 and v15 recovery preserved", flush=True)
     print("PASS pair tray, mounting plate and bins", flush=True)
 
 

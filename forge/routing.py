@@ -268,6 +268,11 @@ def preview(spec, request):
             "请一并指定 B，或明确以 companion: null 移除副槽。")
     request = request.copy()
     secondary = request.pop("companion", None)
+    if doc["format"] == f.V16 and request.get("remove") is not True:
+        require("channel" in request, "Include A or explicitly set both channels to null.",
+                "请一并指定 A，或明确把两道槽都设为 null。")
+        if request["channel"] is None and secondary is None:
+            request.pop("channel")
     if secondary is not None or doc["format"] == f.V16:
         require("window" not in result.get("routing", {}) or "window" in request or request.get("remove") is True,
                 "Include the existing window or explicitly set window to null.",

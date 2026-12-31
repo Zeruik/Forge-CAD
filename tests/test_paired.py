@@ -93,6 +93,7 @@ class Paired(unittest.TestCase):
                     {k:v for k,v in req.items() if k != "companion"},
                     {k:v for k,v in req.items() if k != "window"},
                     dict(revision=revision(d), remove=True), dict(req, companion=False),
+                    dict(revision=revision(d), window=req["window"], companion=None),
                     dict(req, companion=dict(req["companion"], depth="7")),
                     dict(req, companion=dict(req["companion"], mirror="companion")),
                     dict(req, companion=dict(req["companion"], edge=revision(self.old.current)+":E4")),
@@ -105,6 +106,8 @@ class Paired(unittest.TestCase):
         self.assertEqual(single, self.old.current)
         self.assertNotIn("routing", routing.apply(d, dict(revision=revision(d), remove=True, companion=None)))
         self.assertNotIn("window", routing.apply(d, dict(req, window=None))["routing"])
+        just_window = routing.apply(d, dict(req, channel=None, companion=None))
+        self.assertEqual(just_window["routing"], {"format": routing.FORMAT, "window": req["window"]})
         with self.assertRaises(catalog.DesignError):
             ports.apply(d, dict(revision=revision(d), remove=True))
         for field in ("id", "start", "end"):
@@ -208,6 +211,29 @@ class Paired(unittest.TestCase):
             self.assertEqual(store.read(), (undone, True))
             store.clear()
             self.assertTrue(all(p.read_bytes() == self.old.pack() for p in prior))
+
+    def test_matcher_and_executable_plan_have_different_responsibilities(self):
+        from forge import kernel
+        from forge.round_slots import assign
+        doc = f.compile_design(self.doc)
+        plan = doc["plan"]
+        kernel._validate(plan)
+        cut = plan["ops"][-1]
+        self.assertEqual(cut["id"], "companion")
+        # A caller cannot submit an experimental name as a product operation.
+        cut["id"] = "pencil"
+        with self.assertRaisesRegex(kernel.KernelError, "Invalid round channel"):
+            kernel._validate(plan)
+        # A geometric check still attributes an individual cut to its supplied name.
+        op = dict(id="pencil", shape="round_channel", origin=[0, 0, 4], size=[20, 4, 5])
+        faces = [dict(type="slot_end", op="pencil", inward=True, axis=[0, 0, 1],
+                      radius=2, depth=4, center=[cx, 2, 6], tip=[tx, 2, 6])
+                 for cx, tx in ((2, 0), (18, 20))]
+        self.assertEqual(assign([op], faces[::-1], native=True), {"pencil": faces})
+        with self.assertRaisesRegex(ValueError, "misattributed"):
+            assign([dict(op, id="pen")], faces, native=True)
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            assign([op, op], faces + [dict(x, radius=3) for x in faces], native=False)
 
     def test_reserved_feature_and_preflight(self):
         d = read("mount-pair.features").current

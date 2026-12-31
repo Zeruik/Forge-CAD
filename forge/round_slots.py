@@ -32,8 +32,10 @@ def assign(tools, faces, *, native):
     pairs, used = {}, set()
     for tool in tools:
         key = tool["id"]
-        if key not in ("tie_channel", "companion") or key in pairs:
-            raise ValueError("Unexpected or repeated channel role.")
+        # Public plans restrict role names in kernel._validate. The geometry
+        # matcher also serves isolated, named single-cut checks such as "pen".
+        if not isinstance(key, str) or not key or key in pairs:
+            raise ValueError("Missing or repeated channel role.")
         x, y, z, length, width, depth = local_box(tool)
         r, mid = width/2, z+depth/2
         pair = []
