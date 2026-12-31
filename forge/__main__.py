@@ -56,7 +56,7 @@ def main(argv=None):
                          help="plan/build: cut a pocket around complete bore groups and freeze their layouts")
     binding.add_argument("--impact", type=Path, metavar="PROPOSED",
                          help="plan: show cable layout dependencies and changes without saving")
-    binding.add_argument("--routing", type=Path, help="outline: replace window/channel from revisioned JSON")
+    binding.add_argument("--routing", type=Path, help="outline: replace routing from revisioned JSON (v16 requires companion or explicit null)")
     binding.add_argument("--ports", type=Path, help="outline: twin circles from revision and rules JSON")
     binding.add_argument("--splice", type=Path, help="outline: split or merge a dimensioned edge using a JSON request")
     binding.add_argument("--dimensions", type=Path, help="outline: JSON with a rules array for this sketch")

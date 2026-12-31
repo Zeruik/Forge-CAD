@@ -25,6 +25,77 @@ def require(ok, stage):
         raise RuntimeError(stage)
 
 
+def paired_cli(folder, samples, cli, run):
+    """Compare installed editor histories against clean CLI transactions and external triangles."""
+    source, entered = samples/"tray-start.json", samples/"tray-pair.json"
+    def invoke(label, *args, expected=0):
+        return run("pair "+label, *cli, "features", *args, expected=expected)
+
+    linked = folder/"cli-linked.json"
+    invoke("add", "outline", source, "--routing", entered, "-o", linked)
+    require(linked.read_bytes() == (samples/"tray-pair.features.json").read_bytes()
+            == (folder/"linked.json").read_bytes() == (folder/"restored.json").read_bytes(), "Paired history")
+    require(source.read_bytes() == (folder/"original.json").read_bytes(), "Changed original")
+    invoke("old request", "outline", linked, "--routing", entered, "-o", folder/"invalid.json", expected=2)
+    same = json.loads(invoke("different sources", "check", folder/"linked.zip",
+                             "--against", folder/"detached.json", expected=1))
+    require(same["same_stl_surface"] and not same["checks"]["active_design"], "Lost dependency")
+    impact = json.loads(invoke("impact", "plan", linked, "--impact", folder/"detached.json"))
+    require([(r["id"], r["state"]) for r in impact["rows"] if r["state"] != "same"]
+            == [("companion", "reference")], "Missing source-only change")
+    wide = folder/"wide.json"
+    plan = json.loads(invoke("plan", "plan", wide))
+    revision = plan["revision"]
+    graph = plan["routing"]
+    request = dict(revision=revision, window=graph["window"])
+    for name in ("channel", "companion"):
+        item = graph[name].copy()
+        item.pop("datum")
+        request[name] = dict(item, edge=revision+":E2")
+    for reason, changes in (("omit", {k:v for k,v in request.items() if k != "companion"}),
+                            ("clash", dict(request, companion=dict(request["companion"], offset="151")))):
+        bad = folder/(reason+".json")
+        bad.write_text(json.dumps(changes), encoding="utf8")
+        invoke(reason, "outline", wide, "--routing", bad, "-o", folder/"invalid.json", expected=2)
+    require(not (folder/"invalid.json").exists(), "Rejected operation wrote a document")
+    moved = folder/"moved.json"
+    request["companion"]["offset"] = "188"
+    moved.write_text(json.dumps(request), encoding="utf8")
+    invoke("move B", "outline", wide, "--routing", moved, "-o", folder/"wrong.json")
+    invoke("wrong build", "build", folder/"wrong.json", "-o", folder/"wrong.zip")
+    invoke("wrong position", "check", folder/"wrong.zip", "--against", wide, expected=1)
+    invoke("match reopened", "check", folder/"reopened.zip", "--against", folder/"split.json")
+    for name in ("mount-edited", "bins-edited"):
+        invoke(name, "check", folder/(name+".zip"), "--against", folder/(name+".json"))
+    with zipfile.ZipFile(folder/"wide.zip") as archive:
+        entries = {name:archive.read(name) for name in archive.namelist()}
+    with zipfile.ZipFile(folder/"wrong.zip") as other:
+        substituted = other.read("model.stl")
+    for label in ("reference", "stl", "legacy", "omitted"):
+        proof = json.loads(entries["receipt.json"])
+        files = entries.copy()
+        if label == "reference":
+            proof["routing"]["companion"]["datum"]["id"] = proof["routing"]["channel"]["datum"]["id"]
+        elif label in ("legacy", "omitted"):
+            if label == "legacy":
+                proof["application"] = "Forge 0.2.0rc1 · F14 prototype"
+            proof.pop("shared_diameters")
+        else:
+            files["model.stl"] = substituted
+            proof["sha256"]["model.stl"] = sha256(substituted).hexdigest()
+        files["receipt.json"] = json.dumps(proof).encode()
+        fake = folder/("swapped-"+label+".zip")
+        with zipfile.ZipFile(fake, "x") as z:
+            for key, blob in files.items():
+                z.writestr(key, blob)
+        invoke("reject "+label, "check", fake, expected=2)
+    measured = run("pair independent geometry", sys.executable, "-I", "-S", "-B",
+                   ROOT/"tools/wall_readback.py", folder, "--paired")
+    require(measured.count(b"Paired STL") == 10 and b"Rejected equal-volume" in measured,
+            "Paired fixture geometry")
+    print(measured.decode("ascii"), flush=True)
+
+
 def exercise(out, cache, fetch):
     require(sys.platform in ("win32", "linux") and CURRENT != OLD, "Unsupported setup")
     out.mkdir(parents=True)
@@ -43,7 +114,7 @@ def exercise(out, cache, fetch):
         records.append({"stage": stage, "code": job.returncode, "expected": expected})
         (out / "steps.json").write_text(json.dumps(records, indent=2), encoding="utf8")
         print(stage, job.returncode, flush=True)
-        if job.returncode != expected and stage == "installed GUI feature":
+        if job.returncode != expected and (stage == "installed GUI feature" or stage.startswith("installed pair")):
             # Report only source line numbers, never paths, user input or raw stderr.
             import re
             lines = re.findall(rb'feature_acceptance[.]py", line ([0-9]{1,6}),', job.stderr)
@@ -237,6 +308,22 @@ def exercise(out, cache, fetch):
                    ROOT / "tools/wall_readback.py", side, "--vertical")
     require(b"Rejected shifted vertical slot" in measured and b"Rejected opposite datum" in measured, "Vertical control")
     print(measured.decode("ascii"))
+    paired = out/"paired"
+    require((example/"docs/Paired.md").is_file(), "Missing paired guide")
+    for name in ("tray-start.json", "tray-pair.json", "tray-pair.features.json",
+                 "mount-pair.features.json", "bin-pair.features.json"):
+        require((example/"examples"/name).read_bytes() == (ROOT/"examples"/name).read_bytes(), "Stale pair fixture")
+    for option, code, marker in (("--paired", 73, b"PASS pair checkpoint before exit"),
+                                 ("--resume-paired", 0, b"PASS pair tray, mounting plate and bins")):
+        result = run("installed pair "+option, python, "-I", "-B", "-X", "utf8",
+                     ROOT/"tools/feature_acceptance.py", "--installed", packages,
+                     "--pair-examples", example/"examples", option, "--out", paired, expected=code)
+        require(marker in result and ("Installed Forge "+CURRENT).encode() in result, "Paired GUI")
+        for line in result.splitlines():
+            if line.startswith((b"Pair platform", b"PASS pair")):
+                print(line.decode("ascii"), flush=True)
+    paired_cli(paired, example/"examples", cli, run)
+    pair_hash = sha256((paired/"split.json").read_bytes()).hexdigest()
     tilt = out / "inclined"
     for option, success in (("--inclined", b"PASS inclined edit"), ("--resume-inclined", b"PASS inclined replay")):
         result = run("installed "+option, python, "-I", "-B", "-X", "utf8",
@@ -548,6 +635,7 @@ def exercise(out, cache, fetch):
     run("remove baseline", *remove)
     require(not first[0].exists() and sha256(project.read_bytes()).hexdigest() == original
             and sha256(result.read_bytes()).hexdigest() == changed, "Rollback file integrity")
+    require(sha256((paired/"split.json").read_bytes()).hexdigest() == pair_hash, "Lost v16 history on rollback")
     print("PASS side-by-side switch and rollback", original, changed)
 
 

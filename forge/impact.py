@@ -1,7 +1,7 @@
 """Read-only impact of a pair of solved cable layouts. No history migration."""
 from fractions import Fraction
 
-from . import features, outline, ports, sketch_linear
+from . import features, outline, ports, routing, sketch_linear
 
 
 def weights(points, rules):
@@ -71,6 +71,7 @@ def snapshot(doc):
     graph = design.get("routing", {})
     for key, (x, y, z, a, b, depth) in spec.get("routing", {}).get("xyz_lwd_mm", {}).items():
         window = key == "cable_window"
+        role = "window" if window else "companion" if key == "companion" else "channel"
         shape = "window" if window else ops[key]["shape"]
         vertical = shape == "vertical_channel"
         size = dict(cx=x+a/2, cy=y+b/2, length=b if vertical else a, width=a if vertical else b,
@@ -83,11 +84,18 @@ def snapshot(doc):
             u, v = direction(ops[key]["slope"])
             size.update(length=length, width=width, radius=width/2, dx=(length-width)*u, dy=(length-width)*v)
         if vertical or shape == "inclined_channel":
-            link = graph["channel"]["datum"]
+            link = graph[role]["datum"]
             edge = "E"+str(1+outline.stop_index(points, link, profile["id"]))
             sign = "-" if link["end"][1] > link["start"][1] else "+"
             record(key, shape, size, dict(cx=edge+" "+sign+" offset", cy="center_y", length="length"),
                    edges=dict(cx={edge: "1"}), segment=[link["start"], link["end"]])
+            if "mirror" in graph[role]:
+                source = graph["channel"]["datum"]
+                first = "E"+str(1+outline.stop_index(points, source, profile["id"]))
+                rows[key]["drivers"] = dict(cx=edge+" "+sign+" A.offset", cy="A.center_y",
+                                            length="A.length", width="A.width", depth="A.depth",
+                                            angle="−A.angle", mirror=f"({first} + {edge})/2")
+                rows[key]["source_segment"] = [source["start"], source["end"]]
         else:
             refs = dict(cx=matrix["mid"], cy=matrix["Y"])
             if not window:
@@ -95,8 +103,10 @@ def snapshot(doc):
             record(key, shape, size, dict(cx="(L+R)/2", cy="Y - drop" if window else "Y + rise",
                                          length="length" if window else "R-L + 2×extension"), edges=refs,
                    rules=used("mid", "Y") if window else used("mid", "Y", "pitch"))
-        rows[key]["inputs"] = {k: v for k, v in graph["window" if window else "channel"].items()
+        rows[key]["inputs"] = {k: v for k, v in graph[role].items()
                                if k not in ("datum", "ends", "axis")}
+        if "mirror" in graph[role]:
+            rows[key]["inputs"].update({"A."+k: graph["channel"][k] for k in (*routing.SIDE, "slope")})
     return rows
 
 
@@ -113,7 +123,9 @@ def compare(before, after):
             state = "reference"
         else:
             state = "same"
-        rows.append(dict(id=key, state=state, before=left, after=right))
+        links = ("drivers", "edges", "rules", "segment", "source_segment")
+        changed = bool(left and right and any(left.get(k) != right.get(k) for k in links))
+        rows.append(dict(id=key, state=state, before=left, after=right, drivers_changed=changed))
     return dict(scope="ports-routing-pockets", rows=rows,
                 sketch=[d.get("sketch", {}).get("rules", []) for d in (before, after)],
                 rules=[d.get("ports", {}).get("rules", []) for d in (before, after)])

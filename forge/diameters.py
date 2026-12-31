@@ -35,12 +35,25 @@ def _bounds(spec, keys):
     body = next(iter(boxes))
     ref = spec["reference"]
     active = {tag for tag, owner in ref["owners"].items() if owner in keys}
+    from .inclined import Spine
+    channels = {}
+    for op in spec["plan"]["ops"]:
+        x, y = op["origin"][:2]
+        if op["shape"] == "inclined_channel":
+            a, b = op["size"][:2]
+            channels[op["id"]] = (Spine(x+a/2, y+b/2, a-b, op["slope"]), b/2)
+        elif op["shape"] in ("round_channel", "vertical_channel"):
+            a, b = op["size"][:2]
+            r = min(a, b)/2
+            channels[op["id"]] = (features.Region(x+r, y+r, a-2*r, b-2*r, 0), r)
     options = [(40.0, "Ø40")]
     for tag, bore in ref["bores"].items():
         if tag not in active:
             continue
         x, y, _ = bore["center"]
         host = bore["target"]
+        for other, (axis, radius) in channels.items():
+            options.append((2*(axis.distance(x, y)-radius-features.WEB), f"{tag} / {other}"))
         options.append((2*(boxes[host].margin(x, y)-features.WEB), f"{tag} / {host}"))
         if host == body:
             base = spec["plan"]["ops"][0]

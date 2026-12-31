@@ -7,7 +7,7 @@
       "type": "application",
       "bom-ref": "forge-cad",
       "name": "Forge",
-      "version": "0.2.0rc12",
+      "version": "0.2.0.dev16",
       "authors": [
         {
           "name": "TechABJ",

@@ -107,6 +107,16 @@ def style(window, dark):
     QLineEdit:focus {border-color:#D9743C; background:@paper;}
     QLineEdit[invalid="true"] {background:@badbg; border-color:@bad;}
     QLineEdit#prompt {border:none; border-radius:0; background:transparent; font-size:14px; padding:0;}
+    QDialog#cableRoutes QGroupBox, QDialog#cableRoutes QCheckBox {color:@ink;}
+    QDialog#cableRoutes QGroupBox:disabled, QDialog#cableRoutes QCheckBox:disabled,
+    QDialog#cableRoutes QLineEdit:disabled {color:@faint;}
+    QDialog#cableRoutes QTabBar::tab {color:@mid; background:@wash; padding:6px 9px;
+                                     border-bottom:2px solid @line;}
+    QDialog#cableRoutes QTabBar::tab:selected {color:@hot; background:@hotbg; border-color:@hot;}
+    QDialog#cableRoutes QTabWidget::pane {border:1px solid @line;}
+    QDialog#cableRoutes QComboBox {background:@field; color:@ink; padding:3px;}
+    QDialog#cableRoutes QComboBox QAbstractItemView {background:@paper; color:@ink;
+                                                     selection-background-color:@hotbg; selection-color:@hot;}
     QScrollArea {border:0;}
     QScrollBar:vertical {background:transparent; width:7px; margin:0;}
     QScrollBar::handle:vertical {background:@line; border-radius:3px; min-height:22px;}

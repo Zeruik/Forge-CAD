@@ -77,12 +77,12 @@ def slot_walls(edges, left, right, y, radius, floor, top):
             assert ((left, v, z), (right, v, z)) in edges, ("tangent", v, z)
 
 
-def inclined_wall(edges):
+def inclined_wall(edges, top=24, minimum=4):
     """Recover the two tangents from the floor boundary, independent of Forge."""
     # This fixture has only one blind cut with a floor above the storage pocket.
-    z = max(a[2] for a, b in edges if 4 < a[2] < 24)
-    rim = {(a, b) for a, b in edges if a[2] == b[2] == z and (a, (*a[:2], 24)) in edges
-           and (b, (*b[:2], 24)) in edges and ((*a[:2], 24), (*b[:2], 24)) in edges}
+    z = max(a[2] for a, b in edges if minimum < a[2] < top)
+    rim = {(a, b) for a, b in edges if a[2] == b[2] == z and (a, (*a[:2], top)) in edges
+           and (b, (*b[:2], top)) in edges and ((*a[:2], top), (*b[:2], top)) in edges}
     tangents = [(a, b) for a, b in rim if a[0] < b[0] and math.dist(a, b) > 10]
     assert len(tangents) == 2, "missing straight walls"
     def midpoint(a, b):
@@ -108,7 +108,7 @@ def inclined_wall(edges):
         for (a, p), (b, q) in zip(samples, samples[1:]):
             assert b-a < .31 and (p, q) in rim
     assert points == arcs and len(rim) == 2*len(points)
-    return (*midpoint(left, right)[:2], u, v, r, 24-z, span+2*r)
+    return (*midpoint(left, right)[:2], u, v, r, top-z, span+2*r)
 
 
 def inclined_slots(folder):
@@ -413,8 +413,77 @@ def organizer(folder):
         measure(folder, name, (150, 90, 20), circles, expected, 3.0)
 
 
+def paired_cases():
+    """Analytical drawings in mm. Never read design or receipt data for expected geometry."""
+    def tray(wide, split=False, shifted=False):
+        width = 232 if wide else 226
+        a = (198 if wide else 190, 117, -42, 5, 7, 64)
+        b = ((44 if shifted else 42), 114, 47, 4, 9, 56) if wide else (36, 117, 42, 5, 7, 64)
+        ports = [(width/2-35, 109, 10, 22), (width/2+35, 109, 8, 22)]
+        return (width, 162, 22), ports, [(10, 10, 6, 206, 54), (width/2-19, 75, 0, 38, 12)], (b, a), split
+
+    def mount(changed):
+        holes = [(x, y, 2.5, 12) for x in (12, 156) for y in (12, 98)]
+        holes.extend([(58, 34, 5, 12), (110, 34, 7, 12)])
+        b = (32, 70 if changed else 62, 27.5, 4, 7 if changed else 6, 44)
+        return (168, 110, 12), holes, [], (b, (136, 66, -58, 5, 4.5, 42)), False
+
+    def bins(x):
+        holes = [(76, 95, 6, 18), (118, 95, 6, 18), (50, 31, 3, 5)]
+        slots = ((x, 93, -62.5, 4.5, 11, 52), (194-x, 93, 62.5, 4.5, 11, 52))
+        return (194, 132, 18), holes, [(x, 8, 5, 84, 46) for x in (8, 102)], slots, False
+
+    return {"linked": tray(False), "detached": tray(False), "wide": tray(True),
+            "split": tray(True, True), "reopened": tray(True, True), "wrong": tray(True, shifted=True),
+            "mount-pair": mount(False), "mount-edited": mount(True),
+            "bin-pair": bins(29), "bins-edited": bins(32)}
+
+
+def pair_volume(bounds, holes, cuts, slots, split):
+    total = math.prod(bounds) - (4*10*bounds[2] if split else 0)
+    total -= sum(math.pi*r*r*d for x, y, r, d in holes)
+    total -= sum(a*b*(bounds[2]-z) for x, y, z, a, b in cuts)
+    total -= sum((math.pi*r*r+2*r*(length-2*r))*depth for x, y, angle, r, depth, length in slots)
+    return total
+
+
+def paired(folder, names=None):
+    cases = paired_cases()
+    found = {}
+    for name in names or cases:
+        bounds, holes, cuts, slots, split = cases[name]
+        volume = pair_volume(*cases[name])
+        edges = measure(folder, name, bounds, holes, volume, volume*.00008)
+        w, h, top = bounds
+        check_cuts(edges, cuts, top)
+        if split:
+            for a, b in (((w, 24), (w-4, 24)), ((w-4, 24), (w-4, 34)), ((w-4, 34), (w, 34))):
+                for z in (0, top):
+                    assert ((*a, z), (*b, z)) in edges
+        # Count handles independently of the design and the CAD worker.
+        euler = len({p for p, q in edges}) - len(edges)//2 + len(edges)//3
+        assert euler == 2-2*(len(holes)+sum(z == 0 for _, _, z, _, _ in cuts))
+        found[name] = []
+        for side, expected in enumerate(slots):
+            half = {(p, q) for p, q in edges if (p[0] > w/2) == (q[0] > w/2) == bool(side)}
+            x, y, u, v, r, d, length = inclined_wall(half, top, 0)
+            actual = x, y, math.degrees(math.atan2(v, u)), r, d, length
+            assert math.dist(actual, expected) < .0001, (name, actual, expected)
+            found[name].append(actual)
+        print("Paired STL", name, "Euler", euler, "expected mm3", round(volume, 6),
+              "B/A", [[round(x, 4) for x in row] for row in found[name]])
+    if "wrong" in found and "wide" in found:
+        assert pair_volume(*cases["wrong"]) == pair_volume(*cases["wide"])
+        assert math.dist(found["wide"][1], found["wrong"][1]) < .0001
+        assert abs(found["wrong"][0][0]-found["wide"][0][0]-2) < .0001
+        print("Rejected equal-volume 2 mm B displacement")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
+    if sys.argv[2:] == ["--paired"]:
+        paired(root)
+        sys.exit(0)
     if sys.argv[2:] == ["--inclined"]:
         inclined_slots(root)
         sys.exit(0)

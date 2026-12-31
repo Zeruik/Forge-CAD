@@ -87,7 +87,8 @@ def metadata(payload_hash=""):
     if len(entries) != 5:
         raise ValueError("Unexpected dependency graph")
     owner = SPEC["authors"][0]
-    release, _, candidate = VERSION.partition("rc")
+    # CLR needs four integers. Preserve the full development label in InformationalVersion.
+    release, _, candidate = VERSION.partition(".dev")[0].partition("rc")
     numeric = release + "." + (candidate or "0")
     lines = [
         "using System.Reflection;",
@@ -132,6 +133,8 @@ def build(csc):
                      "examples/nest.features.json", "examples/tray.features.json", "examples/holder.features.json",
                      "examples/organizer.features.json", "examples/alignment.features.json", "examples/saddle.features.json",
                      "examples/clearance.features.json", "examples/clearance.top.json", "examples/clearance.side.json", "examples/bench.features.json", "examples/jaws.features.json", "examples/transfer.features.json",
+                     "docs/Paired.md", "examples/tray-start.json", "examples/tray-pair.json",
+                     "examples/tray-pair.features.json", "examples/mount-pair.features.json", "examples/bin-pair.features.json",
                      "docs/Routing.md", "examples/desk.routing.json", "examples/cable-box.features.json", "examples/cable-box.round.json", "examples/cable-box.vertical.json", "examples/cable-box.inclined.json", "docs/Ports.md", "examples/desk.features.json", "examples/desk.ports.json", "docs/Sketch.md", "examples/symmetric-seat.features.json", "examples/symmetric-seat.rules.json", "examples/symmetric-seat.solved.json",
                      "examples/bracket.json", "examples/enclosure.json", "examples/fixture.json"):
             source = ROOT / file

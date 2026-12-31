@@ -65,7 +65,10 @@ class ImpactDialog(QDialog):
                 return old if old == new else old+"\n→ "+new
 
             feature = pair(lambda row: names[row["shape"]] if row else "—")
-            values = (feature+"\n"+entry["id"], states[entry["state"]] if parent.preview else "·",
+            state = states[entry["state"]]
+            if entry["state"] == "geometry" and entry["drivers_changed"]:
+                state += t(" + source", " + 来源")
+            values = (feature+"\n"+entry["id"], state if parent.preview else "·",
                       pair(describe), pair(drivers))
             for j, text in enumerate(values):
                 cell = QTableWidgetItem(text)

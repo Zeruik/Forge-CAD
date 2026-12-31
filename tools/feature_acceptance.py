@@ -15,6 +15,9 @@ parser.add_argument("--lang", choices=["zh", "en"], default="en")
 parser.add_argument("--interrupt", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--installed", type=Path)
 sessions = parser.add_mutually_exclusive_group()
+parser.add_argument("--pair-examples", type=Path)
+sessions.add_argument("--paired", action="store_true")
+sessions.add_argument("--resume-paired", action="store_true")
 sessions.add_argument("--inclined", action="store_true")
 sessions.add_argument("--resume-inclined", action="store_true")
 sessions.add_argument("--vertical", action="store_true")
@@ -39,6 +42,11 @@ sessions.add_argument("--tray", type=Path, help="Run just the seven-hole fixture
 parser.add_argument("--tray-action", choices=["save", "edit", "redo"], default="edit")
 parser.add_argument("--copy-set", type=Path, nargs=4, help="Four synthetic v8 through v11 full histories")
 args = parser.parse_args()
+paired_test = args.paired or args.resume_paired
+if paired_test:
+    if not args.pair_examples:
+        parser.error("Use --pair-examples with the synthetic sample directory")
+    args.pair_examples = args.pair_examples.resolve(strict=True)
 if args.copy_set:
     args.copy_set = [p.resolve(strict=True) for p in args.copy_set]
 base = args.installed.resolve() if args.installed else Path(__file__).resolve().parents[1]
@@ -48,8 +56,8 @@ if args.installed:
     assert Path(forge.__file__).resolve() == base / "forge/__init__.py"
     print("Installed Forge", forge.__version__, flush=True)
 out = args.out.resolve()
-if args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
-    out.mkdir(parents=True, exist_ok=args.resume_round or args.resume_vertical or args.resume_inclined)
+if paired_test or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
+    out.mkdir(parents=True, exist_ok=args.resume_paired or args.resume_round or args.resume_vertical or args.resume_inclined)
 elif args.tray:
     out.mkdir(parents=True)
     (out / "tray.json").write_bytes(args.tray.read_bytes())
@@ -65,7 +73,9 @@ os.chdir(out)
 for key in ("HOME", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "TMPDIR", "TMP", "TEMP",
             "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
     os.environ[key] = str(out)
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
+native_pair = (paired_test and sys.platform == "win32" and os.getenv("GITHUB_ACTIONS") == "true"
+               and os.getenv("GITHUB_REPOSITORY") == "Zeruik/Forge-CAD" and os.getenv("RUNNER_OS") == "Windows")
+os.environ["QT_QPA_PLATFORM"] = "windows" if native_pair else "offscreen"
 
 from PySide6.QtCore import QPoint, Qt, QTimer, QSettings
 from PySide6.QtTest import QTest
@@ -140,8 +150,16 @@ def preview(keep):
     QTest.qWait(80)
 
 
-def file_action(key, name):
-    if key not in ("load", "compare"):
+def checkpoint_bytes():
+    return tuple(p.read_bytes() if p.exists() else None
+                 for p in (editor.recovery.latest, editor.recovery.previous))
+
+
+def file_action(key, name, *, existing=False):
+    if key == "load":
+        source = (out / name).read_bytes()
+        stored = checkpoint_bytes()
+    if not existing and key not in ("load", "compare"):
         assert not (out / name).exists(), ("duplicate test output", key, name)
 
     def respond():
@@ -192,6 +210,8 @@ def file_action(key, name):
         QTimer.singleShot(220, drive)
     command(editor.tools[key])
     assert (out / name).is_file(), editor.notice.text()
+    if key == "load":
+        assert (out / name).read_bytes() == source and checkpoint_bytes() == stored
 
 
 def backup_session(paths):
@@ -254,8 +274,202 @@ def inspect_impact(name):
     assert before == (editor.timeline.pack(), state_file.read_bytes())
 
 
+def paired_session():
+    """Exercise the shipped feature editor, including the file dialog and a fresh process."""
+    from forge import impact
+    assert state_file.name.startswith("features.v16.")
+    if native_pair:
+        assert app.platformName() == "windows" and QTest.qWaitForWindowExposed(editor, 5000)
+    print("Pair platform", app.platformName(), "exposed", editor.windowHandle().isExposed(), flush=True)
+    src = args.pair_examples
+    original = (src/"tray-start.json").read_bytes()
+    prior = state_file.with_name("features.v15.0.2.0rc12.current.json")
+    old = out/"original.json"
+
+    def page(box, index):
+        bar = box.tabs.tabBar()
+        QTest.mouseClick(bar, Qt.LeftButton, Qt.NoModifier, bar.tabRect(index).center())
+        QTest.qWait(60)
+        assert box.tabs.currentIndex() == index
+
+    def modal(control, fn):
+        failures = []
+        def drive():
+            box = app.activeModalWidget()
+            try:
+                assert box and box is not editor
+                fn(box)
+            except BaseException as exc:
+                failures.append(exc)
+                if box and box is not editor:
+                    box.reject()
+        QTimer.singleShot(150, drive)
+        if control is not editor.impact_button:
+            editor.scroll.ensureWidgetVisible(control)
+        click(control)
+        if failures:
+            raise failures[0]
+        wait(lambda: not editor.pending)
+
+    def edit(action, keep=True):
+        select(0)
+        if action == "detach":
+            click(editor.views["top"])
+            view = editor.viewer
+            faces = editor.product.mesh["faces"]
+            for x, role in ((190, "tie_channel"), (36, "companion")):
+                pos = view._camera().project((x, 117, 15)).toPoint()
+                assert view.rect().contains(pos)
+                QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, pos)
+                assert editor.focus_slot == role, (role, editor.focus_slot)
+                assert {faces[i]["op"] for i in view._selection} == {role}
+        snapshot = checkpoint_bytes()
+        timeline = editor.timeline
+        control = editor.route_button
+
+        def drive(box):
+            if action == "grow":
+                type_into(box.table.cellWidget(1, 0), "E2 = 232")
+            elif action == "split":
+                for _ in range(2):
+                    QTest.keyClick(box.edge, Qt.Key_Down)
+                for name, value in (("offset", "24"), ("width", "10"), ("depth", "4")):
+                    type_into(box.fields[name], value)
+                QTest.keyClick(box.keep, Qt.Key_Down)
+                assert not box.apply.isEnabled() and "E2" in box.notice.text()
+                QTest.keyClick(box.keep, Qt.Key_Down)
+                assert all("E6" in box.rows.item(i).text() for i in range(2))
+            elif action == "bins":
+                type_into(box.fields["channel.offset"], "32")
+                page(box, 1)
+                assert not box.fields["companion.offset"].isEnabled()
+                assert box.fields["companion.offset"].text() == "32"
+            else:
+                if action == "detach":
+                    assert box.tabs.currentIndex() == 1
+                else:
+                    page(box, 1)
+                b = lambda name: box.fields["companion."+name]
+                if action == "pair":
+                    QTest.keyClick(box.mode, Qt.Key_Down)
+                    assert not box.apply.isEnabled()
+                    QTest.keyClick(box.second, Qt.Key_Down)
+                    assert not box.apply.isEnabled()
+                    a, z = box.canvas.lines[3]
+                    QTest.mouseClick(box.canvas, Qt.LeftButton, Qt.NoModifier, ((a+z)/2).toPoint())
+                    assert box.second.currentText().startswith("E4 ")
+                elif action == "detach":
+                    QTest.keyClick(box.mode, Qt.Key_Down)
+                    assert b("offset").text() == "36"
+                    QTest.keyClick(box.second, Qt.Key_Up)
+                    assert b("offset").text() == "190" and "source only" in box.notice.text()
+                    assert box.grab().save(str(out/"rebind.png"))
+                elif action == "deepen":
+                    type_into(b("offset"), "148")
+                    assert "port_left" in box.notice.text() and not box.apply.isEnabled()
+                    assert box.conflict.obstacle == "port_left" and box.candidate is None
+                    assert box.grab().save(str(out/"conflict.png"))
+                    type_into(b("offset"), "190")
+                    type_into(b("depth"), "22")
+                    assert "companion.depth" in box.notice.text() and not box.apply.isEnabled()
+                    for name, value in (("depth", "9"), ("length", "56"), ("width", "8"),
+                                        ("slope", "47"), ("center_y", "114")):
+                        type_into(b(name), value)
+                    page(box, 0)
+                    type_into(box.fields["channel.offset"], "34")
+                elif action == "mount":
+                    type_into(b("center_y"), "70")
+                    type_into(b("depth"), "7")
+                    pending = box.candidate["fingerprint"]
+                    QTest.keyClick(box.mode, Qt.Key_Up)
+                    QTest.keyClick(box.mode, Qt.Key_Up)
+                    assert "removed" in box.notice.text()
+                    QTest.keyClick(box.mode, Qt.Key_Down)
+                    QTest.keyClick(box.mode, Qt.Key_Down)
+                    assert b("center_y").text() == "70" and b("depth").text() == "7"
+                    assert box.candidate["fingerprint"] == pending
+            assert box.apply.isEnabled(), box.notice.text()
+            click(box.apply)
+
+        if action == "grow":
+            control = editor.dimension_button
+        elif action == "split":
+            control = editor.splice_button
+        modal(control, drive)
+        assert editor.preview and not editor.tools["zip"].isEnabled(), editor.notice.text()
+        assert editor.timeline == timeline and checkpoint_bytes() == snapshot
+        if action == "detach":
+            def inspect(box):
+                row, = [r for r in box.report["rows"] if r["id"] == "companion"]
+                assert row["state"] == "reference" and row["drivers_changed"]
+                assert row["after"]["drivers"]["cx"] == "E2 - offset"
+                click(box.close_button)
+            modal(editor.impact_button, inspect)
+        click(editor.commit if keep else editor.cancel)
+        if keep:
+            assert editor.timeline != timeline and state_file.read_bytes() == editor.timeline.pack()
+        else:
+            assert editor.timeline == timeline and checkpoint_bytes() == snapshot
+
+    if args.paired:
+        assert not prior.exists() and not state_file.exists()
+        prior.write_bytes(original)
+        old.write_bytes(original)
+        file_action("load", old.name)
+        assert not state_file.exists()
+        edit("pair", False)
+        edit("pair")
+        assert editor.timeline.pack() == (src/"tray-pair.features.json").read_bytes()
+        file_action("save", old.name, existing=True)
+        assert old.read_bytes() == original and "new file" in editor.notice.text()
+        file_action("save", "linked.json")
+        file_action("zip", "linked.zip")
+        command(editor.tools["undo"])
+        assert editor.timeline.current == History.unpack(original).current and "v16" in editor.history_hint.text()
+        file_action("save", "pending.json")
+        assert state_file.read_bytes() == (out/"pending.json").read_bytes()
+        assert prior.read_bytes() == original and not window.runner.busy
+        print("PASS pair checkpoint before exit", flush=True)
+        os._exit(73)
+
+    assert editor.timeline.pack() == (out/"pending.json").read_bytes()
+    command(editor.tools["redo"])
+    assert editor.timeline.pack() == (out/"linked.json").read_bytes()
+    file_action("save", "restored.json")
+    edit("detach")
+    file_action("save", "detached.json")
+    file_action("zip", "detached.zip")
+    file_action("compare", "linked.zip")
+    assert "different design" in editor.notice.text()
+    edit("deepen")
+    edit("grow")
+    assert impact.snapshot(editor.timeline.current)["companion"]["mm"]["cx"] == 42
+    file_action("save", "wide.json")
+    file_action("zip", "wide.zip")
+    edit("split")
+    file_action("zip", "split.zip")
+    command(editor.tools["undo"])
+    assert editor.timeline.current == History.unpack((out/"wide.json").read_bytes()).current
+    command(editor.tools["redo"])
+    file_action("save", "split.json")
+    file_action("load", "split.json")
+    file_action("zip", "reopened.zip")
+    assert (out/"split.zip").read_bytes() == (out/"reopened.zip").read_bytes()
+    for action, name in (("mount", "mount-pair"), ("bins", "bin-pair")):
+        sample = (src/(name+".features.json")).read_bytes()
+        (out/(name+".json")).write_bytes(sample)
+        file_action("load", name+".json")
+        file_action("zip", name+".zip")
+        edit(action)
+        file_action("save", action+"-edited.json")
+        file_action("zip", action+"-edited.zip")
+        assert (out/(name+".json")).read_bytes() == sample
+    assert old.read_bytes() == prior.read_bytes() == original
+    print("PASS pair tray, mounting plate and bins", flush=True)
+
+
 def round_session(resume):
-    assert state_file.name.startswith("features.v15.")
+    assert state_file.name.startswith("features.v16.")
 
     def edit(action, keep=True):
         select(0)
@@ -634,7 +848,7 @@ def routing_session():
     (out / "cable.json").write_bytes(original)
     file_action("load", "cable.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v15.")
+    assert state_file.name.startswith("features.v16.")
 
     def edit(action, keep=True):
         select(0)
@@ -750,7 +964,7 @@ def ports_session():
     (out / "desk.json").write_bytes(original)
     file_action("load", "desk.json")
     base = editor.timeline
-    assert state_file.name.startswith("features.v15.")
+    assert state_file.name.startswith("features.v16.")
     rules = json.loads((src / "desk.ports.json").read_bytes())["rules"]
 
     def edit(action, keep=True):
@@ -863,7 +1077,7 @@ def dimensions_session():
     rules = json.loads((src / "symmetric-seat.rules.json").read_bytes())["rules"]
     file_action("load", "profile.json")
     original = editor.timeline
-    assert state_file.name.startswith("features.v15.")
+    assert state_file.name.startswith("features.v16.")
 
     def edit(action):
         select(0)
@@ -1269,7 +1483,7 @@ def bench_session():
     original = (Path(__file__).resolve().parents[1] / "examples/bench.features.json").read_bytes()
     (out / "bench.json").write_bytes(original)
     file_action("load", "bench.json")
-    assert state_file.name.startswith("features.v15.")
+    assert state_file.name.startswith("features.v16.")
 
     def sketch(action):
         select(0)
@@ -1375,7 +1589,7 @@ def outline_session():
     (out / "clearance.json").write_bytes(original)
     file_action("load", "clearance.json")
     start = editor.timeline
-    before = state_file.read_bytes()
+    before = checkpoint_bytes()
 
     def sketch(row, add, invalid, valid, action):
         select(0)
@@ -1429,7 +1643,7 @@ def outline_session():
     for action in ("cancel", "discard", "keep"):
         sketch(2, True, "52", "5.4 cm", action)
         if action != "keep":
-            assert editor.timeline == start and state_file.read_bytes() == before
+            assert editor.timeline == start and checkpoint_bytes() == before
     file_action("save", "top.json")
     file_action("zip", "top.zip")
     first = editor.timeline
@@ -1463,7 +1677,7 @@ def taper_session():
     (out / "saddle.json").write_bytes(original)
     file_action("load", "saddle.json")
     start = editor.timeline
-    before = state_file.read_bytes()
+    before = checkpoint_bytes()
     click(editor.views["top"])
 
     def enter(names, values):
@@ -1479,10 +1693,10 @@ def taper_session():
     print("SETBACK", editor.notice.text(), flush=True)
     assert "cut3" in editor.notice.text() and "lower_y" in editor.notice.text()
     assert len(editor.viewer._rim_marks) == 1 and not editor.preview
-    assert editor.timeline == start and state_file.read_bytes() == before
+    assert editor.timeline == start and checkpoint_bytes() == before
     enter(f.TRIMS, [32, 24, 20, 30])
     preview(False)
-    assert editor.timeline == start and state_file.read_bytes() == before
+    assert editor.timeline == start and checkpoint_bytes() == before
     select(0)
     click(editor.taper_button)
     enter(f.TRIMS, ["3.2 cm", 24, 20, 30])
@@ -1535,7 +1749,7 @@ def link_session():
     file_action("load", "alignment.json")
     click(editor.views["top"])
     start = editor.timeline
-    checkpoint = state_file.read_bytes()
+    checkpoint = checkpoint_bytes()
 
     def link():
         select(3)
@@ -1547,7 +1761,7 @@ def link_session():
         assert box.currentData() == "cut1"
         editor.scroll.ensureWidgetVisible(editor.join_size)
         assert not editor.build.isEnabled() and not window.runner.busy
-        assert not editor.pending and editor.timeline == start and state_file.read_bytes() == checkpoint
+        assert not editor.pending and editor.timeline == start and checkpoint_bytes() == checkpoint
         assert "9 mm" in editor.group_hint.text() and "cut3" not in editor.group_hint.text()
         assert len(editor.viewer._rim_marks) == 4
         assert "9 mm" in editor.notice.text() and "cut3" in editor.notice.text(), editor.notice.text()
@@ -1559,7 +1773,7 @@ def link_session():
     assert not editor.build.isEnabled()
     type_into(editor.join_size, "9")
     preview(False)
-    assert editor.timeline == start and state_file.read_bytes() == checkpoint
+    assert editor.timeline == start and checkpoint_bytes() == checkpoint
     link()
     type_into(editor.join_size, "0.8 cm")
     preview(True)
@@ -1755,6 +1969,7 @@ def edge_session():
     original = dumps(doc)
     (out / "cradle.json").write_bytes(original)
     file_action("load", "cradle.json")
+    stored = checkpoint_bytes()
     before = editor.timeline
     assert before.current == doc
     file_action("zip", "wide.zip")
@@ -1779,7 +1994,7 @@ def edge_session():
             type_into(field, value)
         command(editor.build)
         print("EDGE", length, editor.notice.text(), flush=True)
-        assert editor.timeline == before == History.unpack(state_file.read_bytes())
+        assert editor.timeline == before and checkpoint_bytes() == stored
 
     resize("80", False)
     assert not editor.preview and "cut3__r1c1" in editor.notice.text()
@@ -1822,12 +2037,13 @@ def compare_session():
     original = dumps(doc)
     (out / "guide.json").write_bytes(original)
     file_action("load", "guide.json")
+    stored = checkpoint_bytes()
     first, product_a = editor.timeline, editor.product
     assert first.current == doc, editor.notice.text()
     file_action("zip", "guide-a.zip")
 
     def compare_with(name, expected):
-        checkpoint = state_file.read_bytes()
+        checkpoint = checkpoint_bytes()
         timeline, product = editor.timeline, editor.product
         file_action("compare", name)
         notice = editor.notice.text()
@@ -1837,7 +2053,7 @@ def compare_session():
         assert {faces[i]["op"] for i in editor.viewer._selection} == expected
         assert all(tag in notice for tag in expected)
         assert editor.timeline is timeline and editor.product is product
-        assert state_file.read_bytes() == checkpoint and not window.runner.busy
+        assert checkpoint_bytes() == checkpoint and not window.runner.busy
 
     select(5)
     type_into(editor.inputs["cut3_x"][0], "54")
@@ -1853,7 +2069,7 @@ def compare_session():
         assert editor.preview and not editor.tools["compare"].isEnabled(), editor.notice.text()
         click(editor.commit if keep else editor.cancel)
         if not keep:
-            assert editor.timeline == first == History.unpack(state_file.read_bytes())
+            assert editor.timeline == first and checkpoint_bytes() == stored
     file_action("zip", "guide-b.zip")
     compare_with("guide-a.zip", {"cut3"})
 
@@ -2025,8 +2241,10 @@ try:
     wait(lambda: not editor.pending)
     assert editor.product, editor.notice.text()
     state_file = editor.recovery.latest
-    if args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
-        if args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
+    if paired_test or args.tray or args.compare or args.edges or args.walls or args.diameters or args.link_test or args.taper or args.outline or args.bench or args.jaws or args.transfer or args.dimensions or args.ports or args.routing or args.cable or args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
+        if paired_test:
+            paired_session()
+        elif args.round or args.resume_round or args.vertical or args.resume_vertical or args.inclined or args.resume_inclined:
             round_session(args.resume_round or args.resume_vertical)
         elif args.cable:
             if args.copy_set:
@@ -2180,10 +2398,10 @@ try:
     preview(False)
     assert editor.timeline == resized
     original = (out / "case.json").read_bytes()
-    checkpoint = state_file.read_bytes()
+    checkpoint = checkpoint_bytes()
     file_action("rc2", "fixed.json")
     assert editor.timeline == resized and editor.saved != resized
-    assert state_file.read_bytes() == checkpoint and (out / "case.json").read_bytes() == original
+    assert checkpoint_bytes() == checkpoint and (out / "case.json").read_bytes() == original
     assert (out / "fixed.json").read_bytes() == resized.rc2_copy()
     file_action("save", "linked.json")
     command(editor.tools["plate"])

@@ -1,5 +1,7 @@
 # F19.4 · 文具托盘 / Tray Lab
 
+> Historical experiment / 早期实验记录 · The limits below describe this tool at that stage. For the current development editor and full JSON workflow, see [Paired channels](Paired.md). 下文仅描述当时的实验工具，当前开发版操作与完整历史请参阅[双槽编辑](Paired.md)。
+
 独立源码候选。仅接受本实验的固定 v15 单槽样例、相应 F19.3 副本或本工具工作副本。正式 Forge 与 RC12 不读写此工作格式。
 
 Source experiment only. Use the pinned v15 fixture, its F19.3 review copy or a Tray Lab snapshot. The regular editor and RC12 do not handle this format.

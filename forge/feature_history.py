@@ -20,7 +20,8 @@ V12 = "forge.feature-history/12"
 V13 = "forge.feature-history/13"
 V14 = "forge.feature-history/14"
 V15 = "forge.feature-history/15"
-VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15)
+V16 = "forge.feature-history/16"
+VERSIONS = (FORMAT, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16)
 DIMENSIONS = ("length", "width", "height", "inset", "floor", "depth", "x", "y",
               "diameter", "pitch_x", "pitch_y", *features.TRIMS)
 
@@ -31,31 +32,8 @@ def reject(en, zh):
 
 def history_format(rows):
     versions = [row.get("format") for row in rows if isinstance(row, dict)]
-    if features.V15 in versions:
-        return V15
-    if features.V14 in versions:
-        return V14
-    if features.V13 in versions:
-        return V13
-    if features.V12 in versions:
-        return V12
-    if features.V11 in versions:
-        return V11
-    if features.V10 in versions:
-        return V10
-    if features.V9 in versions:
-        return V9
-    if features.V8 in versions:
-        return V8
-    if features.V7 in versions:
-        return V7
-    if features.V6 in versions:
-        return V6
-    if features.V5 in versions:
-        return V5
-    if features.V4 in versions:
-        return V4
-    return V3 if features.V3 in versions else V2 if features.V2 in versions else FORMAT
+    return next((version for design, version in reversed(list(zip(features.VERSIONS, VERSIONS, strict=True)))
+                 if design in versions), FORMAT)
 
 
 def derived_case():
@@ -120,12 +98,12 @@ def edit(doc, values, *, resize=None):
             if len(owners) != 1:
                 raise features.Conflict("datum", key, side)
             owner = owners[0]
-            if result["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15):
+            if result["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15, features.V16):
                 result["format"] = features.V4
             result["fields"][key] = dict(layout=side, target=owner["target"], owner=owner["id"],
                                          offset=catalog.length_mm(distance, key))
         elif value in ("=center", "=symmetric"):
-            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15):
+            if value == "=center" and result["format"] not in (features.V4, features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15, features.V16):
                 result["format"] = features.V3
             result["fields"][key] = {"layout": value[1:]}
         else:
@@ -600,7 +578,7 @@ class History:
     def _snapshot(self, *, keep_pitch):
         """Freeze unsupported bindings only. Check the complete plan and topology."""
         spec = features.compile_design(self.current)
-        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15):
+        if self.current["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15, features.V16):
             reject("Older formats cannot represent this outline. Keep JSON and export STEP or STL.",
                    "旧格式无法表达此轮廓。请保留完整 JSON 并导出 STEP 或 STL。")
         snapshot = self.current
@@ -647,7 +625,7 @@ class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v15.{__version__}"
+        prefix = f"features.v16.{__version__}"
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
 

@@ -1,5 +1,7 @@
 # Read-only slot review · 只读槽位核对
 
+> Historical experiment / 早期实验记录 · The limits below describe this tool at that stage. For the current development editor and full JSON workflow, see [Paired channels](Paired.md). 下文仅描述当时的实验工具，当前开发版操作与完整历史请参阅[双槽编辑](Paired.md)。
+
 This candidate reads only the [synthetic v15 tray](SlotBridge.md) and its optional paired changes. Run at the candidate root. The installed editor has no two-slot command. Keep all v8–v15 originals separately. The original RC12 application cannot open v15. Never substitute geometry exports for history.
 
 此候选只接受[指定的 v15 合成托盘](SlotBridge.md)与其可选变更。请在候选根目录运行。正式安装版没有双槽入口。分别保留 v8–v15 原始完整 JSON。RC12 无法打开 v15。几何导出不能替代历史。

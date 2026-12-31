@@ -146,8 +146,8 @@ def apply(doc, rules):
             stop = result[name]
             i = outline.stop_index(points, stop, profile["id"])
             stop.update(start=new[i][:], end=new[i+1][:])
-    if result["format"] in (features.V13, features.V14, features.V15):
-        datum = result["routing"]["channel"]["datum"]
+    from .routing import datums
+    for _, datum in datums(result):
         i = outline.stop_index(points, datum, profile["id"])
         datum.update(start=new[i][:], end=new[i+1][:])
     profile.update(points=new, source="manual")

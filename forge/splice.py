@@ -119,11 +119,11 @@ def splice(doc, request):
         if j == (i if split else keep):
             link["id"] = "stop:"+uuid4().hex
         link.update(start=solved[k][:], end=solved[k+1][:])
-    if result["format"] in (features.V13, features.V14, features.V15):
-        datum = result["routing"]["channel"]["datum"]
+    from .routing import datums
+    for role, datum in datums(result):
         j = outline.stop_index(pts, datum, result["features"][0]["id"])
         if j not in mapping:
-            refuse("Channel edge would disappear. Reselect first.", "槽基准边将消失，请先重选。")
+            refuse(role+" · channel edge would disappear. Reselect first.", role+" · 槽基准边将消失，请先重选。")
         k = mapping[j]
         datum.update(start=solved[k][:], end=solved[k+1][:])
     result["features"][0].update(points=solved, source="manual")

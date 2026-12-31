@@ -1,5 +1,7 @@
 # Two pencil recesses · 双槽文具托盘
 
+> Historical experiment / 早期实验记录 · The limits below describe this tool at that stage. For the current development editor and full JSON workflow, see [Paired channels](Paired.md). 下文仅描述当时的实验工具，当前开发版操作与完整历史请参阅[双槽编辑](Paired.md)。
+
 **Development experiment only.** Run from the repository root in the existing desktop environment. The installed editor still supports one round recess. The experiment uses its own top view, synthetic snapshots and low-level OCCT operations. It has no Forge project importer, autosave, production receipt or unattended recovery.
 
 **仅开发原型。** 在已有桌面开发环境中从仓库根目录运行。正式编辑器仍限一条圆端槽。原型使用独立顶视图、合成快照和底层 OCCT 操作。未接入 Forge 工程导入、自动保存、正式收据或异常恢复。

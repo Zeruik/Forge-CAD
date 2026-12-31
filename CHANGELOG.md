@@ -1,5 +1,13 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0.dev16 · Unreleased / 未发行
+
+- Edit a second angled slot with its own directed reference or mirror the first between facing sides. Review link changes in the feature editor. / 双槽可独立定位或对相向竖边的中线镜像，在组合特征中检查驱动变化。
+- Keep v16 history and recovery separate. Recheck both slots, horizontal rims and closed mesh topology. / v16 历史和恢复独立，复核两条槽、水平边界环和网格闭合性。
+- Opening a copy no longer rotates feature recovery. / 仅打开副本不再轮换特征恢复档。
+- Locate rejected slot positions on the plan. Keep independent dimensions when switching modes. / 在图中定位冲突槽，切换模式时保留独立尺寸草稿。
+- Reject missing diameter information hidden behind an incompatible older receipt label. / 拒绝以不兼容旧版标记掩盖孔径信息缺失的收据。
+
 ## 0.2.0rc12 · Release candidate / 候选版
 
 - Inspect how moving a datum, splitting an edge or selecting the other wall affects cable cuts. / 预览基准移动、拆边和换边对开口的影响。

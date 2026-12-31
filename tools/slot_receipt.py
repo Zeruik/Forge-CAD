@@ -21,9 +21,9 @@ def verify_rims(plan, stl):
         if op["id"] not in (A, B):
             continue
         box = op["origin"] + op["size"][:2] + [op["size"][2]-1]
-        routing.verify_channel_stl(dict(design={"format": features.V15},
-                                        plan=dict(volume=plan["volume"], ops=[op]),
-                                        routing={"xyz_lwd_mm": {A: box}}), stl)
+        routing._verify_rims(dict(design={"format": features.V15},
+                                  plan=dict(volume=plan["volume"], ops=[op]),
+                                  routing={"xyz_lwd_mm": {op["id"]: box}}), stl, op["id"])
 
 
 def product(work):

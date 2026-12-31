@@ -65,6 +65,20 @@ class Spine:
             gap = min(gap, math.hypot(max(x-a, a-x-length, 0), max(y-b, b-y-width, 0)))
         return gap
 
+    def separation(self, other):
+        """Minimum distance between two closed finite spines, including crossings."""
+        def ends(line):
+            return line.point(-line.span/2), line.point(line.span/2)
+
+        def straddles(a, b):
+            (x, y), (u, v) = ends(a)
+            i, j = [(u-x)*(q-y)-(v-y)*(p-x) for p, q in ends(b)]
+            return min(i, j) < 0 < max(i, j)
+
+        if straddles(self, other) and straddles(other, self):
+            return 0.
+        return min(a.distance(*p) for a, b in ((self, other), (other, self)) for p in ends(b))
+
     def require_inside(self, loop, radius):
         inside, _ = outline.clearance(loop, self.x, self.y)
         gap, i = min((self.distance(min(x, a), min(y, b), abs(a-x), abs(b-y)), j)

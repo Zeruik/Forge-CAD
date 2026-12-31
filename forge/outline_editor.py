@@ -34,17 +34,30 @@ class Plan(QWidget):
             p.drawPolygon(QPolygonF(poly))
             p.setPen(QPen(QColor("#71949c"), 1.5))
             p.setBrush(QColor("#ffffff"))
-            if box.candidate:
-                for op in box.candidate["plan"]["ops"][1:]:
+            conflict = getattr(box, "conflict", None)
+            if box.candidate or conflict:
+                if conflict:
+                    operations, cuts, ports = conflict.diagram
+                else:
+                    operations = box.candidate["plan"]["ops"][1:]
+                    cuts = box.candidate.get("routing", {}).get("xyz_lwd_mm", {})
+                    ports = box.candidate.get("ports", {}).get("x_y_d_mm", {})
+                for op in operations:
+                    hit = conflict and op["id"] == conflict.obstacle
                     x, y = op["origin"][:2]
                     if op["shape"] in ("box", "round_channel", "vertical_channel", "inclined_channel"):
                         a, b = op["size"][:2]
                         p.save()
-                        if op["id"] in box.candidate.get("routing", {}).get("xyz_lwd_mm", {}):
-                            p.setBrush(QColor("#ffd58c" if op["id"] == "tie_channel" else "#ffffff"))
-                            p.setPen(QPen(QColor("#985200" if op["id"] == "tie_channel" else "#006c66"), 2))
-                        elif "ports" in box.candidate:
+                        if op["id"] in cuts:
+                            fill, line = {"tie_channel": ("#ffd58c", "#985200"),
+                                          "companion": ("#decdfa", "#5b3691")}.get(op["id"], ("#ffffff", "#006c66"))
+                            p.setBrush(QColor(fill))
+                            p.setPen(QPen(QColor(line), 2))
+                        elif ports:
                             p.setBrush(QColor("#a3cde6"))
+                        if hit:
+                            p.setBrush(QColor("#ffb7ac"))
+                            p.setPen(QPen(QColor("#9e261c"), 2))
                         rect = QRectF(project(x, y+b), project(x+a, y))
                         if op["shape"] in ("round_channel", "vertical_channel", "inclined_channel"):
                             if op["shape"] == "inclined_channel":
@@ -60,20 +73,39 @@ class Plan(QWidget):
                         else:
                             p.drawRect(rect)
                         p.restore()
+                        if ("companion" in cuts
+                                and op["id"] in ("tie_channel", "companion") and min(a, b)*scale > 16):
+                            p.save()
+                            p.setPen(QColor(line))
+                            p.drawText(rect, Qt.AlignCenter, "A" if op["id"] == "tie_channel" else "B")
+                            p.restore()
                     else:
                         radius = op["radius"]*scale
                         center = project(x, y)
-                        port = "ports" in box.candidate and op["id"] in box.candidate["ports"]["x_y_d_mm"]
-                        if port:
+                        port = op["id"] in ports
+                        if port or hit:
                             p.save()
-                            p.setBrush(QColor("#ffffff"))
-                            p.setPen(QPen(QColor("#006c66"), 2))
+                            p.setBrush(QColor("#ffb7ac" if hit else "#ffffff"))
+                            p.setPen(QPen(QColor("#9e261c" if hit else "#006c66"), 2))
                         p.drawEllipse(center, radius, radius)
-                        if port:
-                            if radius >= 10:
+                        if port or hit:
+                            if port and radius >= 10:
                                 p.drawText(QRectF(center.x()-10, center.y()-10, 20, 20),
                                            Qt.AlignCenter, "L" if op["id"] == "port_left" else "R")
                             p.restore()
+            if conflict:
+                import math
+                start, end, r = conflict.attempt
+                a, b = project(*start), project(*end)
+                radius = r*scale
+                p.save()
+                p.translate(a)
+                p.rotate(math.degrees(math.atan2(b.y()-a.y(), b.x()-a.x())))
+                p.setPen(QPen(QColor("#b02c1a"), 2.5, Qt.DashLine))
+                p.setBrush(QColor(210, 61, 36, 42))
+                p.drawRoundedRect(QRectF(-radius, -radius, math.dist(start, end)*scale+2*radius,
+                                         2*radius), radius, radius)
+                p.restore()
             self.lines = list(zip(poly, poly[1:]+poly[:1]))
             labels = []
             for i, (u, v) in enumerate(self.lines):
@@ -115,6 +147,9 @@ class Plan(QWidget):
 
         (gap, i), (second, _) = sorted((distance(pair), i) for i, pair in enumerate(self.lines))[:2]
         if gap <= 12:
+            if hasattr(self.dialog, "pick_side"):
+                self.dialog.pick_side(-1 if second-gap < 2 else i)
+                return
             if second-gap < 2:
                 self.dialog.edges.setCurrentRow(-1)
                 if isinstance(self.dialog, OutlineDialog):

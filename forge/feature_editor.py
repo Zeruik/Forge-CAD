@@ -25,12 +25,13 @@ FIELDS = {"lower_x": "右下水平退距", "lower_y": "右下垂直退距", "upp
 class Editor(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.t, self.runner = parent.t, parent.runner
+        self.t, self.runner, self.dark = parent.t, parent.runner, parent.dark
         self.setWindowTitle(self.t("Feature editor · Forge", "组合特征 · Forge"))
         self.setObjectName("featureEditor")
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.resize(1080, 680)
         self.setMinimumSize(930, 560)
+        self.focus_slot = None
         self.timeline = self.saved = self.product = self.pending = self.preview = None
         self.inputs = {}
         self.route_button = self.ports_button = self.splice_button = self.dimension_button = self.outline_button = self.taper_button = None
@@ -313,13 +314,17 @@ class Editor(QDialog):
                 elif action == "new" and "routing" in timeline.current:
                     self.notice.setText(self.t("Edit ports and cuts on the outline. Save full history as JSON.",
                                                "选择轮廓修改双圆和开口。请另存 JSON 完整历史。"))
-                self.checkpoint()
+                if action != "open":
+                    self.checkpoint()
             if self.damaged and action in ("initial", "recover"):
                 self.notice.setText(self.t("Damaged checkpoint. Review history before editing.",
                                            "恢复快照受损，请在修改前核对历史。"))
 
     def preview_note(self, candidate):
         previous = self.timeline.current
+        if features.V16 in (candidate["format"], previous["format"]):
+            return self.t("Paired slots · check Impact. Save full v16 JSON separately.",
+                          "双槽 · 请检查变更影响，单独保存完整 v16 历史。")
         if features.V15 in (candidate["format"], previous["format"]):
             return self.t("Angle · save v15 separately. Older editors cannot open it.",
                           "角度 · 请另存 v15 完整历史，旧版不能读取。")
@@ -463,7 +468,7 @@ class Editor(QDialog):
         self.timeline, self.product = timeline, product
         self.tools["rc2"].setText(self.t("RC3 copy", "RC3 副本") if timeline.current["format"] in (features.V3, features.V4)
                                   else self.t("RC2 copy", "RC2 副本"))
-        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15))
+        self.tools["rc2"].setVisible(timeline.current["format"] not in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15, features.V16))
         self.viewer.set_mesh(product.mesh, reset=refit)
         if refit and any(f["type"] == "pocket" for f in timeline.current["features"]):
             self.viewer.set_view("interior")
@@ -471,7 +476,10 @@ class Editor(QDialog):
         self.revision.setText(self.t("Features", "特征树") + f"   {timeline.cursor+1} / {len(timeline.revisions)}")
         version = history.decode(timeline.pack(), history.LIMIT)["format"].split("/")[-1]
         hint = self.t("Save full JSON. ZIP omits history.", "另存完整 JSON。ZIP 不含历史。")
-        if version == "15":
+        if version == "16":
+            hint = self.t("v15 cannot read paired history, even after undo. Keep the original JSON.",
+                          "撤销后仍含双槽历史，v15 无法读取。请保留原 JSON。")
+        elif version == "15":
             hint = self.t("Undo retains v15. Save separately from v14 and RC12.",
                           "撤销后仍为 v15。请与 v14 和 RC12 分开保存。")
         elif version == "14":
@@ -539,6 +547,7 @@ class Editor(QDialog):
     def pick(self, face):
         if face < 0 or not self.tree.isEnabled():
             return
+        self.focus_slot = None
         op = self.product.mesh["faces"][face].get("op")
         doc = self.timeline.current
         key = features.compile_design(doc)["reference"]["owners"].get(op)
@@ -546,6 +555,12 @@ class Editor(QDialog):
             if item["id"] == key:
                 self.tree.setCurrentRow(i)
                 self.highlight(doc, key)
+                if doc["format"] == features.V16 and op in ("tie_channel", "companion"):
+                    self.focus_slot = op
+                    self.viewer.select_ops({op})
+                    tag = "A" if op == "tie_channel" else "B"
+                    self.notice.setText(self.t("Channel "+tag+" selected · open routing to edit.",
+                                               "已选槽 "+tag+" · 打开理线编辑。"))
                 break
 
     def empty(self):
@@ -574,6 +589,7 @@ class Editor(QDialog):
         edit.textChanged.connect(self.sync)
 
     def select(self, index):
+        self.focus_slot = None
         if index < 0:
             return
         self.empty()
@@ -613,6 +629,9 @@ class Editor(QDialog):
                     active = doc.get("routing", {})
                     labels = [self.t("Window", "矩形窗") if "window" in active else self.t("Window off", "矩形窗已关"),
                               self.t("Channel", "盲槽") if "channel" in active else self.t("Channel off", "盲槽已关")]
+                    if "companion" in active:
+                        labels.append(self.t("B mirrored", "B 镜像") if "mirror" in active["companion"]
+                                      else self.t("B independent", "B 独立"))
                     self.form.addWidget(label("  ·  ".join(labels), "hint", wrap=True))
                 self.splice_button = button("splice", self.t("Split / merge a notch", "拆边开口 / 合边"),
                                             callback=self.edit_splice, role="line")
@@ -731,7 +750,7 @@ class Editor(QDialog):
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
                 "持续边距 · X 输入 =left 10 或 =right 10，Y 输入 =bottom 8 或 =top 8。右、上取末孔中心。"),
                 "hint", wrap=True))
-        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15) and item["type"] in ("hole", "array"):
+        if doc["format"] in (features.V5, features.V6, features.V7, features.V8, features.V9, features.V10, features.V11, features.V12, features.V13, features.V14, features.V15, features.V16) and item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t("Wall offsets use the bounding rectangle. Edges are checked separately.",
                                              "边距以外接矩形为基准，轮廓余量另行校验。"), "hint", wrap=True))
         elif item["type"] == "hole":
@@ -830,7 +849,10 @@ class Editor(QDialog):
 
     def edit_route(self):
         from .routing_editor import RoutingDialog
-        self.preview_sketch(RoutingDialog(self, self.timeline.current))
+        box = RoutingDialog(self, self.timeline.current)
+        if self.focus_slot == "companion" and self.timeline.current["format"] == features.V16:
+            box.tabs.setCurrentIndex(1)
+        self.preview_sketch(box)
 
     def edit_ports(self):
         from .sketch_editor import DimensionDialog
@@ -982,6 +1004,10 @@ class Editor(QDialog):
                                        "对照通过 · 当前设计、STEP 字节与 STL 表面一致。"))
             return
         checks, rims = report["checks"], report["changed_stl_rims"]
+        if not checks["active_design"] and checks["step_bytes"] and checks["stl_receipt"] and report["same_stl_surface"]:
+            self.notice.setText(self.t("Mismatch · same STEP and STL geometry, different design. Check sources in Impact.",
+                                       "不一致 · STEP 和 STL 几何相同，设计不同。请在变更影响中核对驱动来源。"))
+            return
         issues = []
         if not checks["active_design"]:
             issues.append(self.t("design", "设计"))

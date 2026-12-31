@@ -1,5 +1,7 @@
 # Read-only v15 source and two-slot overlay · 只读原档与双槽变更
 
+> Historical experiment / 早期实验记录 · The limits below describe this tool at that stage. For the current development editor and full JSON workflow, see [Paired channels](Paired.md). 下文仅描述当时的实验工具，当前开发版操作与完整历史请参阅[双槽编辑](Paired.md)。
+
 **Isolated experiment, based on 3cefb71.** The desktop editor still supports one round recess. No production history, recovery slot, package format or receipt has changed. The input is the synthetic 200 × 150 × 24 mm organizer with its pocket, two bores, window and right-hand −35.5° recess. The active design must equal this exact fixture. Different valid earlier histories are allowed. Changing even the source cursor requires the matching original bytes.
 
 **独立候选，基于 3cefb71。** 正式编辑器仍限一条圆端槽。工程格式、恢复槽、安装包及收据均未修改。仅接受指定合成托盘的完整 v15 历史，活动修订必须精确等于带收纳仓、双孔、矩形窗和右侧 −35.5° 槽的 200 × 150 × 24 mm 样例。可有不同的旧修订。每份变更仅配对创建时的原始字节，移动源游标也会失配。

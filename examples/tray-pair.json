@@ -1,0 +1,23 @@
+{
+  "channel": {
+    "axis": "inclined",
+    "center_y": "117",
+    "depth": "7",
+    "edge": "648a11266d25dd1cc628ee512f1b16fad85cfa0fa4e46d1ec29976489eb760d6:E2",
+    "ends": "round",
+    "length": "64",
+    "offset": "36",
+    "slope": "-42.0deg",
+    "width": "10"
+  },
+  "companion": {
+    "edge": "648a11266d25dd1cc628ee512f1b16fad85cfa0fa4e46d1ec29976489eb760d6:E4",
+    "mirror": "tie_channel"
+  },
+  "revision": "648a11266d25dd1cc628ee512f1b16fad85cfa0fa4e46d1ec29976489eb760d6",
+  "window": {
+    "drop": "28",
+    "length": "38",
+    "width": "12"
+  }
+}

@@ -75,7 +75,7 @@ class Inclined(unittest.TestCase):
         self.assertEqual(h.History.unpack(b.pack()).move(1).current, self.doc)
         with TemporaryDirectory() as root:
             store = h.Checkpoints(Path(root))
-            prior = store.latest.with_name(store.latest.name.replace("features.v15.", "features.v13."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v16.", "features.v13."))
             prior.write_bytes(a.pack())
             store.update(b)
             store.update(b.move(1))
@@ -117,8 +117,8 @@ class Inclined(unittest.TestCase):
         self.assertEqual(h.History.unpack(timeline.pack()).move(1).current, doc)
         with TemporaryDirectory() as root:
             store = h.Checkpoints(Path(root))
-            self.assertTrue(store.latest.name.startswith("features.v15."))
-            prior = store.latest.with_name(store.latest.name.replace("features.v15.", "features.v14."))
+            self.assertTrue(store.latest.name.startswith("features.v16."))
+            prior = store.latest.with_name(store.latest.name.replace("features.v16.", "features.v14."))
             original = h.History.first(self.doc).pack()
             prior.write_bytes(original)
             store.update(timeline)

@@ -86,7 +86,7 @@ def _validate(plan):
         if op.get("shape") == "box":
             _require(_vector(op.get("size"), lower=0.001), "Invalid box dimensions.")
         elif op.get("shape") in ("round_channel", "vertical_channel", "inclined_channel"):
-            _require(key == "tie_channel" and action == "cut" and _vector(op.get("size"), lower=1)
+            _require(key in ("tie_channel", "companion") and action == "cut" and _vector(op.get("size"), lower=1)
                      and (op["size"][0]-op["size"][1]) * (-1 if op["shape"] == "vertical_channel" else 1) >= 1
                      and op["origin"][2] >= 1-1e-9
                      and abs(op["origin"][2]+op["size"][2]-plan["bounds"][5]-1) < 1e-8
@@ -115,6 +115,10 @@ def _validate(plan):
                      "Invalid cylinder dimensions or axis.")
         else:
             raise KernelError("Unsupported solid primitive.")
+    if any(op["id"] == "companion" and op["shape"].endswith("_channel") for op in ops):
+        from .inclined import is_angle
+        _require(sum(op["shape"] == "inclined_channel" and is_angle(op.get("slope"))
+                     for op in ops) == 2, "Paired channels require two signed angles.")
 
 
 def _explore(shape, kind):
@@ -301,48 +305,33 @@ def _along(point, direction, distance):
 
 
 def _check_channel(faces, plan, solid, *, native):
-    ends = [face for face in faces if face["type"] == "slot_end"]
-    tools = [op for op in plan["ops"] if op["shape"] in ("round_channel", "vertical_channel", "inclined_channel")]
-    _require(len(ends) == 2*len(tools), "Unexpected or missing half-cylinder.")
+    from .round_slots import SHAPES, assign, local_box, world
+    tools = [op for op in plan["ops"] if op["shape"] in SHAPES]
+    try:
+        assign(tools, faces, native=native)
+    except ValueError as exc:
+        raise KernelError(str(exc)) from exc
     if not tools:
         return
-    tool, = tools
-    x, y, z = tool["origin"]
-    length, width, height = tool["size"]
-    vertical = tool["shape"] == "vertical_channel"
-    if vertical:
-        x, y, length, width = y, x, width, length
-
-    def world(a, b, c):
-        if tool["shape"] == "inclined_channel":
-            from .inclined import rotate
-            return rotate(tool, a, b, c)
-        return (b, a, c) if vertical else (a, b, c)
-
-    r, depth = width/2, height-1
-    y += r
-    mid = z+depth/2
     classifier = BRepClass3d_SolidClassifier(solid)
 
-    def sample(u, v, w, state):
-        classifier.Perform(gp_Pnt(*world(u, v, w)), 1e-7)
+    def sample(tool, u, v, w, state):
+        classifier.Perform(gp_Pnt(*world(tool, u, v, w)), 1e-7)
         _require(classifier.State() == state, "Round channel wall or floor differs.")
 
-    for sign, face in zip((-1, 1), sorted(ends, key=lambda f: f["center"][int(vertical)])):
-        tip = x if sign < 0 else x+length
-        center = tip-sign*r
-        _require((not native or face.get("op") == tool["id"]) and face["inward"]
-                 and abs(face["axis"][2]) >= 1-1e-9
-                 and abs(face["radius"]-r) < _BOUND_TOL and abs(face["depth"]-depth) < _BOUND_TOL
-                 and math.dist(face["center"], world(center, y, mid)) < _BOUND_TOL
-                 and math.dist(face["tip"], world(tip, y, mid)) < _BOUND_TOL,
-                 "Round channel end differs from its design.")
-        sample(tip-sign*.02, y, mid, TopAbs_OUT)
-        sample(tip+sign*.02, y, mid, TopAbs_IN)
-        sample(center, y, z-.02, TopAbs_IN)
-        sample(center, y, z+.02, TopAbs_OUT)
-        sample(x+length/2, y+sign*(r-.02), mid, TopAbs_OUT)
-        sample(x+length/2, y+sign*(r+.02), mid, TopAbs_IN)
+    for tool in tools:
+        x, y, z, length, width, depth = local_box(tool)
+        r, mid = width/2, z+depth/2
+        y += r
+        for sign in (-1, 1):
+            tip = x if sign < 0 else x+length
+            center = tip-sign*r
+            sample(tool, tip-sign*.02, y, mid, TopAbs_OUT)
+            sample(tool, tip+sign*.02, y, mid, TopAbs_IN)
+            sample(tool, center, y, z-.02, TopAbs_IN)
+            sample(tool, center, y, z+.02, TopAbs_OUT)
+            sample(tool, x+length/2, y+sign*(r-.02), mid, TopAbs_OUT)
+            sample(tool, x+length/2, y+sign*(r+.02), mid, TopAbs_IN)
 
 
 def _check_features(faces, plan):
