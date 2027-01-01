@@ -64,14 +64,14 @@ offscreen interaction and recovery. Use a fresh directory. 使用全新目录运
 
 ### Side-by-side recovery · 并行版本恢复
 
-The development GUI uses a dedicated `project-v2` subdirectory for local sessions
+The development GUI uses a shared compatible `project-v2-f1912-s1` subdirectory for local sessions
 and the job ledger, including portable mode. To migrate, open a copy of a trusted v1
 project and save to a new name. Keep the original v1 file for use with 0.1.0.
-Opening a v2 project in 0.1.0 is unsupported. Each version clears its own sessions.
+Opening a v2 project in 0.1.0 is unsupported. [Version copies](Switching.md) reads older ordinary records on request. RC12 and dev16 share one old folder.
 
-开发版 GUI 将恢复文件及任务日志放在单独的 `project-v2` 子目录，便携模式同样隔离。
+开发版 GUI 将恢复文件及任务日志放在兼容构建共用的 `project-v2-f1912-s1` 子目录，便携模式同样隔离。
 迁移时打开可信 v1 工程的副本，另存为新文件，原文件留给 0.1.0。旧版不支持 v2 工程。
-各版本分别清理自己的恢复记录。
+RC12 和 dev16 共用旧的普通工程目录，请先[换版另存](Switching.md)。
 
 ```sh
 python -I -B tools/graph_migration.py --out out/migration

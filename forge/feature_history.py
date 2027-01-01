@@ -1,6 +1,6 @@
 """Transactions for the feature editor. History contains data, never meshes."""
-from dataclasses import dataclass
-from . import catalog, features, graph, __version__
+from dataclasses import dataclass, field
+from . import catalog, features, graph, FEATURE_PREFIX
 from .projects import atomic_write, decode, encode, read_limited, sha
 
 LIMIT = 320 * 1024
@@ -53,15 +53,15 @@ def derived_case():
     return features.compile_design(doc)["design"]
 
 
-def indirect_inputs(doc, item=None):
-    """Find live formula ancestors with no direct dimension left in the tree."""
+def _ancestors(doc, item):
+    """Walk named drivers reachable from the selected dimensions."""
     if "driver" not in doc:
-        return []
+        return set(), {}
     bound = {k: v["driver"] for k, v in doc["fields"].items() if "driver" in v}
     pending = (list(bound.values()) if item is None else
                [bound[item[k]] for k in DIMENSIONS if item.get(k) in bound])
     if not pending:
-        return []
+        return set(), bound
     dependencies = graph.dependencies(doc["driver"])
     seen = set()
     while pending:
@@ -69,7 +69,47 @@ def indirect_inputs(doc, item=None):
         if name not in seen:
             seen.add(name)
             pending.extend(dependencies[name])
+    return seen, bound
+
+
+def indirect_inputs(doc, item=None):
+    """Find live formula ancestors with no direct dimension left in the tree."""
+    seen, bound = _ancestors(doc, item)
     return sorted(seen.difference(bound.values()))
+
+
+def linked_inputs(doc, item):
+    """One existing field key per independent upstream driver outside this bore."""
+    if item["type"] not in ("hole", "array") or "driver" not in doc:
+        return {}
+    seen, bound = _ancestors(doc, item)
+    local = {bound[item[p]] for p in DIMENSIONS if item.get(p) in bound}
+    roots = seen.difference(local, doc["driver"]["relations"])
+    result = {}
+    for key, name in sorted(bound.items()):
+        if name in roots:
+            result.setdefault(name, key)
+    return result
+
+
+class DriverLimit(catalog.DesignError):
+    """Locate a derived catalogue check in the unchanged input graph."""
+    def __init__(self, error, doc):
+        driver, field = doc["driver"], error.field
+        refs = graph.dependencies(driver)
+        affected = {field}
+        while more := {k for k, deps in refs.items() if k not in affected and affected.intersection(deps)}:
+            affected.update(more)
+        users = {k: v["driver"] for k, v in sorted(doc["fields"].items()) if v.get("driver") in affected}
+        self.context = dict(kind=driver["kind"], parameter=field, direct_inputs=refs[field],
+                            bound_fields=users)
+        label = driver["kind"] + "." + field
+        if refs[field]:
+            label += " ← " + ", ".join(refs[field])
+        linked = ", ".join(list(users)[:3]) + (" …" if len(users) > 3 else "")
+        en = f"Driver {label}" + (f" · feeds {linked}" if users else "")
+        zh = f"驱动 {label}" + (f" · 关联字段 {linked}" if users else "")
+        super().__init__(en + " · " + error.en, zh + " · " + error.zh, field)
 
 
 def edit(doc, values, *, resize=None):
@@ -109,7 +149,16 @@ def edit(doc, values, *, resize=None):
         else:
             result["fields"][key] = {"mm": catalog.length_mm(value, key), "source": "manual"}
     if changes:
-        result["driver"] = graph.edit(result["driver"], changes)
+        driver = result["driver"]
+        try:
+            result["driver"] = graph.edit(driver, changes)
+        except catalog.DesignError as error:
+            # A failed rebind may describe a different graph. Never cite the old links for it.
+            if (error.field in driver["relations"] and not changes.keys() & driver["relations"].keys()
+                    and all(v is not None and not (isinstance(v, str) and v.startswith("="))
+                            for v in changes.values())):
+                raise DriverLimit(error, result) from error
+            raise
     if resize is not None:
         index, columns, rows, pitches = resize
         items = result["features"]
@@ -543,10 +592,111 @@ def prune(result):
         result.pop("driver", None)
 
 
+RC12_FORMATS = frozenset(f"forge.features/{v}" for v in range(1, 14))
+
+
+def _rc12_issue(row):
+    """The RC12 reader knows only these schemas, including on inactive revisions."""
+    version = row["format"]
+    if version == features.V16:
+        if "mirror" in row["routing"]["companion"]:
+            return "v16 mirrored channels", "v16 镜像双槽"
+        return "v16 independent channels", "v16 独立双槽"
+    if version == features.V15:
+        return "v15 angle constraint", "v15 角度约束"
+    if version == features.V14:
+        return "v14 fixed slope", "v14 固定斜率"
+    if version not in RC12_FORMATS:
+        return "unsupported feature format", "不支持的特征格式"
+    if version == features.V13:
+        channel = row["routing"]["channel"]
+        datum = channel["datum"]
+        low, high = sorted((datum["start"][1], datum["end"][1]))
+        length = catalog.length_mm(channel["length"])
+        bottom = catalog.length_mm(channel["center_y"]) - length/2
+        # Preserve RC12's evaluation order. At the tolerance boundary,
+        # (center - length/2) + length can differ from center + length/2.
+        if not (low+1 <= bottom+1e-9 and bottom+length <= high-1+1e-9):
+            return "v13 slot tip at RC12's edge limit", "v13 槽端触及 RC12 边距判定极限"
+
+
+def _version(value):
+    """Show just a bounded version number. Never echo arbitrary input labels."""
+    import re
+    if type(value) is int and 0 <= value < 100000:
+        return f"v{value}"
+    if type(value) is str and re.fullmatch(r"forge[.][a-z-]{1,24}/[0-9]{1,5}", value):
+        return "v"+value.split("/")[-1]
+    return "?"
+
+
+def _check_formats(row):
+    """The reader and recovery writer must recognize the same nested formats."""
+    from . import ports, routing, sketch_linear
+    version = row.get("format") if isinstance(row, dict) else None
+    if version not in features.VERSIONS:
+        reject(f"Unsupported feature version {_version(version)}. Keep the original JSON.",
+               f"不支持特征版本 {_version(version)}。请保留原始 JSON。")
+    for key, expected in (("routing", routing.FORMATS.get(version)),
+                          ("ports", ports.FORMAT), ("sketch", sketch_linear.FORMAT)):
+        if key not in row:
+            continue
+        part = row[key]
+        actual = part.get("format") if isinstance(part, dict) else None
+        if expected is None or actual != expected:
+            need = expected or "—"
+            reject(f"Unsupported {key} {_version(actual)} for {_version(version)} (expected {need}).",
+                   f"特征 {_version(version)} 不支持 {key} {_version(actual)}（要求 {need}）。")
+    if "driver" in row:
+        part = row["driver"]
+        schema = part.get("schema") if isinstance(part, dict) else None
+        if type(schema) is not int or schema not in (1, 2):
+            reject(f"Unsupported driver {_version(schema)}. Expected v1 or v2.",
+                   f"不支持参数图 {_version(schema)}。需要 v1 或 v2。")
+
+
+def position(i, cursor):
+    return "undo" if i < cursor else "redo" if i > cursor else "active"
+
+
+def _revision(row, i, count, cursor):
+    try:
+        _check_formats(row)
+        return features.dumps(row)
+    except catalog.DesignError as exc:
+        state = position(i, cursor)
+        label = {"undo": "撤销", "active": "当前", "redo": "重做"}[state]
+        raise catalog.DesignError(f"Revision {i+1}/{count} ({state}) · {exc.en}",
+                                  f"修订 {i+1}/{count}（{label}）· {exc.zh}", exc.field) from exc
+
+
+def write_checked_copy(path, data):
+    """Publish an already checked history exclusively. Never rotate a recovery slot."""
+    from .projects import Recovery, _sync_directory
+    if path is None or path.suffix.lower() != ".json":
+        reject("Choose a new JSON path.", "请另选新的 JSON 路径。")
+    name = path.name.casefold()
+    if (name in ("features.current.json", "features.previous.json") or
+            name.startswith("features.v") and name.endswith((".current.json", ".previous.json", ".pending.json"))):
+        reject("Choose a name outside recovery storage.", "请另选恢复记录以外的文件名。")
+    atomic_write(path, data)
+    try:
+        _sync_directory(path.parent)
+        Recovery._require_bytes(path, data)
+    except OSError as exc:
+        raise catalog.DesignError("Copy unconfirmed. Keep the original and check the new file.",
+                                  "副本未能确认，请保留原件并检查新文件。") from exc
+
+
+write_rc12 = write_checked_copy  # Existing RC12 API. Both writers use a fresh path and byte readback.
+
+
 @dataclass(frozen=True)
 class History:
     revisions: tuple[bytes, ...]
     cursor: int
+    # Transient guard only. Normal save/reopen is the explicit review boundary.
+    _normalized: bool = field(default=False, compare=False, repr=False)
 
     @classmethod
     def first(cls, doc):
@@ -560,14 +710,37 @@ class History:
         index = self.cursor + offset
         if not 0 <= index < len(self.revisions):
             raise IndexError(index)
-        return History(self.revisions, index)
+        return History(self.revisions, index, self._normalized)
 
     def change(self, doc):
         data = features.dumps(doc)
         if data == self.revisions[self.cursor]:
             return self
         revisions = (self.revisions[:self.cursor+1] + (data,))[-COUNT:]
-        return History(revisions, len(revisions)-1)
+        return History(revisions, len(revisions)-1, self._normalized)
+
+    def checked(self):
+        data = self.pack()
+        if History.unpack(data) != self:
+            reject("History validation failed.", "历史校验失败。")
+        return data
+
+    def rc12_copy(self):
+        """Copy the entire native history without rewriting any feature or dropping redo."""
+        data = self.checked()
+        if self._normalized:
+            reject("Opening normalized a revision. Save full JSON separately, review and reopen it first.",
+                   "打开时修订已规范化。请先另存完整 JSON，核对后重新打开。")
+        for i, raw in enumerate(self.revisions):
+            issue = _rc12_issue(decode(raw))
+            if issue:
+                en, zh = issue
+                state = position(i, self.cursor)
+                label = {"undo": "撤销", "redo": "重做", "active": "当前"}[state]
+                pos = f"{i+1}/{len(self.revisions)}"
+                reject(f"RC12 (v1–13) cannot read revision {pos} ({state}) · {en}. Keep the full JSON.",
+                       f"RC12（v1–13）无法读取修订 {pos}（{label}）· {zh}。请保留完整 JSON。")
+        return data
 
     def rc2_copy(self):
         return self._snapshot(keep_pitch=False)
@@ -602,13 +775,19 @@ class History:
         return encode({**data, "sha256": sha(encode(data))})
 
     @classmethod
-    def unpack(cls, data):
+    def unpack(cls, data, *, require_history=False):
         obj = decode(data, LIMIT)
         if isinstance(obj.get("format"), str) and obj["format"].startswith("forge.features/"):
-            return cls.first(features.loads(data))
+            if require_history:
+                reject("Single design, not a recovery history.", "单份设计缺少恢复历史。")
+            if len(data) > features.DESIGN_LIMIT:
+                reject("Feature document exceeds its limit.", "特征文档超出大小限制。")
+            raw = _revision(obj, 0, 1, 0)
+            return cls((raw,), 0, encode(obj) != raw)
         if obj.get("format") not in VERSIONS:
-            reject("Unsupported history version. Export a copy from its original editor.",
-                   "不支持该历史版本，请使用原编辑器导出兼容副本。")
+            version = _version(obj.get("format"))
+            reject(f"Unsupported history version {version}. Keep JSON and use the originating editor.",
+                   f"不支持历史版本 {version}。请保留完整 JSON 并使用原编辑器。")
         digest = obj.pop("sha256", None)
         rows, index = obj.get("revisions"), obj.get("cursor")
         if (obj.keys() != {"format", "cursor", "revisions"}
@@ -616,20 +795,30 @@ class History:
                 or type(index) is not int or not 0 <= index < len(rows)
                 or sha(encode(obj)) != digest):
             reject("Invalid feature history or checksum.", "特征历史或校验值无效。")
+        revisions = tuple(_revision(row, i, len(rows), index) for i, row in enumerate(rows))
         if obj["format"] != history_format(rows):
             reject("History and revision versions disagree.", "历史与修订版本不符。")
-        return cls(tuple(features.dumps(row) for row in rows), index)
+        return cls(revisions, index, any(encode(row) != raw for row, raw in zip(rows, revisions)))
 
 
 class Checkpoints:
     """Only called with the workbench session lock. Never persist a preview."""
 
     def __init__(self, root):
-        prefix = f"features.v16.{__version__}"
+        prefix = FEATURE_PREFIX
         self.latest = root / f"{prefix}.current.json"
         self.previous = root / f"{prefix}.previous.json"
+        self.pending = root / f"{prefix}.pending.json"
+
+    def _blocked(self):
+        try:
+            self.pending.lstat()
+        except FileNotFoundError:
+            return False
+        return True
 
     def read(self):
+        self.read_reason = None
         damaged = False
         for path in (self.latest, self.previous):
             try:
@@ -637,40 +826,144 @@ class Checkpoints:
                     raise ValueError()
                 if not path.exists():
                     continue
-                return History.unpack(read_limited(path, LIMIT)), damaged
-            except (OSError, ValueError):
+                return History.unpack(read_limited(path, LIMIT), require_history=True), damaged
+            except (OSError, ValueError) as exc:
+                if not damaged and isinstance(exc, catalog.DesignError):
+                    self.read_reason = (exc.en, exc.zh)
                 damaged = True
         return None, damaged
 
-    def update(self, current):
-        # A newer installation may own either slot. Never rotate over it.
+    def check_formats(self, *, allow_fragments=False):
+        """Preflight both generations. Return the verified current wire image for rotation."""
+        if self._blocked():
+            reject("Interrupted rotation. Close editors and save the pending JSON via gui --feature-copies.",
+                   "轮换中断。请关闭编辑器，用 gui --feature-copies 另存待处理 JSON。")
+        latest = None
+        older = None
         for path in (self.latest, self.previous):
             if path.is_symlink():
                 raise ValueError("Unsafe checkpoint")
-            if path.exists():
+            if not path.exists():
+                continue
+            try:
                 raw = read_limited(path, LIMIT)
-                try:
-                    obj = decode(raw, LIMIT)
-                except ValueError:
-                    continue  # Existing damaged-slot fallback policy.
-                if obj.get("format") not in VERSIONS:
-                    reject("Unrecognized checkpoint. Save to a new file.",
-                           "无法识别恢复版本，请另存新文件。")
-                rows = obj.get("revisions")
-                if isinstance(rows, list) and any(isinstance(row, dict)
-                        and row.get("format") not in features.VERSIONS for row in rows):
-                    reject("Unsupported checkpoint revision. Save to a new file.",
-                           "不支持该恢复修订版本，请另存新文件。")
-        data = current.pack()
-        if History.unpack(data) != current:
-            reject("History validation failed.", "历史校验失败。")
-        previous, damaged = self.read()
-        if not damaged and previous is not None:
-            if previous == current:
+                if allow_fragments:
+                    # Retain the low-level repair contract for legacy callers only.
+                    try:
+                        decode(raw, LIMIT)
+                    except ValueError:
+                        continue
+                # Check the digest and every formula, including revisions in redo.
+                timeline = History.unpack(raw, require_history=True)
+                if timeline._normalized:
+                    reject("Conversion required. Save a separate JSON first.",
+                           "需要转换。请先另存完整 JSON。")
+            except catalog.DesignError as exc:
+                en, zh = ("Current", "当前档") if path == self.latest else ("Previous", "上一代")
+                raise catalog.DesignError(f"{en} · {exc.en}", f"{zh} · {exc.zh}", exc.field) from exc
+            if path == self.latest:
+                latest = timeline, raw
+            else:
+                older = raw
+        return latest, older
+
+    def review_interruption(self):
+        """Read the three records as a single immutable review, under the session lock."""
+        from .projects import Recovery
+        rows = []
+        for path in (self.latest, self.previous, self.pending):
+            if path.is_symlink():
+                raise ValueError("Linked record")
+            raw = read_limited(path, LIMIT)
+            Recovery._require_bytes(path, raw)
+            if History.unpack(raw, require_history=True)._normalized:
+                raise ValueError("Conversion required")
+            rows.append(raw)
+        return tuple(rows)
+
+    def resume(self, profiles, backup, reviewed, owns_lock, confirm):
+        """Only the final unlink commits. No rotation, writes to backups or implicit saves."""
+        from .projects import Recovery
+        import stat
+
+        def verify():
+            if not owns_lock() or profiles.current != self.pending.parent:
+                raise ValueError("Session changed")
+            profiles.check_current()
+            if self.review_interruption() != reviewed:
+                raise ValueError("Recovery changed")
+            if backup.suffix.lower() != ".json" or profiles.reserved(backup):
+                raise ValueError("Choose an independent JSON")
+            info = backup.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Linked backup")
+            Recovery._require_bytes(backup, reviewed[2])
+
+        verify()
+        if not confirm(sha(reviewed[2])):
+            return False
+        verify()
+        self.pending.unlink()
+        return True
+
+    def _rotate(self, original, older, data):
+        """Preserve unique prior bytes until both published names are verified."""
+        import os
+        from .projects import Recovery, _sync_directory
+
+        verify = Recovery._require_bytes
+        root = self.latest.parent
+        atomic_write(self.pending, older)
+        _sync_directory(root)
+        verify(self.pending, older)
+        verify(self.latest, original)
+        verify(self.previous, older)
+        try:
+            atomic_write(self.previous, original, replace=True)
+        except OSError:
+            verify(self.previous, older)
+            verify(self.pending, older)
+            self.pending.unlink()
+            raise
+        _sync_directory(root)
+        verify(self.previous, original)
+        verify(self.latest, original)
+        try:
+            atomic_write(self.latest, data, replace=True)
+        except OSError:
+            verify(self.latest, original)
+            verify(self.previous, original)
+            verify(self.pending, older)
+            os.replace(self.pending, self.previous)
+            _sync_directory(root)
+            verify(self.previous, older)
+            raise
+        _sync_directory(root)
+        verify(self.latest, data)
+        verify(self.previous, original)
+        verify(self.pending, older)
+        self.pending.unlink()
+
+    def update(self, current, *, automatic=False):
+        """Editor autosave must preserve even undecodable originals.
+
+        The legacy direct update API can repair an unreadable fragment. Both
+        modes block invalid structured histories and foreign formats.
+        """
+        latest, older = self.check_formats(allow_fragments=not automatic)
+        data = current.checked()
+        if latest is not None:
+            timeline, original = latest
+            if timeline == current:
                 return
-            atomic_write(self.previous, previous.pack(), replace=True)
+            if older is not None and older != original:
+                return self._rotate(original, older, data)
+            if older is None:
+                atomic_write(self.previous, original, replace=True)
         atomic_write(self.latest, data, replace=True)
 
     def clear(self):
+        if self._blocked():
+            raise OSError("Interrupted feature rotation")
         for path in (self.latest, self.previous):
             path.unlink(missing_ok=True)

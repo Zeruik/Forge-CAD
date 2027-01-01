@@ -125,7 +125,7 @@ def build(csc):
         for key, data in app_files():
             zip_entry(archive, "app/" + key, data)
         for file in ("LICENSE", "NOTICE", "README.md", "README.zh-CN.md", "sbom.cdx.json", "CHANGELOG.md",
-                     "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md",
+                     "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md", "docs/RecoveryGuard.md", "docs/Switching.md",
                      "docs/Architecture.md", "docs/Windows.md", "docs/Linux.md", "docs/Rendering.md",
                      "docs/viewport-benchmark.json", "docs/verification.json",
                      "docs/Graph.md", "docs/Features.md", "examples/relations.json",

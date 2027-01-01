@@ -250,6 +250,19 @@ class Shell:
         row.addWidget(self.indicator)
         self.status = flex(label("", "small", name="status"))
         row.addWidget(self.status, 1)
+        self.save_previous = button(
+            "savePrevious", self.t("Save previous…", "另存上一代…"),
+            self.t("Save the previous snapshot from disk to a new file", "将磁盘上的上一代快照另存为新文件"),
+            callback=self.save_previous_file, role="action", height=26,
+        )
+        self.save_previous.hide()
+        row.addWidget(self.save_previous)
+        self.version_button = button(
+            "versionCopies", self.t("Version copies…", "换版另存…"),
+            self.t("Save ordinary histories before switching versions", "换版前另存普通工程完整历史"),
+            callback=self.version_copies, role="quiet", height=26,
+        )
+        row.addWidget(self.version_button)
         self.task_log = button("tasks", self.t("Tasks", "任务记录"), callback=self.tasks_dialog,
                                image="history", color=self.c["mid"], role="quiet", height=26, size=14)
         row.addWidget(self.task_log)

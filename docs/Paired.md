@@ -1,6 +1,6 @@
 # Two angled channels · 双斜槽
 
-**Forge 0.2.0.dev16 · Unreleased, unsigned local evaluation / 未发行、未签名，仅供本地评估**
+**Forge 0.2.0.dev18+f1912.2 · Unreleased, unsigned local evaluation / 未发行、未签名，仅供本地评估**
 
 [中文操作](#中文操作) · [Examples and CLI / 样例与命令](#examples-and-cli) · [Verification / 核验](#verification)
 
@@ -10,7 +10,7 @@ This development branch uses the regular **Feature editor**. Start with a copy o
 
 - **Open copy** loads into memory without rotating the feature recovery files. Save under a fresh name. Existing targets are refused.
 - **Preview solid** sends the proposed revision to the CAD worker. Review **Impact**, then **Keep revision** or **Cancel**. Closing the parameter dialog loses its unconfirmed draft.
-- A confirmed edit or cursor move updates two local recovery generations in a separate `features.v16.0.2.0.dev16` namespace. Recovery opens the last valid generation and rebuilds the solid. If the latest is damaged, check the warning and save the previous generation under a new name before editing. Keep personal backups. A recovery write can fail.
+- A confirmed edit or cursor move updates two local recovery generations in a separate `features.v16.f1912-s1` namespace. Recovery opens the last valid generation and rebuilds the solid. If the latest is damaged, check the warning and save the previous generation under a new name before editing. Keep personal backups. A recovery write can fail.
 - Undo retains redo. Keeping an edit after undo starts another branch and drops the old redo rows. A full file stores up to 32 revisions. Save a separate copy before branching. The history format follows the highest version present in any row.
 - ZIP contains the active design, STEP, STL and a receipt. Only the full JSON preserves the undo and redo history. The earlier Tray Lab overlay and workspace files use separate experimental formats.
 
@@ -36,7 +36,7 @@ This development branch uses the regular **Feature editor**. Start with a copy o
 
 ![Qt 离屏深色界面 · 红色虚线标出被拒绝的槽，左孔是冲突对象](images/paired-conflict.png)
 
-**历史与恢复**　打开副本只读入内存，不轮换特征恢复文件。保留修改或移动历史游标后更新两代本地恢复文件，前缀为 `features.v16.0.2.0.dev16`。最新代损坏时检查回退提示，先将可读取的上一代另存。若写入失败，手动另存。取消预览不写入，关闭参数窗口会放弃未确认的草稿。另存拒绝已有文件。撤销保留重做，撤销后接受新编辑会截断旧重做分支。完整历史最多 32 项，格式由全部修订中的最高版本决定。分支前先备份。ZIP 只含活动设计、STEP、STL 和收据，只有完整 JSON 能保留编辑历史。
+**历史与恢复**　打开副本只读入内存，不轮换特征恢复文件。保留修改或移动历史游标后更新两代本地恢复文件，前缀为 `features.v16.f1912-s1`。最新代损坏时检查回退提示，先将可读取的上一代另存。若写入失败，手动另存。取消预览不写入，关闭参数窗口会放弃未确认的草稿。另存拒绝已有文件。撤销保留重做，撤销后接受新编辑会截断旧重做分支。完整历史最多 32 项，格式由全部修订中的最高版本决定。分支前先备份。ZIP 只含活动设计、STEP、STL 和收据，只有完整 JSON 能保留编辑历史。
 
 ## Examples and CLI
 

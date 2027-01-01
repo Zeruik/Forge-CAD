@@ -12,7 +12,8 @@ from PySide6.QtWidgets import (
 from . import graph, AUTHOR, CONTACT, __version__, catalog, intent
 from .delivery import export
 from .plugins import compile_design
-from .projects import Timeline
+from .projects import CopyRetained, Timeline, UnsupportedRevision
+from .switching import CopyUnconfirmed, OlderSessionBusy, Record, SelectionChanged, Unavailable
 from .widgets import button, dialog, glyph, label, line, pair, panel, popup, pretty, scroll
 
 
@@ -172,8 +173,16 @@ class Dialogs:
             self.open_path(Path(name))
 
     def open_path(self, path):
+        if self.profiles and self.profiles.reserved(Path(path)):
+            self.message(self.t("Recovery folder", "恢复目录"), self.t(
+                "Open a separate .forge file. Use Version copies in a normal session for older recovery.",
+                "请打开独立的 .forge 文件。可在普通会话中用「换版另存」导出旧恢复记录。"))
+            return False
         try:
             timeline = Timeline.open(path)
+        except UnsupportedRevision as exc:
+            self.message(self.t("Could not open", "无法打开工程"), getattr(exc, self.lang))
+            return False
         except (OSError, ValueError):
             self.message(self.t("Could not open", "无法打开工程"), self.t(
                 "Choose an intact .forge project or a validated design JSON. Files with unknown fields, "
@@ -183,8 +192,165 @@ class Dialogs:
         self.begin(timeline, "open")
         return True
 
+    def _reserved(self, path):
+        if self.profiles and self.profiles.reserved(path):
+            return True
+        try:
+            return bool(self.recovery and path.resolve().is_relative_to(self.recovery.root.resolve()))
+        except (OSError, RuntimeError):
+            return True
+
+    def version_copies(self):
+        if not self.recovery or not self.profiles or self.runner.busy or not self.ensure_clean():
+            return
+        view, stack = dialog(self, "switchVersions", self.t("Version copies", "换版另存"), 610)
+        stack.addWidget(label(self.t(
+            "RC12 and dev16 share older recovery. Close both first. Save each history you need "
+            "as a new .forge file. The current design stays open. Save feature JSON separately.",
+            "RC12 与 dev16 共用旧恢复目录，请先关闭两版。将需要的每份历史另存为新的 .forge 文件，"
+            "当前画面不会切换。组合特征请另存完整 JSON。"), "label", name="versionGuide", wrap=True))
+        status = label("", "hint", name="copyStatus", wrap=True)
+
+        def save(record):
+            name, _ = QFileDialog.getSaveFileName(
+                view, self.t("Save a new history", "另存完整历史"), f"forge-{record.slot}.forge",
+                "Forge (*.forge)", options=QFileDialog.DontConfirmOverwrite)
+            if not name:
+                status.setText(self.t("Cancelled. No copy saved.", "已取消，未保存副本。"))
+                return
+            path = Path(name if name.lower().endswith(".forge") else name + ".forge")
+            try:
+                digest = self.profiles.save_copy(record, path)
+            except OlderSessionBusy:
+                status.setText(busy)
+            except SelectionChanged:
+                status.setText(self.t("The source changed. Close and reopen Version copies to review it.",
+                                      "源记录已变更。请关闭并重新打开「换版另存」核对。"))
+            except FileExistsError:
+                status.setText(self.t("Name already in use. Choose a new file. Nothing was replaced.",
+                                      "该名称已占用，请另选新文件。原文件未被替换。"))
+            except CopyUnconfirmed:
+                status.setText(self.t("Copy unconfirmed. Keep the source and check the destination. "
+                                      "Review the records again before trying another name.",
+                                      "副本未确认。请保留原件，核查目标文件，重新核对记录后再另取新名。"))
+            except (OSError, ValueError, RuntimeError):
+                status.setText(self.t("Cannot save. Choose a new .forge name outside recovery storage.",
+                                      "无法另存。请在恢复目录之外选择未用过的 .forge 文件名。"))
+            else:
+                if record.slot == "active" and record.timeline == self.timeline:
+                    self.saved = self.timeline
+                    self.update_title()
+                status.setText(self.t("Copy verified. Use Open to load it.", "副本已核验。可用「打开」载入。")
+                               + "   ·   SHA-256  " + digest[:12])
+
+        busy = self.t("Older recovery is locked. Close the older editor and reopen this dialog. "
+                      "Leave any remaining lock in place.",
+                      "旧恢复目录已锁定。请关闭旧版后重开此窗口。若仍有锁，请保留锁文件。")
+        warning = ""
+        try:
+            rows = self.profiles.review()
+        except OlderSessionBusy:
+            rows, warning = [], busy
+        except OSError:
+            rows, warning = [], self.t("Older recovery is unavailable. Leave the original folder intact.",
+                                       "旧恢复目录无法核验，请原样保留。")
+        if not rows and not warning:
+            warning = self.t("No older ordinary project snapshots found here.", "此处没有旧版普通工程快照。")
+        if self.product:
+            rows.insert(0, ("active", Record.active(self.timeline)))
+        names = {
+            "active": self.t("Open design", "当前画面"),
+            "current": self.t("Older current", "旧版当前档"),
+            "previous": self.t("Older previous", "旧版上一代"),
+            "pending": self.t("Older pending", "旧版待处理档"),
+        }
+        for slot, record in rows:
+            row = QHBoxLayout()
+            row.addWidget(label(names[slot], "section"))
+            row.addStretch()
+            if isinstance(record, Unavailable):
+                detail = self.t(record.en, record.zh)
+                record = None
+            else:
+                history = record.timeline
+                index, total = history.cursor + 1, len(history.revisions)
+                part = catalog.PARTS[history.current["kind"]]["name"][self.lang]
+                detail = self.t(f"{part}  {index}/{total}  ·  {total - index} redo",
+                                f"{part}  {index}/{total}  ·  可重做 {total - index} 步")
+                detail += "  ·  " + record.digest[:12]
+            details = QVBoxLayout()
+            details.setSpacing(3)
+            details.addWidget(label(detail, "small", name="summary-" + slot))
+            if record and index < total:
+                following = history.at(index)
+                target = catalog.PARTS[following["kind"]]
+                next_step = target["name"][self.lang]
+                if history.current["kind"] == following["kind"]:
+                    before = history.current["params"]
+                    changed = [target["fields"][key]["name"][self.lang] + " " + pretty(value) + " mm"
+                               for key, value in following["params"].items() if value != before[key]]
+                    next_step = " · ".join(changed[:2]) + (" …" if len(changed) > 2 else "")
+                    if not changed:
+                        next_step = self.t("same dimensions, check relations", "尺寸相同，请核对关系")
+                details.addWidget(label(self.t("Next redo · ", "下一步重做 · ") + next_step,
+                                        "small", name="next-" + slot))
+            row.addLayout(details)
+            action = button("copy-" + slot, self.t("Save copy…", "另存副本…"),
+                            callback=lambda source=record: save(source), role="line")
+            action.setEnabled(record is not None)
+            action.setAccessibleName(names[slot] + " " + action.text())
+            row.addWidget(action)
+            stack.addLayout(row)
+        if warning:
+            stack.addWidget(label(warning, "hint", name="legacyWarning", wrap=True))
+        stack.addWidget(line())
+        stack.addWidget(label(self.t(
+            "Before downgrading, verify the separate copy. Close this editor. In the older version use "
+            "gui --private to open the copy and check undo and redo. Older pending records stay in place.",
+            "回退前请先核对独立副本，关闭此窗口，再用旧版 gui --private 打开副本，检查撤销和重做。"
+            "旧版待处理档仍保留在原处。"), "label", name="rollbackGuide", wrap=True))
+        stack.addWidget(status)
+        from .feature_copies import FeatureCopies
+        actions = QHBoxLayout()
+        actions.addWidget(button("featureCopiesButton", self.t("Feature histories…", "组合特征恢复档…"),
+                                 callback=lambda: FeatureCopies(view, self.profiles, self.lang).exec(), role="line"))
+        actions.addStretch()
+        actions.addWidget(button("finishCopies", self.t("Close", "关闭"), callback=view.accept, role="line"))
+        stack.addLayout(actions)
+        view.open()
+
     def save_file(self):
         return self.save_as("forge")
+
+    def save_previous_file(self):
+        if self.runner.busy or not self.recovery or not self.recovery.has_previous_copy:
+            return False
+        dest, _ = QFileDialog.getSaveFileName(
+            self, self.t("Save previous snapshot", "另存上一代快照"),
+            "previous-copy.forge", "Forge (*.forge)", options=QFileDialog.DontConfirmOverwrite,
+        )
+        if not dest:
+            return False
+        path = Path(dest if dest.lower().endswith(".forge") else dest + ".forge")
+        try:
+            if self._reserved(path):
+                raise ValueError()
+            self.recovery.save_previous_copy(path)
+        except CopyRetained:
+            self.message(self.t("Copy saved and verified", "副本已保存并核验"), self.t(
+                "Could not clear the pending record. Check the new file and recovery folder before restarting.",
+                "未能清理待处理记录。请检查新文件和恢复目录后再重启。"))
+            return False
+        except (OSError, ValueError, RuntimeError):
+            self.message(self.t("Previous copy not confirmed", "未能确认上一代副本"), self.t(
+                "Check recovery storage and choose a new name outside it. Existing files will not be replaced.",
+                "请检查恢复目录，并在其外选择一个新文件名。不会覆盖已有文件。"))
+            return False
+        self.sync_previous()
+        self.notice.hide()
+        self.feedback(self.t("Previous copy verified. Check both files and restart to resume recovery.",
+                             "上一代副本已核验。请核对两份文件后重启，恢复自动写入。"), "hint")
+        return True
 
     def save_as(self, ext):
         if not self.product or self.runner.busy or not self.ensure_clean():
@@ -200,6 +366,10 @@ class Dialogs:
         path = Path(dest)
         if path.suffix.lower() != "." + ext:
             path = Path(str(path) + "." + ext)
+        if self._reserved(path):
+            self.message(self.t("Recovery folder", "恢复目录"), self.t(
+                "Choose a file outside recovery storage.", "请将文件保存在恢复目录之外。"))
+            return False
         overwrite = path.exists()
         if overwrite:
             choice = QMessageBox.question(
@@ -247,8 +417,15 @@ class Dialogs:
                 "拖动旋转，按住 Shift 拖动平移，滚轮缩放，双击适应窗口。点选表面或特征可检查几何。修改尺寸后点击「应用并重建」。")),
             (self.t("Save and recover", "保存和恢复"), self.t(
                 "Ctrl+S saves editable history. The ZIP includes the project, STEP, STL and a receipt. "
-                "Local recovery keeps two snapshots and 80 task events without prompts. Use gui --private to disable it.",
-                "Ctrl+S 保存可编辑的历史。交付包含工程、STEP、STL 和回执。默认保留两份本地快照与 80 条任务事件，不记录指令。gui --private 可关闭恢复。")),
+                "Recovery keeps two snapshots and 80 task events without prompts. After an interruption, "
+                "Save previous can copy a pending snapshot to a new file. Use gui --private to disable recovery.",
+                "Ctrl+S 保存可编辑的历史。交付包含工程、STEP、STL 和回执。默认保留两份快照与 80 条任务事件，不记录指令。"
+                "轮换中断时，可用「另存上一代」另存待处理快照。gui --private 可关闭恢复。")),
+            (self.t("Switch versions", "切换版本"), self.t(
+                "Use Version copies to save each ordinary history separately. Close this editor, then "
+                "open a verified copy with gui --private in the older version. Save feature JSON separately.",
+                "请用「换版另存」单独保存每份普通工程历史。关窗后用旧版 gui --private 打开已核验的副本。"
+                "组合特征需另存完整 JSON。")),
             (self.t("Scope", "核验范围"), self.t(
                 "Geometry only. No structural simulation, machine qualification or physical testing. "
                 "Independent application by TechABJ with AI-assisted development.",
@@ -297,7 +474,13 @@ class Dialogs:
         if self.product:
             stack.addWidget(label("SHA-256  " + self.product.fingerprint[:24] + "…", "mono"))
         row = QHBoxLayout()
-        if self.recovery and not self.runner.busy:
+        if self.recovery and self.recovery.has_previous_copy:
+            stack.addWidget(label(self.t("Save the previous copy before clearing local history.",
+                                         "清除本机记录前，请先另存上一代副本。"), "small", wrap=True))
+        elif self.recovery and self.recovery.pending_protected:
+            stack.addWidget(label(self.t("An unverified recovery record prevents clearing local history.",
+                                         "有一份恢复记录无法核验，已暂停清除本机记录。"), "small", wrap=True))
+        elif self.recovery and not self.runner.busy:
             row.addWidget(button("clearRecovery", self.t("Clear local history", "清除本机恢复记录"),
                                  callback=lambda: self.forget(view), role="line"))
         row.addStretch()
@@ -316,6 +499,7 @@ class Dialogs:
         if confirm == QMessageBox.Yes:
             try:
                 from .feature_history import Checkpoints
+                self.recovery.check_clearable()
                 Checkpoints(self.recovery.root).clear()
                 self.recovery.clear()
                 self.runner.ledger.path.unlink(missing_ok=True)

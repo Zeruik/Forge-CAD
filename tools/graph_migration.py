@@ -17,6 +17,7 @@ def child(phase):
     from forge.__main__ import main
     from forge.app import Workbench
     from forge.projects import Timeline
+    from forge.switching import Profiles
 
     if (Path(sys.executable).resolve().parents[1] / "Forge.portable").exists():
         raise RuntimeError("Run the test with a source environment, not an installed portable interpreter")
@@ -25,7 +26,7 @@ def child(phase):
     timer = QTimer()
     stage = 0
     legacy = Path("user-data/session.forge")
-    current = Path("user-data/project-v2/session.forge")
+    current = Profiles(Path("user-data")).current / "session.forge"
 
     def inspect():
         nonlocal stage

@@ -1,10 +1,12 @@
-# 用 Forge 0.2.0.dev16 做一个零件
+# 用 Forge 0.2.0.dev18+f1912.2 做一个零件
+
+**[换版前另存](Switching.md)** · RC12 与 dev16 共用旧的普通工程恢复目录。请逐一另存到新的 .forge 文件，再用旧版隐私会话核对。
 
 **Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
-RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
 
-RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 的特征恢复槽独立，普通工程与 dev16 共用恢复目录。未签名，仅限本地评估。
 
 RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
 
@@ -79,6 +81,7 @@ RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯�
 - **指令被拒**　先用示例。把鼠标停在参数框上可看单项范围，多参数组合仍要满足孔距、板厚、间隙等约束。
 - **等待过久**　首次加载几何库会花些时间。可点「取消」检查上次有效模型，再点「重试」。独立建模进程的任务上限为 150 秒，超时或崩溃时保留上一版本。
 - **文件写入失败**　换到可写的本地目录并使用新文件名，成功前保持窗口打开。图形界面覆盖前会询问，命令行拒绝覆盖。
+- **实验工作台提示自动恢复暂停**　用保存和「另存上一代…」将两份工程分别保存到恢复目录之外的不同新文件。核对两份历史后重启。换版前请先完成[恢复步骤](RecoveryGuard.md)。RC12 和原 dev16 安装包都无法处理待恢复记录。
 - **未恢复上次工程**　检查是否有另一个实例、是否为隐私会话、是否换了便携目录。正常启动会依次尝试最近两份有效快照。遇到中断记录或快照损坏会提示核对。详见[本机数据](Privacy.md)。
 - **界面空白或缺字**　先核验安装文件。Linux 需有对应 Qt 平台库和中文字库，例如 Noto Sans CJK。命令行建模无需桌面。无桌面时可运行 `QT_QPA_PLATFORM=offscreen forge-cad gui --self-test` 做隐私自检。
 

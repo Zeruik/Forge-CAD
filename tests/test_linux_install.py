@@ -146,7 +146,7 @@ class LinuxLifecycle(unittest.TestCase):
         self.assertFalse(self.default.exists())
 
     def test_offline_preflight_and_real_cli(self):
-        self.assertIn("No sudo", self.command("--help"))
+        self.assertRegex(self.command("--help"), r"\bNo\s+sudo\b")
         self.assertIn("--autostart", self.command("install", "--help"))
         self.assertIn("5 wheel archives", self.command("check", "--wheelhouse", self.cache))
         self.assertFalse(self.default.exists())

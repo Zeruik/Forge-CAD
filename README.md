@@ -1,6 +1,8 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0.dev16 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0.dev18+f1912.2 · [简体中文](README.zh-CN.md)
+
+**[Before changing versions](docs/Switching.md)** · Save each ordinary history to a new .forge file. RC12 and dev16 share older recovery. Open the copy privately before retiring either installation.
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
@@ -8,7 +10,7 @@ Describe a part in English or Chinese, review the dimensions, then build it. Cli
 
 **[0.2.0rc12 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
 
-RC12 · [Cable box and change impact](docs/Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+RC12 · [Cable box and change impact](docs/Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
 
 ![Impact / 变更影响](docs/images/impact-en.png)
 

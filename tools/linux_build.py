@@ -12,13 +12,15 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
+from version_gate import check as check_identity
 from forge_build import VERSION, build_wheel
 
 DIST = ROOT / "dist"
 PREFIX = f"Forge-{VERSION}-Linux-x86_64"
 DOCS = (
+    "docs/LinkedInputs.md", "examples/pencil-tray.history.json",
     "LICENSE", "NOTICE", "README.md", "README.zh-CN.md", "CHANGELOG.md", "sbom.cdx.json",
-    "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md",
+    "docs/Guide.md", "docs/Guide.zh-CN.md", "docs/Verification.md", "docs/Privacy.md", "docs/RecoveryGuard.md", "docs/Switching.md",
     "docs/Architecture.md", "docs/Linux.md", "docs/Rendering.md", "docs/Windows.md",
     "docs/viewport-benchmark.json", "docs/verification.json",
     "docs/Graph.md", "docs/Features.md", "examples/relations.json",
@@ -34,6 +36,8 @@ DOCS = (
 
 
 def assemble(smoke=False):
+    if check_identity(ROOT) != VERSION:
+        raise ValueError("Build version changed. Restart packaging.")
     DIST.mkdir(exist_ok=True)
     wheel = build_wheel(DIST)
     data = {wheel: (DIST / wheel).read_bytes()}

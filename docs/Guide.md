@@ -1,10 +1,12 @@
-# Build and check a part in Forge 0.2.0.dev16
+# Build and check a part in Forge 0.2.0.dev18+f1912.2
+
+**[Before changing versions](Switching.md)** · Save each ordinary history to a new .forge file. RC12 and dev16 share older recovery. Open the copy privately before retiring either installation.
 
 **Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
-RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
 
-RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 的特征恢复槽独立，普通工程与 dev16 共用恢复目录。未签名，仅限本地评估。
 
 RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
 
@@ -79,6 +81,7 @@ For a saved bundle, run `forge-cad check bracket.zip`. The command compares the 
 - **A request is rejected** · Try a supported example. A field's tooltip shows its individual range. Interdependent limits may be stricter. Check pitch, thickness, gap or the specified clearance.
 - **A build takes too long** · First load can take several seconds. Use **Cancel**, review the last good model and choose **Try again**. The worker runs separately with a 150-second job limit. A crash or timeout leaves the prior revision active.
 - **A file cannot be saved** · Choose a writable local directory and a fresh name. Keep the current window open until saving succeeds. The GUI asks before replacing a file. The CLI always refuses an occupied output.
+- **Automatic recovery paused in the experimental workbench** · Save the current project and **Save previous…** under two unused names outside the recovery folder. Check both histories, then restart. Follow the [recovery steps](RecoveryGuard.md) before switching versions. RC12 and the original dev16 installer cannot resolve a pending record.
 - **A previous session is missing** · Check for a second instance, private mode or a different portable copy. A normal launch tries the latest validated project, then the prior one. A damaged snapshot or interrupted build shows a warning. See [local data](Privacy.md).
 - **The view is blank or the font is missing** · Recheck runtime files. On Linux install the distribution's Qt platform prerequisites and a CJK font through your normal system management. Headless CLI commands do not need a display. Use `QT_QPA_PLATFORM=offscreen forge-cad gui --self-test` for a private headless diagnostic.
 

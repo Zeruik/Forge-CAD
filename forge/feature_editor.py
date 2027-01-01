@@ -17,7 +17,8 @@ from .widgets import button, clear, editable, label, panel, scroll
 NAMES = {"outline": ("Orthogonal sketch", "正交草图"),
          "taper": ("Tapered sketch", "双斜边草图"), "rectangle": ("Sketch", "草图"), "extrude": ("Extrude", "拉伸"),
          "pocket": ("Pocket", "凹腔"), "hole": ("Hole", "孔"), "array": ("Array", "孔阵列")}
-FIELDS = {"lower_x": "右下水平退距", "lower_y": "右下垂直退距", "upper_x": "右上水平退距",
+FIELDS = {"linked": "关联输入",
+          "lower_x": "右下水平退距", "lower_y": "右下垂直退距", "upper_x": "右上水平退距",
           "upper_y": "右上垂直退距", "driver": "间接驱动", "length": "长度", "width": "宽度", "height": "高度", "inset": "内缩", "floor": "底厚",
           "depth": "深度", "x": "X", "y": "Y", "diameter": "直径", "pitch_x": "X 孔距", "pitch_y": "Y 孔距"}
 
@@ -68,6 +69,19 @@ class Editor(QDialog):
         column.addWidget(self.revision)
         self.history_hint = label("", "hint", wrap=True)
         column.addWidget(self.history_hint)
+        self.tools["rc12"] = button("feature_rc12", self.t("RC12 history…", "RC12 完整历史…"),
+                                    self.t("Save all revisions for RC12, including undo and redo",
+                                           "为 RC12 另存所有修订，保留撤销和重做"),
+                                    callback=lambda: self.save(compat="RC12"), role="line", height=29)
+        self.tools["review"] = button("feature_review", self.t("Review history…", "核对历史…"),
+                                     self.t("Inspect formulas and references across all revisions",
+                                            "核对全部修订的公式和引用"), callback=self.review, role="line", height=29)
+        column.addWidget(self.tools["review"])
+        column.addWidget(self.tools["rc12"])
+        self.resume_button = button("resumeFeatureRecovery", self.t("Resume autosave…", "恢复自动保存…"),
+                                    callback=self.resume_autosave, role="line", height=29)
+        self.resume_button.hide()
+        column.addWidget(self.resume_button)
         self.tree = QListWidget()
         self.tree.setObjectName("featureTree")
         self.tree.currentRowChanged.connect(self.select)
@@ -130,8 +144,17 @@ class Editor(QDialog):
         self.array_counts = None
         self.new_pitches = {}
         self.margin_buttons = {}
+        self.profiles = getattr(parent, "profiles", None)
         self.recovery = history.Checkpoints(parent.recovery.root) if parent.recovery else None
         latest, self.damaged = self.recovery.read() if self.recovery else (None, False)
+        self.reviewed_slots = None
+        if self.recovery and self.profiles:
+            try:
+                if self.recovery._blocked():
+                    self.reviewed_slots = self.recovery.review_interruption()
+                    self.resume_button.show()
+            except (ValueError, OSError):
+                pass  # Keep the guard. The recovery notice explains the failure.
         self.persisted = None
         if latest is not None:
             self.start(latest, "recover")
@@ -148,6 +171,7 @@ class Editor(QDialog):
         busy = self.pending is not None
         clean = not busy and not self.preview and not self.dirty()
         valid = self.timeline is not None
+        self.resume_button.setEnabled(clean and valid and self.reviewed_slots is not None)
         self.impact_button.setVisible(bool(valid and ("ports" in self.timeline.current or
                                                      (self.preview and "ports" in self.preview[0].current))))
         self.impact_button.setEnabled(not busy and (clean or bool(self.preview)))
@@ -298,7 +322,14 @@ class Editor(QDialog):
             self.viewer.set_mesh(product.mesh, reset=False)
             self.highlight(timeline.current, focus)
             self.measure(product)
-            self.notice.setText(self.preview_note(timeline.current))
+            note = self.preview_note(timeline.current)
+            redo = len(self.timeline.revisions)-1-self.timeline.cursor
+            if redo:
+                note = self.t(f"Keeping replaces {redo} redo revision(s). Cancel to retain them. ",
+                              f"保留预览会替换 {redo} 条重做记录，取消可保留。") + note
+            elif len(self.timeline.revisions) == history.COUNT:
+                note = self.t("Keeping removes the oldest revision. ", "保留预览会移除最早一条修订。") + note
+            self.notice.setText(note)
             self.sync()
         else:
             if action in ("initial", "new", "open"):
@@ -316,9 +347,66 @@ class Editor(QDialog):
                                                "选择轮廓修改双圆和开口。请另存 JSON 完整历史。"))
                 if action != "open":
                     self.checkpoint()
-            if self.damaged and action in ("initial", "recover"):
-                self.notice.setText(self.t("Damaged checkpoint. Review history before editing.",
-                                           "恢复快照受损，请在修改前核对历史。"))
+            if self.recovery and action in ("initial", "recover"):
+                self.recovery_notice(action == "recover")
+
+    def resume_autosave(self):
+        if not self.reviewed_slots or self.pending or self.preview or self.dirty():
+            return
+        name, _ = QFileDialog.getOpenFileName(
+            self, self.t("Select the separate pending backup", "选择已另存的待处理档副本"), "", "JSON (*.json)")
+        cancelled = self.t("Cancelled. Autosave stays paused.", "已取消，自动保存仍暂停。")
+        if not name:
+            self.notice.setText(cancelled)
+            return
+
+        def confirm(digest):
+            prompt = self.t(
+                "Verified the separate backup. Remove the pending record and resume on the next edit? "
+                "This does not save the current screen or change the backup.",
+                "独立副本核验一致。移除待处理档并从下一次修改开始自动保存？"
+                "本次不会保存当前画面，已另存的副本也不会改变。")
+            box = QMessageBox(QMessageBox.Question, self.t("Resume autosave", "恢复自动保存"),
+                              prompt + "\nSHA-256 " + digest, QMessageBox.Yes | QMessageBox.Cancel, self)
+            box.button(QMessageBox.Yes).setText(self.t("Resume on next edit", "下次修改时恢复"))
+            box.button(QMessageBox.Cancel).setText(self.t("Cancel", "取消"))
+            box.setDefaultButton(QMessageBox.Cancel)
+            return box.exec() == QMessageBox.Yes
+
+        try:
+            ok = self.recovery.resume(self.profiles, Path(name), self.reviewed_slots,
+                                      lambda: self.parent().lock.isLocked(), confirm)
+        except (OSError, ValueError, RuntimeError):
+            self.notice.setText(self.t(
+                "Still paused. Check the exact pending backup, session and storage. Reopen after a source change.",
+                "自动保存仍暂停。请检查待处理档的完整副本、会话锁和存储。来源改变后请重新打开。"))
+            return
+        if not ok:
+            self.notice.setText(cancelled)
+            return
+        self.reviewed_slots = None
+        self.resume_button.hide()
+        self.notice.setText(self.t(
+            "Autosave resumes on the next edit or undo/redo. Save current work separately.",
+            "下次修改、撤销或重做时自动保存。请单独另存当前工作。"))
+
+    def recovery_notice(self, restored):
+        if self.damaged:
+            state = (self.t("Using the previous snapshot. ", "已从前一份快照恢复。") if restored else
+                     self.t("No readable snapshot. Showing a new example. ", "没有可读的快照。当前显示新示例。"))
+            reason = self.recovery.read_reason or ("Cannot read the recovery file.", "无法读取恢复文件。")
+            self.notice.setText(state + self.t(*reason) + self.t(
+                " Recovery writes blocked. Save new JSON.", "恢复写入已阻止。请另存新 JSON。"))
+        elif restored:
+            # The current slot can be valid even when the other slot blocks rotation.
+            try:
+                self.recovery.check_formats()
+            except catalog.DesignError as exc:
+                self.notice.setText(self.t("Restored. Recovery writes blocked. Save new JSON. ",
+                                           "已恢复。恢复写入已阻止，请另存新 JSON。") + self.t(exc.en, exc.zh))
+            except (OSError, ValueError):
+                self.notice.setText(self.t("Restored. Check recovery storage and save separately.",
+                                           "已恢复。请检查恢复目录并单独另存。"))
 
     def preview_note(self, candidate):
         previous = self.timeline.current
@@ -414,6 +502,14 @@ class Editor(QDialog):
                     action = self.t("Link · ", "联动 · ") if len(peers) > 1 else self.t("Separate · ", "解除联动 · ")
                 return (action + f"Ø{a:g} → Ø{b:g} mm · " + ", ".join(peers)
                         + self.t(f" · {len(tags)} holes in this size group", f" · 同组共 {len(tags)} 孔"))
+        if "driver" in previous and "driver" in candidate and not self.mode:
+            item = self.selected()
+            linked = history.linked_inputs(previous, item)
+            old, new = previous["driver"]["params"], candidate["driver"]["params"]
+            if any(old[k] != new[k] for k in linked):
+                changes = [f"{k} {editable(old[k])} → {editable(new[k])}"
+                           for k in old if old[k] != new[k]]
+                return self.t("Driver changes", "驱动变化") + " (mm) · " + " · ".join(changes)
         hosts = {f["id"]: f["target"] for f in previous["features"] if "target" in f}
         moved = [f for f in candidate["features"] if f["id"] in hosts and f.get("target") != hosts[f["id"]]]
         if not moved:
@@ -456,8 +552,12 @@ class Editor(QDialog):
         if not self.recovery:
             return
         try:
-            self.recovery.update(self.timeline)
+            self.recovery.update(self.timeline, automatic=True)
             self.persisted = self.timeline
+        except catalog.DesignError as exc:
+            self.persisted = None
+            self.notice.setText(self.t("Recovery blocked. Save new JSON. ", "恢复写入已阻止。请另存新 JSON。")
+                                + self.t(exc.en, exc.zh))
         except (ValueError, OSError):
             self.persisted = None
             self.notice.setText(self.t("Automatic recovery write failed. Save a new JSON file.",
@@ -708,7 +808,8 @@ class Editor(QDialog):
                 self.margin_buttons[prop] = control
                 self.form.addWidget(control)
             if driver:
-                self.form.addWidget(label(f"ƒ  {driver}  ·  {numeric} mm", "hint"))
+                self.form.addWidget(label(self.t(f"ƒ Before · {driver} {numeric} mm",
+                                                f"ƒ 修改前 · {driver} {numeric} mm"), "hint", wrap=True))
         eligible = diameters.groups(doc)
         if key in eligible and len(eligible) > 1:
             peers = diameters.members(doc, key)
@@ -737,14 +838,23 @@ class Editor(QDialog):
             self.join_size.hide()
             self.join_size.textChanged.connect(self.sync)
             choice.currentIndexChanged.connect(self.group_changed)
+        for name, key in history.linked_inputs(doc, item).items():
+            owners = [row["id"] for row in doc["features"] if any(
+                doc["fields"].get(row.get(prop), {}).get("driver") == name
+                for prop in history.DIMENSIONS)]
+            names = ", ".join(owners)
+            self.form.addWidget(label(self.t(
+                f"Shared input {name} · {names}. Rebuild together with other edits.",
+                f"共用输入 {name} · {names}。可与其他修改一次重建。"), "hint", wrap=True))
+            self.field("linked", key, editable(float(solved[key]["mm"])))
         for name in history.indirect_inputs(doc, item):
             driver = doc["driver"]
             expr = driver["relations"].get(name)
             numeric = editable(float(driver["params"][name]))
             self.field("driver", "driver." + name, "=" + expr if expr else numeric)
             self.form.addWidget(label(self.t(
-                f"ƒ  {name}  ·  {numeric} mm. Changes all dependent features.",
-                f"ƒ  {name}  ·  {numeric} mm。修改会影响所有依赖此参数的特征。"), "hint", wrap=True))
+                f"ƒ Before · {name} {numeric} mm. Changes all dependent features.",
+                f"ƒ 修改前 · {name} {numeric} mm。修改会影响所有依赖此参数的特征。"), "hint", wrap=True))
         if item["type"] in ("hole", "array"):
             self.form.addWidget(label(self.t(
                 "Live offsets · X =left 10 or =right 10 · Y =bottom 8 or =top 8. Right/top use the last center.",
@@ -964,6 +1074,9 @@ class Editor(QDialog):
                     if field is not None and field.isEnabled():
                         field.setFocus()
                         field.selectAll()
+                        # A focused cursor can be visible while the row is mostly clipped.
+                        point = field.mapTo(self.scroll.widget(), field.rect().center())
+                        self.scroll.ensureVisible(point.x(), point.y(), 0, field.height() + 20)
 
     def release_pocket(self):
         try:
@@ -1029,13 +1142,31 @@ class Editor(QDialog):
                 message += f"  ({x:g}, {y:g})  Ø{bore['diameter_mm']:g} mm"
         self.notice.setText(message)
 
+    def review(self):
+        from .native_review import inspect
+        try:
+            _, report = inspect(self.timeline.pack())
+            HistoryReview(self, report).exec()
+        except ValueError as exc:
+            self.error(exc)
+
     def load(self):
+        from .native_review import inspect
         if not self.discard_ok():
             return
         name, _ = QFileDialog.getOpenFileName(self, self.t("Open a working copy · keep the original JSON", "打开工作副本 · 保留原始 JSON"), "", "JSON (*.json)")
         if name:
             try:
-                self.start(history.History.unpack(read_limited(Path(name), history.LIMIT)), "open")
+                if self.profiles and self.profiles.reserved(Path(name)):
+                    self.notice.setText(self.t(
+                        "Close editors and use forge-cad gui --feature-copies first. Open the saved JSON.",
+                        "请关闭编辑器，先用 forge-cad gui --feature-copies 另存，再打开独立 JSON。"))
+                    return
+                timeline, report = inspect(read_limited(Path(name), history.LIMIT))
+                confirm = report["standalone"] or any(row["migration"] for row in report["revisions"])
+                if confirm and not HistoryReview(self, report, opening=True).exec():
+                    return
+                self.start(timeline, "open")
             except (ValueError, OSError) as exc:
                 self.error(exc)
 
@@ -1056,14 +1187,31 @@ class Editor(QDialog):
             self.save(compat=version)
 
     def save(self, archive=False, *, compat=None):
+        if compat == "RC12":
+            try:
+                checked = self.timeline.rc12_copy()
+            except ValueError as exc:
+                self.error(exc)
+                return
         ext = "zip" if archive else "json"
         name, _ = QFileDialog.getSaveFileName(
-            self, self.t("Save a new file", "另存新文件"), "features." + ext, f"Forge (*.{ext})",
+            self, self.t("Save a new file", "另存新文件"),
+            "features.rc12.json" if compat == "RC12" else "features." + ext, f"Forge (*.{ext})",
             options=QFileDialog.DontConfirmOverwrite)
         if not name:
             return
         path = Path(name)
         try:
+            if self.profiles and self.profiles.reserved(path):
+                self.notice.setText(self.t("Choose a file outside recovery storage.", "请在恢复目录之外另存文件。"))
+                return
+            if compat == "RC12":
+                history.write_rc12(path, checked)
+                count = len(self.timeline.revisions)
+                redo = count - self.timeline.cursor - 1
+                self.notice.setText(self.t(f"RC12 JSON saved · revisions {count} · redo {redo} · ",
+                                           f"RC12 JSON 已另存 · 共 {count} 次修订 · 可重做 {redo} 次 · ") + path.name)
+                return
             if path.suffix.lower() != "." + ext:
                 raise ValueError()
             doc = self.timeline.current
@@ -1074,11 +1222,11 @@ class Editor(QDialog):
                 data = archive_data(features.dumps(doc), self.product, info)
                 check_bundle(data, features_only=True)
             else:
-                data = self.timeline.pack()
-                if history.History.unpack(data) != self.timeline:
-                    raise ValueError()
-            atomic_write(path, data)
-            if not archive and not compat:
+                data = self.timeline.checked()
+            if archive or compat:
+                atomic_write(path, data)
+            else:
+                history.write_checked_copy(path, data)
                 self.saved = self.timeline
             title = self.t(f"{compat} copy only · no history", f"仅已导出 {compat} 副本 · 无历史") if compat else self.t("Saved", "已保存")
             if archive:
@@ -1087,3 +1235,131 @@ class Editor(QDialog):
             self.notice.setText(title + "   ·   " + path.name)
         except (ValueError, OSError) as exc:
             self.error(exc)
+
+
+class HistoryReview(QDialog):
+    """Inspect any retained row without moving the editor cursor or rebuilding a solid."""
+
+    def __init__(self, parent, report, opening=False):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QPlainTextEdit
+
+        t = parent.t
+        rows = report["revisions"]
+        self.setObjectName("nativeHistoryReview")
+        self.setWindowTitle(t("Review full history", "核对完整历史"))
+        self.resize(800, 494)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setSpacing(10)
+        head = QHBoxLayout()
+        layout.addLayout(head)
+        head.addWidget(label(t("Review before opening", "打开前核对转换") if opening else
+                             t("Editing history", "编辑历史"), "title"))
+        head.addStretch()
+        undo, redo = report["undo"], report["redo"]
+        head.addWidget(label(t(f"Active {undo+1} / {len(rows)}    Undo {undo}    Redo {redo}",
+                               f"当前 {undo+1} / {len(rows)}    可撤销 {undo} 次    可重做 {redo} 次"), "badge"))
+        if opening and report["standalone"]:
+            intro = t("A single design has no undo or redo. Check any marked changes. Save a separate full JSON.",
+                      "单份设计没有撤销或重做记录。请核对标记的变化，另存独立的完整 JSON。")
+        elif opening:
+            intro = t("Review the marked conversions. Opening changes only the in-memory copy. Save a new JSON.",
+                      "请核对标记的转换。打开后仅在内存中工作，需另存新 JSON。")
+        else:
+            intro = t("Select a revision to inspect its inputs. This leaves the active revision unchanged.",
+                      "选择任一修订查看驱动来源。查看时不会移动当前修订。")
+        layout.addWidget(label(intro, "label", wrap=True))
+        body = QHBoxLayout()
+        layout.addLayout(body, 1)
+        picker = QListWidget()
+        picker.setObjectName("reviewRows")
+        picker.setAccessibleName(t("Revisions", "修订列表"))
+        picker.setMinimumWidth(210)
+        body.addWidget(picker, 2)
+        side = QVBoxLayout()
+        body.addLayout(side, 5)
+        title = label("", "hint", name="reviewTitle", wrap=True)
+        side.addWidget(title)
+        detail = QPlainTextEdit()
+        detail.setReadOnly(True)
+        detail.setObjectName("reviewDetail")
+        detail.setAccessibleName(t("Inputs and changes", "驱动来源与变更"))
+        side.addWidget(detail, 1)
+        roles = dict(active=t("Active", "当前"), undo=t("Undo", "撤销"), redo=t("Redo", "重做"))
+        for row in rows:
+            tag = "v"+row["native"].split("/")[-1]
+            if row["migration"]:
+                tag += t(" · Convert", " · 转换")
+            elif row["changes"] and row["same_operations"]:
+                tag += t(" · Inputs", " · 来源")
+            picker.addItem(f'{row["revision"]:02}   {roles[row["role"]]}   {tag}')
+
+        def select(i):
+            if i < 0:
+                return
+            row = rows[i]
+            if row["migration"]:
+                msg = t("Stored fields will change on opening", "打开时会转换以下存储字段")
+            elif row["changes"] and row["same_operations"]:
+                msg = t("Same operations, different inputs. Future edits can diverge.",
+                        "建模操作相同，输入不同。后续编辑的结果可能不同。")
+            elif i == 0:
+                msg = t("First retained revision", "首个保留的修订")
+            else:
+                msg = t("Changed operations", "建模操作有变化") if row["changes"] else t("Unchanged", "与上次相同")
+            title.setText(msg)
+            detail.setPlainText(self.describe(row, t))
+        picker.currentRowChanged.connect(select)
+        picker.setCurrentRow(next((i for i, r in enumerate(rows) if r["migration"]), undo))
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
+        actions.addWidget(label(t("Design data only. Verify exported geometry separately.",
+                                  "此处仅核对设计数据。导出几何需另行验证。"), "small", wrap=True), 1)
+        close = button("reviewClose", t("Cancel", "取消") if opening else t("Close", "关闭"),
+                       callback=self.reject, role="line")
+        close.setDefault(True)
+        actions.addWidget(close)
+        if opening:
+            accept = button("reviewOpen", t("Open in memory", "在内存中打开"), callback=self.accept, role="action")
+            accept.setAutoDefault(False)
+            actions.addWidget(accept)
+
+    @staticmethod
+    def describe(row, t):
+        import json
+
+        def value(x):
+            return json.dumps(x, ensure_ascii=False, sort_keys=True) if x is not None else "—"
+
+        def changes(items, title):
+            if items:
+                lines.extend(["", title])
+                for item in items:
+                    lines.append(f'{item["path"]}   {value(item.get("before"))} → {value(item.get("after"))}')
+
+        lines = [row["source"] + (" → " + row["native"] if row["source"] != row["native"] else "")]
+        changes(row["migration"], t("On opening", "打开时转换"))
+        links = row["bindings"]
+        for name, ref in links["datums"].items():
+            role = dict(channel="A", companion="B").get(name, name)
+            lines.append(f'{role}   {ref["profile"]} / {ref["edge"]}   {ref["start"]} → {ref["end"]}')
+            if "mode" in ref:
+                mode = t("mirrors A", "镜像 A") if ref["mode"] == "mirror" else t("independent", "独立驱动")
+                lines.append(f'    {mode}   ·   {t("offset", "内偏")} {ref["offset"]}')
+        for name, expr in links["formulas"].items():
+            lines.append(f'{name} = {expr["expression"]}   →   {expr["mm"]:g} mm')
+        changes(row["changes"], t("From previous revision", "与上一修订相比"))
+        for key, rules in links["rules"].items():
+            lines.extend(["", t("Sketch equations", "草图方程") if key == "sketch" else t("Port equations", "双圆方程")])
+            lines.extend(rules)
+        lines.extend(["", t("Dimensions and sources", "尺寸与来源")])
+        for name, field in links["fields"].items():
+            if "mm" in field:
+                text = f'{field["mm"]} mm · {field["source"]}'
+            elif "driver" in field:
+                text = "driver." + field["driver"]
+            else:
+                text = value(field)
+            lines.append(f"{name} ← {text}")
+        return "\n".join(lines)

@@ -1,10 +1,18 @@
-# Forge 0.2.0.dev16 · Linux
+# Forge 0.2.0.dev18+f1912.2 · Linux
+
+**Private Linux candidate / Linux 私有候选** · F1912 uses project-v2-f1912-s1 and features.v16.f1912-s1. Close all writers first. Save DEV17 ordinary projects from their original editor. For feature history use gui --feature-copies → DEV17 and save each valid slot including pending to separate JSON files. No automatic migration.
+
+请先关闭其他写入会话。DEV17 普通工程请在原版另存。组合历史通过 gui --feature-copies 选 DEV17，逐份另存有效档，含待处理档。无自动迁移。安装目录不同的兼容版本仍可能共用恢复档。
+
+**[Before changing versions](Switching.md)** · Save each ordinary history to a new .forge file. RC12 and dev16 share older recovery. Open the copy privately before retiring either installation.
+
+**[换版前另存](Switching.md)** · RC12 与 dev16 共用旧的普通工程恢复目录。请逐一另存到新的 .forge 文件，再用旧版隐私会话核对。
 
 **Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
-RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
 
-RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 的特征恢复槽独立，普通工程与 dev16 共用恢复目录。未签名，仅限本地评估。
 
 RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
 
@@ -35,7 +43,7 @@ TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com) · [English](#english)
 
 ### 1. 核对发行包并准备依赖
 
-先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0.dev16-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
+先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -54,7 +62,7 @@ PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-
 以下示例把程序装入尚不存在的自选目录。`check` 检查五个归档的摘要、包名、版本、平台和文件清单。`install` 再按 [wheel 的 RECORD 规范](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) 回读解包文件，通过后发布安装目录。离线电脑上的安装器只需要 Python 标准库。省略 `--wheelhouse` 时，它从脚本旁的 `wheelhouse` 读取。
 
 ```sh
-prefix="$HOME/Apps/Forge 0.2.0.dev16"
+prefix="$HOME/Apps/Forge 0.2.0.dev18+f1912.2"
 python3.12 -I -B install.py check --wheelhouse ./wheelhouse
 python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
 python3.12 -I -B "$prefix/manage.py" verify
@@ -63,7 +71,7 @@ python3.12 -I -B "$prefix/manage.py" verify
 "$prefix/bin/forge-cad" gui --language zh
 ```
 
-省略 `--prefix` 时，默认目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0.dev16`。应用菜单和登录自启默认均关闭。需要其中一项时，在**首次** `install` 命令后追加 `--menu` 或 `--autostart`。两者可单独选择。带桌面选项的安装路径请避开 `%` 和 `=`。没有图形桌面时可以用 `--version`、`plan` 和 `build`。`plan` 只提出参数方案，实际实体和导出还需 `build` 或图形界面的建模操作。
+省略 `--prefix` 时，默认目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0.dev18+f1912.2`。应用菜单和登录自启默认均关闭。需要其中一项时，在**首次** `install` 命令后追加 `--menu` 或 `--autostart`。两者可单独选择。带桌面选项的安装路径请避开 `%` 和 `=`。没有图形桌面时可以用 `--version`、`plan` 和 `build`。`plan` 只提出参数方案，实际实体和导出还需 `build` 或图形界面的建模操作。
 
 ### 3. 核验、回退和卸载
 
@@ -86,7 +94,7 @@ Forge targets Linux x86-64 with CPython 3.12 and glibc 2.34 or later. Run as an 
 
 ### 1. Verify the release and prepare the wheels
 
-Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0.dev16-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
+Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -105,7 +113,7 @@ PIP_CONFIG_FILE=/dev/null python3.12 -I -m pip --isolated --disable-pip-version-
 Use an unused destination. `check` verifies archive hashes, names, versions, platform tags and file lists. `install` also reads back extracted bytes against the [wheel RECORD format](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) before publishing the new directory. The installer itself uses the Python standard library. Its default wheelhouse is beside the script.
 
 ```sh
-prefix="$HOME/Apps/Forge 0.2.0.dev16"
+prefix="$HOME/Apps/Forge 0.2.0.dev18+f1912.2"
 python3.12 -I -B install.py check --wheelhouse ./wheelhouse
 python3.12 -I -B install.py install --prefix "$prefix" --wheelhouse ./wheelhouse
 python3.12 -I -B "$prefix/manage.py" verify
@@ -114,7 +122,7 @@ python3.12 -I -B "$prefix/manage.py" verify
 "$prefix/bin/forge-cad" gui --language en
 ```
 
-Without `--prefix`, installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0.dev16`. The application menu and login autostart are both off by default. Add `--menu` or `--autostart` to the initial `install` command to opt into either or both. Avoid `%` and `=` in paths when requesting desktop entries. Without a desktop, use `--version`, `plan` and `build`. A plan proposes parameters. Use `build` or the workbench to produce geometry.
+Without `--prefix`, installation uses `${XDG_DATA_HOME:-$HOME/.local/share}/forge-cad/versions/0.2.0.dev18+f1912.2`. The application menu and login autostart are both off by default. Add `--menu` or `--autostart` to the initial `install` command to opt into either or both. Avoid `%` and `=` in paths when requesting desktop entries. Without a desktop, use `--version`, `plan` and `build`. A plan proposes parameters. Use `build` or the workbench to produce geometry.
 
 ### 3. Verify, roll back and uninstall
 

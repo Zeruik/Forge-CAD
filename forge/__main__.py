@@ -27,6 +27,8 @@ def main(argv=None):
     gui.add_argument("--language", choices=["en", "zh"])
     gui.add_argument("--private", action="store_true", help="disable session recovery and task log")
     gui.add_argument("--self-test", action="store_true", help="start the workbench privately and verify a sample without showing a window")
+    gui.add_argument("--feature-copies", action="store_true",
+                     help="review closed feature recovery and save full copies without starting an editor")
     gui.add_argument("--portable", action="store_true", help="use a local data directory next to the embedded runtime")
     commands.add_parser("plugins", help="list the built-in tool registry")
     proposal = commands.add_parser("plan", help="review a proposal without building it")
@@ -41,8 +43,11 @@ def main(argv=None):
     from . import graph_cli
     graph_cli.register(commands)
     features = commands.add_parser("features", help="inspect, build or check an experimental feature design")
-    features.add_argument("action", choices=["plan", "build", "check", "outline", "taper", "diameter", "rc2-copy", "rc3-copy"],
-                          help="compatibility copies freeze unsupported constraints and omit history")
+    features.add_argument("action", choices=["plan", "build", "check", "outline", "taper", "diameter",
+                                             "review", "probe", "rc2-copy", "rc3-copy", "rc12-copy"],
+                          help="review checks the complete native timeline, formulas and datums. "
+                               "rc12-copy checks all revisions and keeps undo/redo. "
+                               "rc2-copy and rc3-copy freeze constraints and omit history")
     features.add_argument("file", type=Path)
     binding = features.add_mutually_exclusive_group()
     binding.add_argument("--center-hole", metavar="ID", help="plan/build: bind both axes to host center")
@@ -78,18 +83,36 @@ def main(argv=None):
     binding.add_argument("--share", nargs=2, metavar=("ID", "WITH"), help="diameter: join the other group")
     binding.add_argument("--detach", nargs=1, metavar="ID", help="diameter: make this group independent")
     binding.add_argument("--size", nargs=2, metavar=("ID", "MM"), help="diameter: resize all linked groups")
+    binding.add_argument("--reviewed", metavar="SOURCE_SHA256",
+                         help="review: copy exactly this reviewed input to a new native history with -o")
     binding.add_argument("--against", type=Path, metavar="REFERENCE",
-                         help="check: compare a ZIP with a rebuilt feature design or active history revision")
+                         help="review: full histories. check: ZIP and rebuild. probe: second design.")
+    features.add_argument("--edits", type=Path, metavar="MENU.json",
+                          help="probe only: compare finite dimension edits without saving or building")
     features.add_argument("-o", "--out", type=Path, help="new ZIP for build or new JSON for diameter edits or compatibility copies")
     args = parser.parse_args(argv)
     try:
         if args.command in (None, "gui"):
+            copies = getattr(args, "feature_copies", False)
+            if copies and (args.file or args.private or args.self_test):
+                parser.error("--feature-copies cannot open a project or run with --private or --self-test")
             from .app import launch
             return launch(getattr(args, "language", None), getattr(args, "file", None),
                           getattr(args, "private", False), getattr(args, "portable", False),
-                          self_test=getattr(args, "self_test", False))
+                          self_test=getattr(args, "self_test", False), feature_copies=copies)
         if args.command == "features":
             from .features import execute
+            if args.reviewed is not None and args.action != "review":
+                parser.error("Use --reviewed only with features review")
+            if args.action == "probe":
+                if not args.against or not args.edits or args.out:
+                    parser.error("Use features probe LEFT --against RIGHT --edits MENU.json without -o")
+                from .edit_response import probe
+                report = probe(args.file, args.against, args.edits)
+                _print(report)
+                return report["exit"]
+            if args.edits is not None:
+                parser.error("Use --edits only with features probe")
             if args.impact:
                 if args.action != "plan" or args.out:
                     parser.error("Use features plan ORIGINAL --impact PROPOSED without -o")
@@ -193,6 +216,14 @@ def main(argv=None):
                     return 0
             if args.action == "diameter":
                 parser.error("Choose --inspect-link, --join-at, --share, --detach or --size")
+            if args.action == "review":
+                if any(v is not None for v in (args.move_pocket, args.center_hole, args.release_pocket,
+                                                args.adopt_pocket, args.fit_pocket)):
+                    parser.error("Use geometry edits with plan or build")
+                from .native_review import run
+                report = run(args.file, out=args.out, reviewed=args.reviewed, against=args.against)
+                _print(report)
+                return 0 if report.get("comparison", {}).get("matches", True) else 1
             if args.against is not None:
                 if args.action != "check" or args.out is not None:
                     parser.error("--against requires features check without --out")

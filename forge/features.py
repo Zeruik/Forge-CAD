@@ -83,8 +83,8 @@ class Conflict(catalog.DesignError):
         if pitch:
             axis, value, low, high = pitch
             if high + _EPS < low:
-                en = f"{axis} pitch cannot fit. Reduce count or diameter, or move the first hole."
-                zh = f"{axis} 方向无可用孔距。请减少孔数、减小孔径或移动首孔。"
+                en = f"{axis} pitch cannot fit. Reduce count or diameter, or adjust the row position."
+                zh = f"{axis} 方向无可用孔距。请减少孔数、减小孔径或调整阵列位置。"
             else:
                 limits = f"{low:.12g}–{high:.12g} mm"
                 en = f"{axis} pitch {value:.12g} mm · spacing and edge limits {limits}."
@@ -350,15 +350,21 @@ def _plan(features, solved):
             _check(1 <= d <= 40, "bounds", path + ".diameter", key)
             dx = read("pitch_x", (host.x, host.length, x0, cols)) if cols > 1 else 0
             dy = read("pitch_y", (host.y, host.width, y0, rows)) if rows > 1 else 0
-            # Hold origin, diameter and host fixed. Other cuts are checked separately.
+            # A right/top constraint anchors the LAST bore, not the first.
+            # These pitch bounds hold that anchor, host, diameter and counts fixed.
+            # Other cuts and any coupled field changes still need a full check.
+            sx, sy = solved[f["x"]], solved[f["y"]]
+            right, top = sx.get("layout") == "right", sy.get("layout") == "top"
+            ax = host.x + host.length - sx["offset"] if right else x0
+            ay = host.y + host.width - sy["offset"] if top else y0
             limits = {}
-            for axis, count, pitch, origin, start, span in (
-                    ("x", cols, dx, x0, host.x, host.length),
-                    ("y", rows, dy, y0, host.y, host.width)):
+            for axis, count, pitch, room in (
+                    ("x", cols, dx, ax - host.x if right else host.x + host.length - ax),
+                    ("y", rows, dy, ay - host.y if top else host.y + host.width - ay)):
                 if count == 1:
                     continue
-                maximum = (start + span - origin - d/2 - WEB) / (count - 1)
-                if host.fits_bore(x0, y0, d/2):
+                maximum = (room - d/2 - WEB) / (count - 1)
+                if host.fits_bore(ax, ay, d/2):
                     limits[axis] = (axis.upper(), pitch, d + WEB, maximum)
                 if pitch - d < WEB - _EPS:
                     raise Conflict("pitch", path + ".pitch_" + axis, key, pitch=limits.get(axis))
@@ -367,7 +373,8 @@ def _plan(features, solved):
                     tag = key if op == "hole" else f"{key}__r{row+1}c{col+1}"
                     x, y, radius = x0 + col*dx, y0 + row*dy, d/2
                     if not host.fits_bore(x, y, radius):
-                        axis = "x" if x + radius + WEB > host.x + host.length + _EPS else "y"
+                        x_margin = min(x - host.x, host.x + host.length - x)
+                        axis = "x" if x_margin - radius < WEB - _EPS else "y"
                         raise Conflict("edge", path, tag, target, pitch=limits.get(axis))
                     if target == body:
                         if loop:
@@ -666,6 +673,15 @@ def execute(action, path, out, *, move=None, center=None, release=None, adopt=No
     edits = sum(v is not None for v in (move, center, release, adopt, fit))
     if edits > 1 or (edits and action not in ("plan", "build")):
         raise catalog.DesignError("Use geometry edits with plan or build.", "几何修改仅适用于 plan 或 build。")
+    if action == "rc12-copy":
+        from .feature_history import write_rc12
+        timeline = History.unpack(read_limited(path, LIMIT))
+        data = timeline.rc12_copy()
+        write_rc12(out, data)
+        return {"target": "RC12", "format": decode(data, LIMIT)["format"], "sha256": sha(data),
+                "revisions": len(timeline.revisions), "cursor": timeline.cursor,
+                "undo": timeline.cursor, "redo": len(timeline.revisions)-timeline.cursor-1,
+                "scope": "All supplied revisions. A single design has no prior history."}
     if action in ("rc2-copy", "rc3-copy"):
         if out is None or out.suffix.lower() != ".json":
             raise catalog.DesignError("Choose a new JSON path.", "请选择新 JSON 路径。")

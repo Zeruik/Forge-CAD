@@ -1,5 +1,21 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0.dev18+f1912.2 · Private Linux candidate / Linux 内部候选
+
+- Compatible builds share the F1912 recovery family. Close other editors, then use `forge-cad gui --feature-copies` to review DEV17 separately. Keep a full JSON copy of every valid slot, including pending work. A compatibility copy may lose history.
+- 兼容构建共用 F1912 恢复目录。先关闭其他编辑器，再用 `forge-cad gui --feature-copies` 单独核对 DEV17。请逐份另存有效档的完整 JSON，包括待处理档。兼容副本可能丢失历史。
+- After an interruption, keep the exact pending backup. Resume autosave only after reviewing the three records and confirming the backup. If the records change or validation fails, keep all originals and save edits separately.
+- 轮换中断后保留待处理档的原样备份。核对三份记录并确认备份后再恢复自动保存。若记录改变或校验失败，请保留原档，将修改另存。
+- The Linux package checks build identity before assembly. This source review adds regression checks and updates notes after the private package was built. No Windows build or full upgrade result is claimed.
+- Linux 打包前检查版本一致性。本次源码复核在私有包构建后补充测试和说明，未验证 Windows 构建或完整升级。
+
+## 0.2.0.dev17+f198.2 · Internal candidate / 内部候选
+
+- Identify an unreadable future revision by its position and redo status after verifying the history checksum. / 核验历史摘要后，指出无法读取的修订位置及是否在重做中。
+- Isolate ordinary recovery by build version. Review the next redo and copy older histories without rotating them. / 按构建版本隔离普通工程恢复。可查看下一步重做，将旧历史另存，保留原目录。
+- Keep the interrupted-rotation safeguard and package both recovery guides. / 保留轮换中断保护，随包提供两份恢复指南。
+- Keep separate complete feature JSON files. No format upgrade. / 组合特征完整 JSON 请分版本保存。未改文件格式。
+
 ## 0.2.0.dev16 · Unreleased / 未发行
 
 - Edit a second angled slot with its own directed reference or mirror the first between facing sides. Review link changes in the feature editor. / 双槽可独立定位或对相向竖边的中线镜像，在组合特征中检查驱动变化。

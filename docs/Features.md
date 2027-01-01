@@ -2,9 +2,98 @@
 
 **Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
-RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 recovery is separate. Unsigned local evaluation preview.
+## Compare finite dimension edits · 对比有限尺寸试改
 
-RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 使用独立恢复槽。未签名，仅限本地评估。
+The local candidate adds a read-only CLI for two native designs or full histories with active rectangular feature revisions v1–4. Keep your originals. Start with the supplied `examples/tray.features.json` and a second copy. In the editor you can select the array and replace a symmetric pitch with its current number in the second copy. Keep the preview and save the history to a new JSON file. In both designs, check the field names under `fields`. Save a separate UTF-8 file called `edits.json` with these contents.
+
+本地候选可只读对比两份原生设计或完整历史。当前修订须为 v1–4 矩形板件。保留原件。例如打开 `examples/tray.features.json` 的副本，选中孔阵列，将一个等边距公式改成其当前数值。确认预览，另存完整历史到新文件。核对两边 `fields` 中的字段名，单独保存下列 UTF-8 文件 `edits.json`。
+
+```json
+{"format":"forge.edit-probes/1","cases":[
+  {"id":"longer","set":{"length":"13 cm"}},
+  {"id":"both","set":{"length":136,"width":"88 mm"}}
+]}
+```
+
+```sh
+forge-cad features probe examples/tray.features.json --against second.json --edits edits.json
+```
+
+Each case starts from the two original active revisions. All lengths in one case change together. Use 1–24 cases and 1–8 independent lengths per case, within 16 KiB. Use a unique ID matching `[a-z][a-z0-9_]{0,31}`. A number means mm. Use strings for units. Edit the inputs to a formula or wall reference. Attempts to replace a linked output, write the same driver twice, use an unknown field or skip an invalid redo revision stop the comparison. No file is written.
+
+每组从双方原始当前修订重新开始，组内尺寸同时修改。文件上限 16 KiB，接受 1 至 24 组，每组 1 至 8 个独立长度。标识须唯一，符合 `[a-z][a-z0-9_]{0,31}`。数字按毫米解释，有单位时用字符串。请改公式或边距引用的独立输入。覆盖关联输出、重复写同一驱动量、未知字段或无效重做记录都会阻止试改。命令不写文件。
+
+| Exit / 退出码 | Meaning / 含义 |
+| --- | --- |
+| 0 | At least one effective change, all cases accepted and matched. 至少一组实际改变，全部通过且有序操作相同。 |
+| 1 | Different initial operations, different operations after an edit, or only one side accepted. 起始或试改后的操作不同，或只有一边允许编辑。 |
+| 2 | Invalid request or unreadable input. 请求或输入无效。 |
+| 3 | No informative joint change, or some cases failed on both sides. 未观察到双方有效变化，或部分输入两边都拒绝。 |
+
+Check `baseline` for file, history, active definition and operation identity. Follow `first_difference` and the case's `first_operation` (zero-based) or `issue` to locate a discrepancy. Compare `changed_dimensions`, bore centers and `direct_dependencies`. Operation order and IDs count. Matching samples cannot prove global equivalence. This analysis never rebuilds solids. Verify actual exports separately.
+
+在 `baseline` 中分别核对文件、历史、当前定义及有序操作。用 `first_difference` 找到第一处差异，再看该组的 `first_operation`（从零计）或 `issue`。对照 `changed_dimensions`、孔位及 `direct_dependencies`。操作顺序和标识也参与比较。有限命中无法证明全局等价。此步骤不重建实体，需另行检查真实导出。
+
+A catalogue constraint can limit an intermediate parameter before any cut moves. For an independent input edit, a derived failure identifies the driver and its direct inputs. The UI lists up to three related feature fields. The CLI includes all such fields and their driver keys in `issue.driver.bound_fields`. A link describes a dependency, not the existence of a physical feature from the catalogue part. If you change the formula itself, the old links cannot explain a proposed graph.
+
+中间参数可能先触发驱动模型的约束。修改独立输入时，派生量报错会标出驱动名和直接输入。界面最多列出三个相关字段，命令行在 `issue.driver.bound_fields` 中保留完整字段与驱动量对照。比如 `bracket.height` 可间接影响孔位，板件本身无需有立板。改变公式时不会用旧引用解释新关系。
+
+With a right or top wall reference, pitch limits hold the last bore on that axis fixed. Limits assume unchanged host, count, other edits and diameter. Other features can narrow the usable range. 右边或上边约束固定该方向的末孔。孔距提示假定宿主、孔数、孔径及其余输入不变。其他特征可能进一步缩小可用范围。
+
+## Check a native history before editing · 编辑前核对原生历史
+
+**Local development candidate.** Start with a separate full JSON backup. Choose **Open copy** in the feature editor. When a conversion is needed, select each marked row to inspect its stored and proposed values. Cancel leaves the current work unchanged. **Open in memory** creates no file. **Review history…** lets you inspect a past or redo revision without moving the cursor. Use **Save as** with a fresh JSON name to preserve the current timeline. Reopen that file before handing it off.
+
+**本地开发候选。** 请先单独备份完整 JSON。在组合特征中点**打开副本**。需要转换时，逐条点选有标记的修订，核对原值和拟转换的值。取消会保留当前工作。**在内存中打开**不会创建文件。用**核对历史…**查看撤销或重做分支，当前修订保持不动。用**另存为**选择新 JSON 文件名，重开复核后再交接。
+
+```sh
+forge-cad features review tray.json
+forge-cad features review tray.json --reviewed SOURCE_SHA256 -o tray.native.json
+forge-cad features review tray.json --against tray.native.json
+```
+
+Replace `SOURCE_SHA256` with `source_sha256` from the first command. The second command checks those exact bytes again and reads the newly written copy back. It refuses existing names and recognized recovery filenames. If publication is unconfirmed, keep both files and inspect the copy before retrying. Comparison checks the entire canonical sequence and zero-based cursor. Exit codes are 0 for a match, 1 for a different valid history and 2 for a rejected input or operation. `identical_input` separately checks file bytes. Input digests identify reviewed data and provide no signature. Revision numbers shown in the report start at 1. Change paths use zero-based array indices.
+
+把第一条命令返回的 `source_sha256` 填到第二条命令的 `SOURCE_SHA256`。另存前会复核原件字节，写后会回读副本。拒绝覆盖现有文件或使用已知恢复文件名。若提示副本未确认，请保留两份文件，先检查结果再试。对照检查全部规范化修订和从 0 开始的游标。退出码 0 表示一致，1 表示有效历史不同，2 表示输入或操作被拒绝。另用 `identical_input` 核对原始字节。摘要用于识别已核对内容，不提供签名。报告中的修订编号从 1 开始，变更路径里的数组下标从 0 开始。
+
+| Check / 核对项 | Meaning / 含义 |
+|---|---|
+| `migration` | On opening, a prototype v1 equal-margin layout becomes v2. A schema-1 driver receives explicit imported sources and no formulas. Equivalent numeric spellings can change. Any other conversion is refused. / 早期 v1 等边距布局转为 v2。第 1 版参数图会补全导入来源和空公式表。数值相等时写法可能变化。拒绝其他转换。 |
+| `changes`, `same_operations` | Compare adjacent revisions. The same cut can be driven by another directed edge, a different expression, or independent B instead of mirrored B. Inspect the segment, offset and rule. E numbers belong to one revision. / 比较相邻修订。即使切除操作相同，定向边、公式、B 槽独立或镜像关系也可能改变。请核对边段、内偏与方程。E 编号仅对当次修订有效。 |
+| `--against` | Compare matching revision positions in two files, including hidden redo, sources and formulas. A single design contributes only one revision. No historical reconstruction. / 对照两份文件的对应修订，包含重做、来源和公式。单份设计只含一条修订，无法推回既往历史。 |
+| Recovery / 恢复 | An unsupported nested version in either recovery slot blocks rotation. Check the startup message for the restored source. Save separately and keep both slots. Clearing local history explicitly removes recovery records. / 任一恢复槽含不支持的内部图版本时会阻止轮换。请看启动提示确认恢复来源，单独另存并保留两个槽。手动确认清除本机记录会删除恢复快照。 |
+
+The check is local and validates design data through feature v16. A new edit after undo replaces redo. At the 32-revision limit a new edit at the end retires the oldest row. Keep the source. Rebuild and inspect exported geometry separately. ZIP, STEP and STL omit editing history. RC12 reads at most v13.
+
+核对在本地进行，支持至特征 v16。撤销后确认新编辑会替换重做记录。满 32 条时在末尾新增修订会移除最早一条。请保留原件，并另行重建核验几何。ZIP、STEP 和 STL 不含编辑历史。RC12 最高支持 v13。
+
+## Local candidate · RC12 editable history / 本地候选 · RC12 可编辑历史
+
+**English.** Save a full JSON backup first. After applying or cancelling a preview, choose **RC12 history…** in the feature editor and pick an unused JSON name outside recovery. The command below checks the same data. It never runs the old application. Open the new file with **Open copy** in RC12, check undo and redo before editing, then save edits under another name. The compatibility copy does not mark pending work saved or rotate a recovery slot.
+
+**中文。** 先用“另存为”备份完整 JSON。确认或取消预览后，在组合特征编辑器点 **RC12 完整历史…**，在恢复目录外选择未使用的 JSON 文件名。下方命令执行相同检查，无需启动旧程序。随后用 RC12“打开副本”，先核对撤销与重做，再编辑并另存新文件。兼容副本不会把当前编辑标为已保存，也不会轮转恢复记录。
+
+```sh
+forge-cad features rc12-copy organizer.json -o organizer.rc12.json
+```
+
+| All retained revisions / 所有保留的修订 | Decision / 处理 |
+|---|---|
+| v1–v4 · parameters, arrays, centering and offsets / 参数、阵列、居中及边距 | Preserve driver formulas, provenance, identities and bindings / 保留驱动公式、来源、标识及引用 |
+| v5–v10 · tapered and orthogonal profiles, directed edges, equations, twin ports / 双斜边、正交轮廓、定向边、方程及双圆 | Keep native revisions and constraints / 保留原生修订及约束 |
+| v11–v13 · window and single square or round channel / 矩形窗和单条方端或圆端槽 | Check the RC12 vertical tip calculation too. Borderline values can disagree due to floating-point order / 竖槽额外按 RC12 运算顺序检查槽端，浮点临界值可能有差异 |
+| v14 fixed slope, v15 angle or v16 independent/mirrored pair / v14 固定斜率、v15 角度、v16 独立或镜像双槽 | Refuse the entire copy, even in undo or redo. Keep the newer JSON / 即使仅存在于撤销或重做中，也拒绝整个副本，保留新版 JSON |
+| Bad checksum, invalid references or unknown format / 校验失败、引用失效或未知格式 | Refuse. Return to the originating editor and last valid backup / 拒绝，回到原编辑器和上次有效备份 |
+
+The history version is the highest feature version across the timeline. Undo only moves the cursor. A new edit after undo replaces redo. At most 32 retained revisions transfer. A standalone design has one revision. Reformatting JSON may change file bytes. If opening changed a stored value, type, formula spelling or schema, review a separate normal save and reopen that file before trying again. The copy checks all revisions and reads back the saved bytes. If verification fails, keep the source and inspect any new file. STEP, STL, ZIP and frozen RC2/RC3 copies cannot restore history.
+
+历史版本取所有修订中的最高特征版本。撤销只移动游标，撤销后另做修改会取代重做分支。最多保留 32 个修订，单份设计只含一个修订。JSON 排版变化可能改变文件字节。打开时如果改写了值、数值类型、公式写法或版本，先常规另存，核对并重开新文件后再试。兼容另存逐个检查修订并回读落盘字节。若未能确认写入，请保留原件并检查新文件。STEP、STL、ZIP 和冻结的 RC2/RC3 副本均无法恢复历史。
+
+### Earlier releases / 既有发行
+
+RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
+
+RC12 · [理线盒与变更影响](Routing.md)。修改边界时预览各开口的移动，拆边时选择继承段，确认前核对驱动方程。仅一条盲槽，可选水平或竖向圆端，保留水平方端。RC11 最高读 v11，含 v12、v13 重做记录的历史也会拒绝。关闭另一编辑器，分别保留 v8 至 v13 的完整 JSON 原件。打开副本后未保存仅在内存，撤销不能降级。ZIP、STEP、STL 不含编辑历史。RC12 的特征恢复槽独立，普通工程与 dev16 共用恢复目录。未签名，仅限本地评估。
 
 RC11 · [New cable box](Routing.md). Edit linked circles, a through window and a square-ended blind channel beside the storage pocket. Open copy works in memory. Save v8–v11 originals separately as full JSON before switching editors. RC10 reads up to v9. Undo retains redo and cannot downgrade a file. ZIP, STEP and STL omit the timeline. RC11 has its own recovery slot.
 
@@ -14,8 +103,8 @@ RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯�
 
 **RC10 与 RC9 切换** · 先另存完整 RC9 JSON 并关闭另一编辑器。打开副本只读入内存，请用新名称另存。RC10 可以读取 v8。RC9 无法打开 v9，即使只在重做分支含尺寸草图。恢复槽独立。本地 JSON 历史不依赖二维码、账号或联网。ZIP、STEP、STL 不含撤销历史。参见[双槽板实操](Sketch.md)。
 
-Forge 0.2.0.dev16. The 0.1.0 installer does not include this editor.
-Forge 0.2.0.dev16。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0.dev18+f1912.2. The 0.1.0 installer does not include this editor.
+Forge 0.2.0.dev18+f1912.2。0.1.0 安装包不包含此编辑器。
 
 ## Two locating edges · 双定位边（RC9）
 
@@ -331,7 +420,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0.dev16. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0.dev18+f1912.2. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.

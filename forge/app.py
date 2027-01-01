@@ -13,32 +13,37 @@ from . import APP_ID, AUTHOR, __version__, catalog
 from .art import icon
 from .dialogs import Dialogs
 from .jobs import JobError, Runner
-from .projects import Recovery, Timeline
+from .projects import ProtectedSnapshot, Recovery, RotationUncertain, Timeline
 from .shell import Shell
+from .switching import Profiles
 from .theme import prepare_fonts
 from .widgets import refresh
 
 
 class Workbench(QMainWindow, Shell, Dialogs):
-    def __init__(self, language=None, file=None, state: Path | None = None):
+    def __init__(self, language=None, file=None, state: Path | None = None, *, profiles: Profiles | None = None):
         super().__init__()
         self.has_chinese = bool(QFontDatabase.families(QFontDatabase.SimplifiedChinese))
         self.lang = language or ("zh" if self.has_chinese and QLocale.system().language() == QLocale.Chinese else "en")
         self.dark, self.mode = False, "edges"
         self.dimensions = True
         self.setWindowIcon(icon("mark"))
+        self.profiles = profiles
         self.lock = None
         self.recovery = None
+        self.recovery_failed = False
         self.warn_private = False
         if state is not None:
             try:
+                if self.profiles:
+                    self.profiles.check_current()
                 state.mkdir(mode=0o700, parents=True, exist_ok=True)
                 self.lock = QLockFile(str(state / "session.lock"))
                 if self.lock.tryLock(0):
                     self.recovery = Recovery(state)
                 else:
                     self.warn_private = True
-            except OSError:
+            except (OSError, RuntimeError):
                 self.warn_private = True
         self.runner = Runner(state if self.recovery else None)
         self.timer = QTimer(self)
@@ -112,8 +117,15 @@ class Workbench(QMainWindow, Shell, Dialogs):
             return False
         return True
 
+    def sync_previous(self):
+        self.save_previous.setVisible(bool(self.recovery and self.recovery.has_previous_copy))
+        self.save_previous.setEnabled(not self.runner.busy)
+
     def sync_controls(self):
+        self.sync_previous()
         busy, valid = self.runner.busy, self.product is not None
+        self.version_button.setVisible(bool(self.profiles and self.recovery))
+        self.version_button.setEnabled(not busy)
         self.open_button.setEnabled(not busy)
         self.save_button.setEnabled(not busy and valid)
         self.export_button.setEnabled(not busy and valid)
@@ -244,13 +256,34 @@ class Workbench(QMainWindow, Shell, Dialogs):
         self.show_design(reset)
         self.sync_controls()
         self.ready_status()
+        problem = None
         if self.recovery:
             try:
                 self.recovery.update(timeline)
+            except RotationUncertain:
+                problem = self.t(
+                    "Recovery stopped. The previous snapshot may have changed. "
+                    "Save a new .forge file now and check both snapshots before reopening.",
+                    "自动恢复已停止，上一代快照可能已变更。请立即另存新的 .forge 文件，重开前核对两代快照。")
+            except ProtectedSnapshot:
+                problem = self.t(
+                    "A snapshot could not be verified. Existing files were kept. "
+                    "Save this history as a separate .forge file before closing or changing versions.",
+                    "有一份快照无法核验，已保留原文件。关闭或切换版本前，请将当前历史另存为独立的 .forge 文件。")
             except OSError:
-                self.feedback(self.t("Recovery write failed. Save the project manually.",
-                                     "自动恢复写入失败，请手动保存工程。"), "hint")
-        if self.warn_private:
+                problem = self.t("Recovery write failed. Save this project as a separate .forge file.",
+                                 "自动恢复写入失败。请将工程另存为独立的 .forge 文件。")
+            self.recovery_failed = problem is not None
+        self.sync_previous()
+        if problem:
+            if self.recovery.has_previous_copy:
+                problem = self.t(
+                    "A previous snapshot is on disk. Choose Save previous to keep it in a new file. "
+                    "Save the current project separately before closing. Restart after checking both files.",
+                    "磁盘上有待处理的上一代快照。请用「另存上一代」保存到新文件，关闭前单独保存当前工程。核对两份文件后重启。")
+            self.message(self.t("Automatic recovery paused", "自动恢复已暂停"), problem)
+            self.feedback(self.t("Save manually before closing", "关闭前请手动保存"), "hint")
+        elif self.warn_private:
             self.feedback(self.t("Recovery location busy or unavailable. Running privately.",
                                  "恢复目录被占用或不可用，已使用隐私会话。"), "hint")
         elif self.damaged or self.runner.ledger.interrupted:
@@ -259,9 +292,12 @@ class Workbench(QMainWindow, Shell, Dialogs):
                 "Only a validated model is shown. Check the history before continuing.",
                 "检测到中断的建模任务或损坏的快照。只展示已通过验证的模型，请核对历史版本。"))
             self.damaged = self.runner.ledger.interrupted = False
+        elif action == "initial" and self.recovery and self.profiles and self.profiles.has_legacy_location():
+            self.feedback(self.t("Switching versions? Choose Version copies to save older histories.",
+                                 "换版时，请用「换版另存」保留旧版历史。"), "hint")
         elif action == "recover":
             self.feedback(self.t("Local session restored and verified", "已恢复并核验上次本机会话"), "ok")
-        if not self.runner.ledger.writable:
+        if not problem and not self.runner.ledger.writable:
             self.feedback(self.t("Task log is unavailable.", "无法写入任务记录。"), "hint")
 
     def cancel_job(self):
@@ -331,10 +367,20 @@ class Workbench(QMainWindow, Shell, Dialogs):
             if answer != QMessageBox.Yes:
                 event.ignore()
                 return
-        if not self.recovery and self.product and self.has_unsaved() and len(self.timeline.revisions) > 1:
+        unprotected = ((not self.recovery or self.recovery_failed) and self.product
+                       and self.has_unsaved() and len(self.timeline.revisions) > 1)
+        previous_pending = self.recovery and self.recovery.has_previous_copy
+        if unprotected or previous_pending:
+            warnings = []
+            if unprotected:
+                warnings.append(self.t("The current history may not be recoverable.", "当前历史可能无法恢复。"))
+            if previous_pending:
+                warnings.append(self.t("The previous snapshot still needs a separate copy. "
+                                       "Recovery stays paused until you use Save previous and restart.",
+                                       "仍需单独保存上一代快照。使用「另存上一代」并重启后才能恢复自动写入。"))
+            warnings.append(self.t("Close without saving?", "确认不保存直接关闭？"))
             answer = QMessageBox.question(
-                self, self.t("Unsaved history", "历史尚未保存"),
-                self.t("This session has no recovery file. Close without saving?", "此会话没有恢复文件，确认不保存直接关闭？"),
+                self, self.t("Unsaved history", "历史尚未保存"), "\n".join(warnings),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
@@ -348,7 +394,7 @@ class Workbench(QMainWindow, Shell, Dialogs):
         super().closeEvent(event)
 
 
-def launch(language=None, file=None, private=False, portable=False, *, self_test=False):
+def launch(language=None, file=None, private=False, portable=False, *, self_test=False, feature_copies=False):
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setOrganizationName(AUTHOR)
     app.setApplicationName("ForgeCAD")
@@ -361,9 +407,20 @@ def launch(language=None, file=None, private=False, portable=False, *, self_test
     if portable:
         root = Path(sys.executable).resolve().parents[1]
         state = (root if (root / "Forge.portable").is_file() else Path.cwd()) / "user-data"
-    # Keep project/1 recovery available to a side-by-side 0.1.0 installation.
-    state = None if private or self_test else state / "project-v2"
-    window = Workbench(language, file, state)
+    # Older ordinary snapshots are read only on an explicit handoff request.
+    profiles = Profiles(state)
+    if feature_copies:
+        # Do not start a Workbench here. Its normal startup can acquire a lock
+        # and rotate a same-version profile before the user has made a backup.
+        from .feature_copies import FeatureCopies
+        from .theme import style
+        lang = language or ("zh" if QLocale.system().language() == QLocale.Chinese else "en")
+        view = FeatureCopies(None, profiles, lang)
+        style(view, False)
+        view.exec()
+        return 0
+    state = None if private or self_test else profiles.current
+    window = Workbench(language, file, state, profiles=profiles)
     if self_test:
         window.setAttribute(Qt.WA_DontShowOnScreen, True)
         # Use the normal workbench, execution pipeline and native paint path.

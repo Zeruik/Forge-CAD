@@ -11,6 +11,7 @@ PAIRED = "forge.routing/6"
 SLOTS = {"channel": "tie_channel", "companion": "companion"}
 ANGLED = "forge.routing/4"
 VERTICAL = "forge.routing/3"
+FORMATS = {f.V11: FORMAT, f.V12: ROUND, f.V13: VERTICAL, f.V14: ANGLED, f.V15: DEGREES, f.V16: PAIRED}
 SIDE = {"offset": "20", "center_y": "106", "length": "60", "width": "8", "depth": "5"}
 DEFAULT = {"window": {"length": "34", "width": "12", "drop": "27"},
            "channel": {"extension": "10", "width": "6", "rise": "23", "depth": "3"}}
@@ -74,7 +75,7 @@ def compile_layout(doc):
     paired = doc.get("format") == f.V16
     angled = paired or doc.get("format") in (f.V14, f.V15)
     rounded = angled or vertical or doc.get("format") == f.V12
-    expected = {f.V11: FORMAT, f.V12: ROUND, f.V13: VERTICAL, f.V14: ANGLED, f.V15: DEGREES, f.V16: PAIRED}[doc["format"]]
+    expected = FORMATS[doc["format"]]
     require(type(graph) is dict and graph.get("format") == expected
             and (not rounded or "channel" in graph)
             and paired == ("companion" in graph)
