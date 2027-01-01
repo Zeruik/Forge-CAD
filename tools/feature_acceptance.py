@@ -165,6 +165,39 @@ def file_action(key, name, *, existing=False):
     if not existing and key not in ("load", "compare"):
         assert not (out / name).exists(), ("duplicate test output", key, name)
 
+    # Older installed readers have no review step. Never accept a generic dialog.
+    review_timer = QTimer()
+    reviewed = False
+    expected = False
+    if key == "load":
+        from forge import feature_editor
+        review_type = getattr(feature_editor, "HistoryReview", None)
+        if review_type is not None:
+            from forge.native_review import inspect
+            from PySide6.QtWidgets import QListWidget, QPushButton
+            target, report = inspect(source)
+            expected = report["standalone"] or any(r["migration"] for r in report["revisions"])
+
+            def review_open():
+                nonlocal reviewed
+                box = app.activeModalWidget()
+                if not isinstance(box, review_type):
+                    return
+                review_timer.stop()
+                try:
+                    assert expected and box.parent() == editor and box.objectName() == "nativeHistoryReview"
+                    assert box.findChild(QListWidget, "reviewRows").count() == len(report["revisions"])
+                    assert box.findChild(QPushButton, "reviewClose").isDefault()
+                    assert checkpoint_bytes() == stored and (out / name).read_bytes() == source
+                    click(box.findChild(QPushButton, "reviewOpen"))
+                    assert not box.isVisible()
+                    reviewed = True
+                finally:
+                    if box.isVisible():
+                        box.reject()
+
+            review_timer.timeout.connect(review_open)
+
     def respond():
         modal = app.activeModalWidget()
         assert isinstance(modal, QFileDialog)
@@ -186,6 +219,8 @@ def file_action(key, name, *, existing=False):
             if field.text() != name:
                 type_into(field, name)
         assert action.isEnabled() and field.text() == name, (key, name, field.text())
+        if key == "load" and review_type is not None:
+            review_timer.start(80)
         click(action)
 
     def abort():
@@ -211,7 +246,13 @@ def file_action(key, name, *, existing=False):
         QTimer.singleShot(120, confirm)
     else:
         QTimer.singleShot(220, drive)
-    command(editor.tools[key])
+    try:
+        command(editor.tools[key])
+    finally:
+        review_timer.stop()
+    assert reviewed == expected, (key, name, "history review")
+    if reviewed:
+        assert editor.timeline == target
     assert (out / name).is_file(), editor.notice.text()
     if key == "load":
         assert (out / name).read_bytes() == source and checkpoint_bytes() == stored
