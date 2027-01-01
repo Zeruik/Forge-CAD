@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
 
-from forge import catalog, diameters, features as f, feature_history as h
+from forge import catalog, diameters, features as f, feature_handoff, feature_history as h
 
 
 class TaperTests(TestCase):
@@ -70,11 +70,20 @@ class TaperTests(TestCase):
             self.assertEqual(store.read(), (None, False))
             store.update(current.move(-1))
             store.update(current)
-            with mock.patch.object(h, "__version__", "other"):
+            # Compatible builds share the storage family even when the package version changes.
+            with mock.patch("forge.__version__", "0.2.0.dev18+f1912.3"):
+                compatible = h.Checkpoints(path)
+                self.assertEqual(compatible.latest, path / "features.v16.f1912-s1.current.json")
+                self.assertEqual(compatible.read(), (current, False))
+            # Exercise a different v16 namespace in the same directory, including clear().
+            with mock.patch.object(h, "FEATURE_PREFIX", feature_handoff.SOURCES["dev17"][1]):
                 other = h.Checkpoints(path)
                 self.assertNotEqual(store.latest, other.latest)
+                self.assertEqual(other.read(), (None, False))
                 other.update(before)
+                self.assertEqual(other.read(), (before, False))
                 other.clear()
+                self.assertFalse(other.latest.exists())
             self.assertEqual(store.read(), (current, False))
             store.latest.write_bytes(b"{")
             recovered, damaged = store.read()

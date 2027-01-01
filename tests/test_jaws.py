@@ -68,7 +68,7 @@ class Jaws(unittest.TestCase):
         self.assertEqual(h.History.unpack(data).move(1), new)
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            legacy = folder / f"features.v7.{h.__version__}.current.json"
+            legacy = folder / "features.v7.0.2.0rc8.current.json"  # Historical layout at 35335ff.
             legacy.write_bytes(old.pack())
             store = h.Checkpoints(folder)
             self.assertEqual(store.read(), (None, False))

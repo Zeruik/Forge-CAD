@@ -42,7 +42,7 @@ class Bench(unittest.TestCase):
                 copy()
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
-            old = path / f"features.v6.{h.__version__}.current.json"
+            old = path / "features.v6.0.2.0rc8.current.json"  # Historical layout at 7ea54be.
             old.write_bytes(h.History.first(self.base).pack())
             saved = old.read_bytes()
             store = h.Checkpoints(path)
