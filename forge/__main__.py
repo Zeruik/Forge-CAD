@@ -35,6 +35,8 @@ def main(argv=None):
     proposal.add_argument("-o", "--out", type=Path, help="write a new design JSON file")
     build = commands.add_parser("build", help="approve, build and export an explicitly chosen design")
     build.add_argument("file", type=Path)
+    build.add_argument("--selected-only", action="store_true",
+                       help="include only the selected revision in a new ZIP")
     build.add_argument("-o", "--out", type=Path, required=True, help="new .zip, .step, .stl or .json")
     check = commands.add_parser("check", help="check bundle file digests without extraction")
     check.add_argument("file", type=Path)
@@ -63,6 +65,10 @@ def main(argv=None):
             if args.out.suffix.lower() not in (".zip", ".step", ".stp", ".stl", ".json"):
                 parser.error("choose .zip, .step, .stp, .stl or .json")
             timeline = Timeline.open(args.file)
+            if args.selected_only:
+                if args.out.suffix.lower() != ".zip":
+                    parser.error("--selected-only requires a new .zip")
+                timeline = timeline.selected_only()
             with Runner() as runner:
                 product = runner.build(timeline.current)
                 digest = export(args.out, timeline, product)

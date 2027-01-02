@@ -1,7 +1,7 @@
 name: Verify Forge
 on:
   push:
-    branches: [main]
+    branches: [main, ci/selected-revision-5e1017d]
   workflow_dispatch:
 
 permissions:

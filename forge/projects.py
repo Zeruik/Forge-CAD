@@ -143,6 +143,11 @@ class Timeline:
         items = (self.revisions[: self.cursor + 1] + (item,))[-HISTORY_LIMIT:]
         return Timeline(items, len(items) - 1)
 
+    def selected_only(self) -> Timeline:
+        """Keep the exact stored revision without carrying undo or redo history."""
+        self.at(self.cursor)
+        return Timeline((self.revisions[self.cursor],), 0)
+
     def pack(self) -> bytes:
         payload = {
             "format": "forge.project/1",

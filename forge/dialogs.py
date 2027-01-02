@@ -88,7 +88,9 @@ class Dialogs:
         if not self.product or self.runner.busy or not self.ensure_clean():
             return
         popup(self.export_button, [
-            (self.t("Verified bundle  ·  ZIP", "核验交付包  ·  ZIP"), lambda: self.save_as("zip")),
+            (self.t("Full history  ·  ZIP", "完整历史  ·  ZIP"), lambda: self.save_as("zip")),
+            (self.t("Selected revision only  ·  ZIP", "仅分享当前修订  ·  ZIP"),
+             lambda: self.save_as("zip", selected_only=True)),
             ("", None),
             (self.t("STEP  ·  solid", "STEP  ·  实体"), lambda: self.save_as("step")),
             (self.t("STL  ·  binary mesh", "STL  ·  二进制网格"), lambda: self.save_as("stl")),
@@ -127,11 +129,16 @@ class Dialogs:
     def save_file(self):
         return self.save_as("forge")
 
-    def save_as(self, ext):
+    def save_as(self, ext, *, selected_only=False):
         if not self.product or self.runner.busy or not self.ensure_clean():
             return False
         name = f"{self.timeline.current['kind']}-r{self.timeline.cursor + 1:02d}.{ext}"
         title = self.t("Save project", "保存工程") if ext == "forge" else self.t("Export", "导出")
+        if selected_only:
+            if ext != "zip":
+                return False
+            name = f"{self.timeline.current['kind']}-selected.zip"
+            title = self.t("Selected revision only · New ZIP", "仅分享当前修订 · 新建 ZIP")
         dest, _ = QFileDialog.getSaveFileName(
             self, title, name, f"{ext.upper()} (*.{ext})",
             options=QFileDialog.DontConfirmOverwrite,
@@ -142,6 +149,10 @@ class Dialogs:
         if path.suffix.lower() != "." + ext:
             path = Path(str(path) + "." + ext)
         overwrite = path.exists()
+        if selected_only and (overwrite or path.is_symlink()):
+            self.message(self.t("File exists", "文件已存在"),
+                         self.t("Choose a new ZIP name.", "请使用新的 ZIP 文件名。"))
+            return False
         if overwrite:
             choice = QMessageBox.question(
                 self, self.t("Replace an existing file?", "是否覆盖已有文件？"),
@@ -152,7 +163,8 @@ class Dialogs:
             if choice != QMessageBox.Yes:
                 return False
         try:
-            digest = export(path, self.timeline, self.product, replace=overwrite)
+            history = self.timeline.selected_only() if selected_only else self.timeline
+            digest = export(path, history, self.product, replace=overwrite)
         except (OSError, ValueError):
             self.message(self.t("Write failed", "写入失败"), self.t(
                 "Choose another name or a writable directory. The in-memory model is still available.",

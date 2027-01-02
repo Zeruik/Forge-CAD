@@ -45,6 +45,10 @@ Drag to orbit. Shift-drag, right-drag or middle-drag pans. Scroll to zoom. Doubl
 |`.json` receipt|Dimensions and verification results, constraint observations, feature IDs and hashes. This file is distinct from a standalone input design.|
 |`.zip`|Exactly `design.forge`, `model.step`, `model.stl` and `receipt.json`. Review history before sharing.|
 
+**Export → Selected revision only · ZIP** creates a new file with one editable revision, STEP, STL and its receipt. Earlier and undone revisions stay in the original. The selected design and dimensions remain visible. **Full history · ZIP** keeps all revisions (default).
+
+`forge-cad build bracket.forge --selected-only -o share.zip`
+
 For a saved bundle, run `forge-cad check bracket.zip`. The command compares the enclosed digests without extracting files. It does not rebuild, authenticate a signer or certify safety. To reconstruct, extract a trusted project's `design.forge` into an empty directory, open it, inspect the dimensions and rebuild. The "1970" timestamp in a STEP header is an intentional reproducibility constant.
 
 ## When something goes wrong

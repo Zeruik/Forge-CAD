@@ -45,6 +45,10 @@
 |`.json` 回执|几何检查、间距、特征编号和摘要。与输入用的零件 JSON 用途不同。|
 |`.zip`|包含 `design.forge`、`model.step`、`model.stl` 和 `receipt.json`。分享前请核对全部历史。|
 
+**导出 → 仅分享当前修订 · ZIP** 只新建文件，包含一个可编辑版本、STEP、STL 和对应回执。此前版本和已撤销版本保留在原工程中。所选设计与尺寸仍然可见。默认的 **完整历史 · ZIP** 保留所有版本。
+
+`forge-cad build bracket.forge --selected-only -o share.zip`
+
 可运行 `forge-cad check bracket.zip` 核对包内摘要。该命令不解压、不重建、不认证签发者，也不作安全鉴定。要复现形体，请从可信交付包把 `design.forge` 取到空目录，打开、核对尺寸后重新建模。STEP 头中的 1970 年时间戳是为了便于复现实验而固定的值。
 
 ## 常见问题
