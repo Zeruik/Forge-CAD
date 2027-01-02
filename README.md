@@ -6,7 +6,7 @@ Describe a part in English or Chinese, review the dimensions, then build it. Cli
 
 ![Forge displaying a verified L bracket with editable dimensions and the construction tree](docs/images/bracket-en.png)
 
-[Download 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) · [Windows](docs/Windows.md) · [Linux](docs/Linux.md) · [Walkthrough](docs/Guide.md) · [Measurements](docs/Verification.md)
+[Download 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) | [RC13 prerelease · advanced feature-history preview](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc13) · [Windows](docs/Windows.md) · [Linux](docs/Linux.md) · [Walkthrough](docs/Guide.md) · [Measurements](docs/Verification.md)
 
 ## First model
 

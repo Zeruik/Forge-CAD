@@ -6,7 +6,7 @@
 
 ![Forge 中已核验的 L 形支架、尺寸标签、特征树和参数栏](docs/images/bracket-zh.png)
 
-[下载 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) · [Windows 安装](docs/Windows.md) · [Linux 安装](docs/Linux.md) · [使用指南](docs/Guide.zh-CN.md) · [实测记录](docs/Verification.md)
+[下载 0.1.0](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) | [RC13 预发行版：新特征历史预览](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc13) · [Windows 安装](docs/Windows.md) · [Linux 安装](docs/Linux.md) · [使用指南](docs/Guide.zh-CN.md) · [实测记录](docs/Verification.md)
 
 ## 做出第一个零件
 
