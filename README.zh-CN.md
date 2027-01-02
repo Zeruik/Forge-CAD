@@ -6,6 +6,8 @@
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
+**开发版仅提供源码。** [01ce819 的 CI](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) 已在 Windows x64 和 Ubuntu x86-64 通过，未保留安装包。下载请选 [0.1.0 桌面预览](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0)或 [RC12 预发行版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12)。两者均不包含下述双槽功能。
+
 **未发行开发构建。** [双槽操作指南](docs/Paired.md)适用于已标注尺寸的双圆正交板。请保留各版本原档。只要重做中还有双槽，RC12 和 v15 均无法读取这份 v16 历史。
 
 **[0.2.0rc12 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
@@ -45,7 +47,7 @@ RC7 新增跨特征等径联动、拆分与冲突预判。在组合特征中打�
 
 当前离线规划器采用有限、确定性的双语规则。内置三类普通零件，分别是两板各两孔的 L 形支架、四安装柱开口外壳、六孔固定定位夹具。要修改当前件，可输入 `宽度增加 5 毫米`。明确新建零件时从默认尺寸开始。无法解释的描述或相互冲突的尺寸会给出提示。
 
-## 安装
+## 安装 0.1.0 桌面预览版
 
 - **Windows x64** · 用发行页校验清单核对 `Forge-0.1.0-Setup-x64.exe`，以普通用户身份运行，选择新建的本地目录。安装器从 Python.org 和 PyPI 下载并校验约 145 MB，也能使用预先准备的离线包。可选便携模式或当前用户的桌面集成。[查看 Windows 说明](docs/Windows.md)
 - **Linux x86-64** · 解压 `Forge-0.1.0-Linux-x86_64.tar.gz`，在同平台联网机器上备好四个已锁定的 wheel。安装器使用 CPython 3.12 和 glibc 2.34 以上环境，可离线安装到用户目录。[查看 Linux 说明](docs/Linux.md)

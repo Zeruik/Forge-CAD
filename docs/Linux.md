@@ -1,6 +1,10 @@
 # Forge 0.2.0.dev18+f1912.2 · Linux
 
-**Private Linux candidate / Linux 私有候选** · F1912 uses project-v2-f1912-s1 and features.v16.f1912-s1. Close all writers first. Save DEV17 ordinary projects from their original editor. For feature history use gui --feature-copies → DEV17 and save each valid slot including pending to separate JSON files. No automatic migration.
+**Unreleased Linux x86-64 build / Linux x86-64 开发构建** · `Forge-0.2.0.dev18+f1912.2-Linux-x86_64.tar.gz`
+
+[CI for 01ce819](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) tested a separate installation prefix and rollback to 0.1.0 on Ubuntu 24.04. No archive was retained. Use a trusted local build. 此次 CI 验证了独立目录安装及回退至 0.1.0，未留存压缩包。请使用可信本地构建。
+
+**Recovery / 恢复** · F1912 uses project-v2-f1912-s1 and features.v16.f1912-s1. Close all writers first. Save DEV17 ordinary projects from their original editor. For feature history use gui --feature-copies → DEV17 and save each valid slot including pending to separate JSON files. No automatic migration.
 
 请先关闭其他写入会话。DEV17 普通工程请在原版另存。组合历史通过 gui --feature-copies 选 DEV17，逐份另存有效档，含待处理档。无自动迁移。安装目录不同的兼容版本仍可能共用恢复档。
 
@@ -43,7 +47,7 @@ TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com) · [English](#english)
 
 ### 1. 核对发行包并准备依赖
 
-先将 Linux 压缩包的 SHA-256 与可信发布渠道提供的值核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
+先将 Linux 压缩包的 SHA-256 与该次构建的可信记录核对，解压至全新目录，在包含 `install.py` 的目录中操作。此版未签名。包内的 `SHA256SUMS` 能发现文件损坏，不能单独证明发布人身份。保持 `install.py`、`requirements.lock`、`forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` 和 `SHA256SUMS` 同目录、原样不动。只使用随附的 Forge wheel。
 
 ```sh
 sha256sum --check SHA256SUMS
@@ -94,7 +98,7 @@ Forge targets Linux x86-64 with CPython 3.12 and glibc 2.34 or later. Run as an 
 
 ### 1. Verify the release and prepare the wheels
 
-Check the SHA-256 of the Linux archive against a trusted release record before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
+Check the SHA-256 of the Linux archive against a trusted record for that exact build before unpacking it into a fresh directory. This build is unsigned. An internal checksum list alone cannot authenticate the publisher. Work in the extracted directory containing `install.py`. Keep the original script, `requirements.lock`, `forge_cad-0.2.0.dev18+f1912.2-py3-none-any.whl` and `SHA256SUMS` together. Use the bundled Forge wheel.
 
 ```sh
 sha256sum --check SHA256SUMS

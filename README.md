@@ -6,6 +6,8 @@
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
+**Development source only.** [CI for 01ce819](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) passed on Windows x64 and Ubuntu x86-64. The run retained no installers. For downloads, choose the [0.1.0 desktop preview](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) or the [RC12 prerelease](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12). Neither includes paired channels.
+
 **Unreleased development build.** [Edit two angled channels](docs/Paired.md) on a dimensioned plate with twin ports. Keep separate originals. RC12 and v15 cannot read a v16 history, even with the paired revision in redo.
 
 **[0.2.0rc12 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
@@ -45,7 +47,7 @@ RC7 links hole sizes across features and locates conflicts before rebuilding. Op
 
 The offline planner uses a small, deterministic grammar. The built-in parts are an L bracket with two bores per plate, an open enclosure with four bosses and a fixed locating fixture with six bores. For the current part, try `Increase width by 5 mm`. Naming a new part starts from its defaults. Unsupported wording and conflicting dimensions produce a reviewable error.
 
-## Choose an installation
+## Install the 0.1.0 desktop preview
 
 - **Windows x64** · Verify `Forge-0.1.0-Setup-x64.exe` against the release checksums and run it as an ordinary user. Choose a fresh local directory. The installer downloads and checks about 145 MB from Python.org and PyPI, or uses a prepared offline cache. Portable mode and current-user integration are optional. See [Windows setup](docs/Windows.md).
 - **Linux x86-64** · Extract `Forge-0.1.0-Linux-x86_64.tar.gz`. Prepare the four locked wheels on a compatible connected machine. The user installer runs offline with CPython 3.12 and glibc 2.34+. See [Linux setup](docs/Linux.md).
