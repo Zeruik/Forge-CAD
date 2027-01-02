@@ -40,17 +40,23 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libegl1 libopengl0 libxkbcommon0 fonts-noto-cjk
       - name: Get locked runtime wheels
+        shell: bash
         run: |
+          set -euo pipefail
           python -m pip download --only-binary=:all: --require-hashes --dest wheelhouse -r requirements.lock
           python -m pip install --no-index --find-links wheelhouse --only-binary=:all: --require-hashes -r requirements.lock
       - name: Test geometry, storage, worker and UI
+        shell: bash
         run: |
+          set -euo pipefail
           python -B -m unittest discover -v
           python -B -m forge gui --self-test
           python -B tools/acceptance.py --out out/ui --faults
           python -B tools/recovery_acceptance.py --out out/recovery
       - name: Wheel and Linux archive
+        shell: bash
         run: |
+          set -euo pipefail
           python -I -B packaging/forge_build.py
           python -I -B tools/linux_build.py
       - name: Install and verify on Linux
@@ -80,3 +86,4 @@ jobs:
           python -I -B tools/cache_runtime.py dist/packages
           if ($LASTEXITCODE -ne 0) { throw "Runtime cache failed" }
           python -I -B tools/windows_acceptance.py --out (Join-Path $env:RUNNER_TEMP 'fg') --cache dist/packages
+          if ($LASTEXITCODE -ne 0) { throw "Windows acceptance failed" }

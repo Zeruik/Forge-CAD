@@ -176,10 +176,21 @@ def run():
         assert not w.notice.isVisible(), w.notice_body.text()
         builds.append(dict(kind=kind, **w.product.timings))
 
-    def export_file(index, filename, **options):
+    def export_file(kind, filename, **options):
+        label = {
+            "full": w.t("Full history  ·  ZIP", "完整历史  ·  ZIP"),
+            "selected": w.t("Selected revision only  ·  ZIP", "仅分享当前修订  ·  ZIP"),
+            "step": w.t("STEP  ·  solid", "STEP  ·  实体"),
+            "stl": w.t("STL  ·  binary mesh", "STL  ·  二进制网格"),
+            "receipt": w.t("Receipt  ·  JSON", "检查回执  ·  JSON"),
+        }[kind]
         click(w.export_button)
+        wait_for(lambda: isinstance(app.activePopupWidget(), QMenu))
+        menu = app.activePopupWidget()
+        matches = [a for a in menu.actions() if a.text() == label]
+        assert len(matches) == 1 and matches[0].isEnabled() and matches[0].isVisible(), label
         respond_file(filename, **options)
-        choose_menu(index)
+        click(menu, menu.actionGeometry(matches[0]).center())
         wait_for(lambda: not app.activeModalWidget())
         if errors:
             raise AssertionError(errors[-1])
@@ -193,10 +204,10 @@ def run():
         w.view.setFocus()
         capture(w, "bracket")
         passed("entry_and_default")
-        export_file(0, "bracket.zip")
-        export_file(1, "baseline.step")
-        export_file(2, "baseline.stl")
-        export_file(3, "baseline.json")
+        export_file("full", "bracket.zip")
+        export_file("step", "baseline.step")
+        export_file("stl", "baseline.stl")
+        export_file("receipt", "baseline.json")
         assert (out / "baseline.step").read_bytes() == w.product.step
         assert (out / "baseline.stl").read_bytes() == w.product.stl
         assert json.loads((out / "baseline.json").read_bytes())["metrics"] == w.product.metrics
@@ -218,8 +229,8 @@ def run():
         click(w.inspector.action)
         done("bracket")
         assert w.timeline.current["params"]["length"] == 110 and w.product.metrics["bounds"][3] == 110
-        export_file(1, "baseline.step", decline_replace=True)
-        export_file(1, "never.step", cancel=True)
+        export_file("step", "baseline.step", decline_replace=True)
+        export_file("step", "never.step", cancel=True)
         assert not (out / "never.step").exists()
         assert sha((out / "baseline.step").read_bytes()) == before and sha(w.product.step) != before
         passed("dimension_pick_units_constraints_no_clobber")
@@ -227,6 +238,29 @@ def run():
         click(w.undo)
         done("bracket")
         assert w.timeline.cursor == 0 and w.timeline.fingerprint == baseline.fingerprint
+        # The undone length must remain in the full ZIP only.
+        history = w.timeline.pack()
+        assert len(w.timeline.revisions) == 2 and w.timeline.at(1)["params"]["length"] == 110
+        export_file("full", "history.zip")
+        export_file("selected", "selected.zip")
+        full_path = out / "history.zip"
+        full_bytes = full_path.read_bytes()
+        full, full_info = check_bundle(full_bytes)
+        single, info = check_bundle((out / "selected.zip").read_bytes())
+        assert full.pack() == history and single.cursor == 0
+        assert single.revisions == (baseline.revisions[0],)
+        assert info["design_sha256"] == full_info["design_sha256"] == baseline.fingerprint
+        assert full_info["sha256"]["design.forge"] == sha(history)
+        assert info["sha256"]["design.forge"] == sha(single.pack()) != sha(history)
+        for name, data in (("model.step", w.product.step), ("model.stl", w.product.stl)):
+            assert info["sha256"][name] == full_info["sha256"][name] == sha(data)
+        export_file("selected", "cancelled.zip", cancel=True)
+        assert not (out / "cancelled.zip").exists()
+        export_file("selected", "history.zip")
+        assert w.notice.isVisible() and w.notice_title.text() == w.t("File exists", "文件已存在")
+        assert full_path.read_bytes() == full_bytes and w.timeline.pack() == history
+        click(w.dismiss)
+        passed("selected_zip_undo_scope_cancel_no_clobber")
         click(w.redo)
         done("bracket")
         assert w.timeline.cursor == 1 and w.timeline.current["params"]["length"] == 110
@@ -279,7 +313,7 @@ def run():
         assert previous == w.timeline and not w.runner.busy and w.retry.isVisible()
         click(w.retry)
         done("enclosure")
-        export_file(0, "enclosure.zip")
+        export_file("full", "enclosure.zip")
         click(w.findChild(QPushButton, "theme"))
         assert w.dark and w.view.camera_state()[0] == "interior"
         w.view.setFocus()
@@ -305,7 +339,7 @@ def run():
         else:
             click(w.part_buttons["fixture"])
         done("fixture")
-        export_file(0, "fixture.zip")
+        export_file("full", "fixture.zip")
         assert w.product.metrics["bore_count"] == 6
         w.view.setFocus()
         capture(w, "fixture")

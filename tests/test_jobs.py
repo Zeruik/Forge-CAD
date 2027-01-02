@@ -57,10 +57,35 @@ class JobTests(TestCase):
         self.assertFalse(folder.exists())
         self.assertEqual(worker.ledger.events[-1]["state"], "cancelled")
         worker.timeout = 0
-        worker.start(self.part)
-        time.sleep(0.005)
+        # Keep the real worker in readline: send the request except its delimiter.
+        # A completed reply would take precedence over the deadline in poll().
+        worker._spawn()
+        child = worker._child
+        write = child.stdin.write
+
+        def hold_delimiter(data):
+            self.assertTrue(data.endswith(b"\n"))
+            self.assertNotIn(b"\n", data[:-1])
+            return write(data[:-1])
+
+        with mock.patch.object(child.stdin, "write", side_effect=hold_delimiter) as send:
+            worker.start(self.part)
+            send.assert_called_once()
+        folder = Path(worker._work.name)
+        limit = time.monotonic() + 5
+        while worker.elapsed_ms <= 1000 * worker.timeout:
+            self.assertLess(time.monotonic(), limit)
+            time.sleep(0.001)
+        self.assertIsNone(child.poll())
+        self.assertFalse((folder / (worker._id + ".reply")).exists())
         with self.assertRaisesRegex(JobError, "timeout"):
             worker.poll()
+        self.assertIsNotNone(child.poll())
+        self.assertFalse(worker.busy)
+        self.assertFalse(folder.exists())
+        event = worker.ledger.events[-1]
+        self.assertEqual(event["state"], "timeout")
+        self.assertGreater(event["ms"], 1000 * worker.timeout)
         worker.timeout = 150
         worker.start(self.part)
         worker._child.kill()
