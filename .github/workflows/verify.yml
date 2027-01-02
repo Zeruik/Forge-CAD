@@ -3,6 +3,12 @@ on:
   push:
     branches: [main, next/engineering-ir]
   workflow_dispatch:
+    inputs:
+      release_compiler:
+        description: Use the pinned Windows compiler and report package hashes
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -88,13 +94,50 @@ jobs:
       - name: Install and verify on Windows
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          RELEASE_COMPILER: ${{ github.event_name == 'workflow_dispatch' && inputs.release_compiler }}
+          PUBLIC_HOSTED: ${{ runner.environment == 'github-hosted' && matrix.os == 'windows-2025' && github.event.repository.visibility == 'public' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          python -I -B tools/windows_build.py
+          if ($env:RELEASE_COMPILER -eq 'true') {
+            if ($env:PUBLIC_HOSTED -ne 'true') { throw "Expected public hosted Windows runner" }
+            $archive = Join-Path $env:RUNNER_TEMP 'microsoft.net.compilers.toolset.4.14.0.nupkg'
+            $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.14.0/microsoft.net.compilers.toolset.4.14.0.nupkg'
+            Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 120
+            $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
+            if ((Get-Item -LiteralPath $archive).Length -ne 21771766 -or $digest -ne '941a9cf3ea618d88d01a3dd6b1a45a06bcf07716a9f81ce4031caa3edd24a845') {
+              throw "Unexpected compiler archive"
+            }
+            Write-Host "Compiler SHA256 $digest"
+            python -I -B tools/windows_build.py --compiler-archive $archive
+          } else {
+            python -I -B tools/windows_build.py
+          }
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
           python -I -B tools/cache_runtime.py dist/packages
           if ($LASTEXITCODE -ne 0) { throw "Runtime cache failed" }
           python -I -B tools/windows_acceptance.py --out (Join-Path $env:RUNNER_TEMP 'fg') --cache dist/packages
+      - name: Report candidate SHA256 before upgrade
+        if: github.event_name == 'workflow_dispatch' && inputs.release_compiler
+        shell: python -I -B {0}
+        run: |
+          import hashlib, json, os, sys, tomllib
+          from pathlib import Path
+          project = tomllib.loads(Path("pyproject.toml").read_text("utf-8"))["project"]
+          version = project["version"]
+          slug = project["name"].replace("-", "_")
+          def report(name):
+              data = (Path("dist") / name).read_bytes()
+              digest = hashlib.sha256(data).hexdigest()
+              print(digest, len(data), name, flush=True)
+              return digest
+          report(f"{slug}-{version}-py3-none-any.whl")
+          report(f"Forge-{version}-Linux-x86_64.tar.gz")
+          if sys.platform == "win32":
+              setup = report(f"Forge-{version}-Setup-x64.exe")
+              log = Path(os.environ["RUNNER_TEMP"]) / "fg" / "lifecycle.json"
+              if json.loads(log.read_text("utf-8"))["setup_sha256"] != setup:
+                  raise SystemExit("Setup differs from Windows lifecycle input")
       - name: Side-by-side upgrade and rollback with pinned 0.1.0
         shell: bash
         run: |
