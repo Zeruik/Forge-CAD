@@ -1,12 +1,12 @@
 # Two angled channels · 双斜槽
 
-**Forge 0.2.0.dev18+f1912.2 · Unreleased, unsigned local evaluation / 未发行、未签名，仅供本地评估**
+**Forge 0.2.0rc13 · Unreleased, unsigned local evaluation / 未发行、未签名，仅供本地评估**
 
 [中文操作](#中文操作) · [Examples and CLI / 样例与命令](#examples-and-cli) · [Verification / 核验](#verification)
 
 ## Keep the design editable
 
-This development branch uses the regular **Feature editor**. Start with a copy of a complete JSON file. Keep the v8–v15 originals separately and close other editors before switching versions. RC12 reads through v13. A v15 reader cannot open v16, including a file with a single slot active and a second slot only in redo. Return to an older editor using its original JSON.
+The RC13 candidate uses the regular **Feature editor**. Start with a copy of a complete JSON file. Keep the v8–v15 originals separately and close other editors before switching versions. RC12 reads through v13. A v15 reader cannot open v16, including a file with a single slot active and a second slot only in redo. Return to an older editor using its original JSON.
 
 - **Open copy** loads into memory without rotating the feature recovery files. Save under a fresh name. Existing targets are refused.
 - **Preview solid** sends the proposed revision to the CAD worker. Review **Impact**, then **Keep revision** or **Cancel**. Closing the parameter dialog loses its unconfirmed draft.
@@ -26,7 +26,7 @@ This development branch uses the regular **Feature editor**. Start with a copy o
 
 ## 中文操作
 
-先分别保存 v8–v15 完整 JSON 原件，切换版本前关闭另一编辑器。用此开发分支的**组合特征**打开副本。RC12 最高支持 v13。即使当前只剩 A，只要重做里含双槽，v15 仍无法读取 v16。回退时请用旧编辑器打开对应原件。早期托盘实验工具的变更文件和工作副本格式独立。
+先分别保存 v8–v15 完整 JSON 原件，切换版本前关闭另一编辑器。用 RC13 候选的**组合特征**打开副本。RC12 最高支持 v13。即使当前只剩 A，只要重做里含双槽，v15 仍无法读取 v16。回退时请用旧编辑器打开对应原件。早期托盘实验工具的变更文件和工作副本格式独立。
 
 1. 在**组合特征 → 打开副本**中选择 [tray-start.json](../examples/tray-start.json)。托盘为 226 × 162 × 22 mm，带收纳仓、双圆孔、矩形窗和 A 槽。选中轮廓，打开**矩形窗 / 平底盲槽**。
 2. 切换至 B 标签，选**镜像 A**，在列表选左竖边 E4，或点图中该边中段。与 A 同侧会被拒绝。A、B 的 X 分别为 190 和 36，Y 均为 117，角度分别为 −42° 和 +42°。试一次**预览实体 → 取消**，确认仍只有 A。再操作一遍，保留并另存新 JSON。

@@ -1,5 +1,12 @@
 # Forge · Changes / 版本记录
 
+## 0.2.0rc13 · Source candidate / 源码候选
+
+- Edit paired channels and review pocket formulas in Impact. A changed upstream formula can affect the next edit even when the current dimensions match.
+- 可编辑双槽，并在“变更影响”核对收纳仓的上游公式。当前尺寸相同，后续修改仍可能产生不同结果。
+- Keep separate full JSON histories. RC12 reads through v13, including redo. Use [version copies](docs/Switching.md) before changing editors. This candidate is unsigned and for local evaluation only.
+- 请分开保留完整历史 JSON。RC12 最高支持 v13，重做记录也受此限制。换版前请[另存副本](docs/Switching.md)。本候选未签名，仅供本地评估。
+
 ## 0.2.0.dev18+f1912.2 · Private Linux candidate / Linux 内部候选
 
 - Compatible builds share the F1912 recovery family. Close other editors, then use `forge-cad gui --feature-copies` to review DEV17 separately. Keep a full JSON copy of every valid slot, including pending work. A compatibility copy may lose history.

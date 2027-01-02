@@ -21,9 +21,9 @@ Normalize lengths to mm, then eliminate with rational arithmetic on the decimal 
 
 长度换算为毫米后，对十进制值做有理数消元。矛盾、冗余及仍有自由变量均禁止提交。秩只描述线性方程，唯一解还需通过方向、闭合、余量、下游特征和原生 CAD 检查。不会自动补尺寸或删约束。
 
-Feature and history v9 store the graph, direction sequence and solved loop. Recompute and compare on load. Edge numbers have meaning only in this fixed sketch. Use the dedicated notch transaction below for topology changes. Other topology edits require undoing to the unconstrained sketch. The separate v9 recovery slot leaves RC9's v8 slot intact. Keep the old full JSON. RC9 cannot open v9 even when the new sketch is only in redo.
+Feature and history v9 store the graph, direction sequence and solved loop. Recompute and compare on load. Edge numbers have meaning only in this fixed sketch. Use the dedicated notch transaction below for topology changes. Other topology edits require undoing to the unconstrained sketch. The separate RC10 v9 recovery slot leaves RC9's v8 slot intact. Keep the old full JSON. RC9 cannot open v9 even when the new sketch is only in redo.
 
-特征和历史 v9 保留约束图、方向序列与解出的闭合轮廓，读取时重新求解核对。边号只在当前固定草图中有效。添加尺寸后可使用下方开口事务，其他拓扑修改需要撤销到之前的无约束草图。v9 恢复槽独立于 RC9 的 v8 槽。请保留旧版完整 JSON。即使只有重做分支包含 v9，RC9 也无法打开。
+特征和历史 v9 保留约束图、方向序列与解出的闭合轮廓，读取时重新求解核对。边号只在当前固定草图中有效。添加尺寸后可使用下方开口事务，其他拓扑修改需要撤销到之前的无约束草图。RC10 的 v9 恢复槽独立于 RC9 的 v8 槽。请保留旧版完整 JSON。即使只有重做分支包含 v9，RC9 也无法打开。
 
 ## Try the two-slot fixture · 双槽定位板
 

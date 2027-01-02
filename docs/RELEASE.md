@@ -17,6 +17,12 @@
 
 ## Release decision / 发行放行表
 
+**RC13 · HOLD / 暂缓发行** · Target `v0.2.0rc13` as a prerelease only. Recheck the tag and all drafts with the authorized owner. No RC13 artifacts or signatures are certified here. 须由授权账号复核标签和草稿，以下开发版验证不适用于新树。
+
+- Expected names / 预期文件名：`Forge-0.2.0rc13-Setup-x64.exe`, `Forge-0.2.0rc13-Linux-x86_64.tar.gz`, `forge_cad-0.2.0rc13-py3-none-any.whl`, `SHA256SUMS`.
+- [663ecbc9eb1e421696f735067a2b17f94502d70b](https://github.com/Zeruik/Forge-CAD/actions/runs/53236153101) · `0.2.0.dev18+f1912.2` · Windows and Ubuntu passed on the unsigned development commit. No retained Actions artifacts. 旧开发提交两端通过，未留存 Actions 制品。
+- Run the read-only version gate before either build. For Windows reproducibility use the reviewed compiler archive described in [Verification](Verification.md). 默认 Windows CI 构建不能替代固定编译器的双构建核对。
+
 [01ce819b8dccf8c53034150f3f333df4dd5a0b5e](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) · `0.2.0.dev18+f1912.2` · **Development only / 仅开发版**. Windows and Ubuntu passed. No artifacts retained. These results cover only this commit. 两端通过仅限该提交，未留存制品。保留此前失败记录 [53170976923](https://github.com/Zeruik/Forge-CAD/actions/runs/53170976923) 和 [53172504782](https://github.com/Zeruik/Forge-CAD/actions/runs/53172504782)。
 
 | Gate / 关卡 | Evidence required before marking complete / 放行证据 |

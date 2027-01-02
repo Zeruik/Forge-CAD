@@ -1,9 +1,9 @@
 # Reversible dimensions · 可逆尺寸
 
-Development branch only. Requires the source checkout and the documented Python environment.
+The RC13 walkthrough uses the source checkout and the documented Python environment.
 The 0.1.0 installer and GUI cannot open these graph documents.
 
-仅开发分支可用。在源码根目录使用文档指定的 Python 环境。0.1.0 安装包和图形界面不支持图文档。
+RC13 源码示例。在源码根目录使用文档指定的 Python 环境。0.1.0 安装包和图形界面不支持图文档。
 
 ```sh
 python -m forge graph plan examples/bracket.json examples/relations.json -o edit.json
@@ -49,14 +49,14 @@ Run `python -m forge gui --private` on this branch. Set bracket pitch to
 and rebuild. The pitch changes from 64 to 78 mm. Each view fits independently.
 Back to draft keeps the previous solid. Clearing a formula freezes its last value.
 The checks use a real worker before approval. The GUI saves linked history in
-forge.project/2, including in GUI ZIPs. Use this branch to reopen those projects.
+forge.project/2, including in GUI ZIPs. Use the RC13 candidate to reopen those projects.
 The graph export command above remains a numeric snapshot.
 
 本分支运行 `python -m forge gui --private`。支架孔距输入 `=length-4*hole`，
 重建后保留该版本。长度改为 `11 cm` 并再次重建，孔距由 64 变为 78 毫米。
 两侧视图分别缩放，返回草稿保留原实体。清空公式则冻结最近的求解值。
 确认前已经由真实内核重建并回读。GUI 工程及其 ZIP 使用 forge.project/2 保留关系历史，
-请用开发分支重新打开。上文 graph export 命令仍导出数值快照。
+请用 RC13 候选重新打开。上文 graph export 命令仍导出数值快照。
 
 Run `python -B tools/graph_acceptance.py --out out/graph --lang zh` for isolated Qt
 offscreen interaction and recovery. Use a fresh directory. 使用全新目录运行此命令可复核
@@ -64,12 +64,12 @@ offscreen interaction and recovery. Use a fresh directory. 使用全新目录运
 
 ### Side-by-side recovery · 并行版本恢复
 
-The development GUI uses a shared compatible `project-v2-f1912-s1` subdirectory for local sessions
+The RC13 GUI uses a shared compatible `project-v2-f1912-s1` subdirectory for local sessions
 and the job ledger, including portable mode. To migrate, open a copy of a trusted v1
 project and save to a new name. Keep the original v1 file for use with 0.1.0.
 Opening a v2 project in 0.1.0 is unsupported. [Version copies](Switching.md) reads older ordinary records on request. RC12 and dev16 share one old folder.
 
-开发版 GUI 将恢复文件及任务日志放在兼容构建共用的 `project-v2-f1912-s1` 子目录，便携模式同样隔离。
+RC13 GUI 将恢复文件及任务日志放在兼容构建共用的 `project-v2-f1912-s1` 子目录，便携模式同样隔离。
 迁移时打开可信 v1 工程的副本，另存为新文件，原文件留给 0.1.0。旧版不支持 v2 工程。
 RC12 和 dev16 共用旧的普通工程目录，请先[换版另存](Switching.md)。
 

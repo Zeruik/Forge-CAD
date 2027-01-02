@@ -1,4 +1,4 @@
-# Forge 0.2.0.dev18+f1912.2 | CPython 3.12 x86-64 on Windows and Linux (glibc >= 2.34)
+# Forge 0.2.0rc13 | CPython 3.12 x86-64 on Windows and Linux (glibc >= 2.34)
 # All runtime wheels, including transitive dependencies. See NOTICE and sbom.cdx.json.
 cadquery-ocp-proxy==8.0.1.2.0 \
     --hash=sha256:8b72d2a3c70d4da65e076dab6b526cce754a6f8a63c1c6881954ae034299be8c

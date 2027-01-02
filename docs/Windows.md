@@ -1,14 +1,14 @@
-# Windows · Forge 0.2.0.dev18+f1912.2
+# Windows · Forge 0.2.0rc13
 
-**Unreleased Windows x64 build.** [CI for 01ce819](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) tested a portable installation alongside 0.1.0 and rolled back. The run retained no installer. Use a trusted local build in a fresh directory. Never rename an older installer or install over another version.
+**RC13 · Windows x64 candidate.** Use a verified local build in a fresh directory. Never rename an older installer or install over another version. Earlier development CI does not validate this installer.
 
-**Windows x64 开发构建，尚未发行。** 该次 CI 验证了便携安装与 0.1.0 并排运行和回退，未留存安装包。请用可信本地构建和新目录，勿改名复用旧包或覆盖安装。
+**RC13 · Windows x64 候选。** 请使用核验过的本地构建和新目录。勿改名复用旧包或覆盖安装。旧开发版 CI 不能证明本安装器通过。
 
 **[Before changing versions](Switching.md)** · Save each ordinary history to a new .forge file. RC12 and dev16 share older recovery. Open the copy privately before retiring either installation.
 
 **[换版前另存](Switching.md)** · RC12 与 dev16 共用旧的普通工程恢复目录。请逐一另存到新的 .forge 文件，再用旧版隐私会话核对。
 
-**Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
+**RC13 candidate / RC13 候选** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
 RC12 · [Cable box and change impact](Routing.md). Preview which cuts move when a rim changes, choose a segment when splitting, and inspect the equations before keeping the revision. One blind channel can have square or round ends horizontally, or round ends vertically. RC11 reads through v11 and rejects histories containing v12 or v13 even in redo. Close the other editor and keep separate full JSON originals for v8–v13. Open Copy is in memory until saved. Undo cannot downgrade history. ZIP, STEP and STL omit it. RC12 feature recovery is separate. Its ordinary workbench shares recovery with dev16. Unsigned local evaluation preview.
 
@@ -45,7 +45,7 @@ RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯�
 
 ![简体中文安装向导，目录框已清空](images/setup-zh.png)
 
-1. 使用来自可信渠道、对应本次构建的摘要核对 `Forge-0.2.0.dev18+f1912.2-Setup-x64.exe`。在该目录执行 `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0.dev18+f1912.2-Setup-x64.exe`，逐字核对完整摘要。**程序未签名**。摘要可发现文件变化，不能单独证明来源。不要关闭系统保护。如果组织策略要求签名，请停止安装。
+1. 使用来自可信渠道、对应本次构建的摘要核对 `Forge-0.2.0rc13-Setup-x64.exe`。在该目录执行 `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc13-Setup-x64.exe`，逐字核对完整摘要。**程序未签名**。摘要可发现文件变化，不能单独证明来源。不要关闭系统保护。如果组织策略要求签名，请停止安装。
 2. 启动安装器，选择尚不存在的本地目录。可以选非系统盘，支持中文和空格。此版将完整目标路径限制为 100 字符，避免运行库子目录超出系统限制。给程序和暂存留出至少 1 GiB。安装器把五个经过锁定的原始发行文件下载到本机并校验，合计约 145 MB。
 3. 便携模式将会话数据留在安装目录的 `user-data`，关闭 Windows 集成。普通模式的恢复数据位于当前用户的本机应用数据目录下 `TechABJ\ForgeCAD`。程序由 `app`、`packages` 和 `runtime` 分开保存。选择的工程保存位置与程序无关。请将正式工程另存到个人工程目录。
 4. 桌面、开始菜单、登录时启动和添加到 .forge 打开方式均为可选项，默认关闭。只作用于当前用户，不抢占默认打开程序。请保留这份安装器，可重新运行原安装器，在「管理已有版本或卸载」中选择原目录，核验安装、修改选项或卸载。
@@ -75,7 +75,7 @@ python -I -B tools/cache_runtime.py dist/packages --verify
 
 Target Windows x64 with .NET Framework 4.8. The recorded host ran Windows 11 as a standard user on a secondary volume. Windows 10 and ARM64 are unverified. No system Python or graphics driver installation is required.
 
-1. Use the locally built candidate `Forge-0.2.0.dev18+f1912.2-Setup-x64.exe` and a trusted checksum for that exact build. Compare the full SHA-256 using `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0.dev18+f1912.2-Setup-x64.exe`. The program is **unsigned**. A digest detects changes, without establishing who published it. Respect system and organizational signing requirements.
+1. Use the locally built candidate `Forge-0.2.0rc13-Setup-x64.exe` and a trusted checksum for that exact build. Compare the full SHA-256 using `Get-FileHash -Algorithm SHA256 .\Forge-0.2.0rc13-Setup-x64.exe`. The program is **unsigned**. A digest detects changes, without establishing who published it. Respect system and organizational signing requirements.
 2. Choose a fresh local directory of up to 100 characters. Non-system drives, spaces and Chinese names work in the recorded test. Allow at least 1 GiB for staging and installation. Setup verifies five pinned upstream archives, about 145 MB.
 3. **Portable** stores recovery in `user-data` inside the chosen directory and disables desktop integration. Standard installs use `TechABJ\ForgeCAD` under the current user's local application data directory. Program, runtime and packages stay separate. Save your own projects in a separate folder.
 4. Desktop shortcut, Start menu, sign-in launch and **Open With** for `.forge` are all off by default. They apply to the current user. Open With leaves the default handler alone. Keep and reopen the exact setup file and choose **Manage or uninstall** to verify, change these options or uninstall.
@@ -95,7 +95,7 @@ The following PowerShell example asks you to supply two absolute paths. Use an u
 ```powershell
 $target = Read-Host 'Fresh installation directory'
 $cache = Read-Host 'Offline packages directory'
-$setup = (Resolve-Path -LiteralPath .\Forge-0.2.0.dev18+f1912.2-Setup-x64.exe).Path
+$setup = (Resolve-Path -LiteralPath .\Forge-0.2.0rc13-Setup-x64.exe).Path
 $job = Start-Process -FilePath $setup -ArgumentList @('--quiet','--target',('"'+$target+'"'),'--offline',('"'+$cache+'"'),'--portable') -Wait -PassThru
 $job.ExitCode
 ```

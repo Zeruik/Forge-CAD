@@ -22,15 +22,15 @@ Absolute L, R and Y positions are allowed. Each independent row removes one degr
 
 允许单独指定 L、R、Y。每个线性独立方程消去一个自由度。缺少约束、冗余、矛盾、轴向错误、左右反转、直径超出 1–40 mm 或几何余量不足 1 mm 均拒绝。每次编辑复核整个轮廓和邻近切除。无效草稿不进入历史。
 
-A single ordered pair owns the roles port_left and port_right. Store the original equations, recompute on load and include the resolved coordinates in the receipt. Edge references belong to the current design. A notch split follows the explicitly chosen successor. Merge blocks any reference to a disappearing edge. A saved v10 history needs its own recovery slot. Keep the original RC10 v9 JSON even after undo. No arbitrary solid-face references, general curve solver or structural claims.
+A single ordered pair owns the roles port_left and port_right. Store the original equations, recompute on load and include the resolved coordinates in the receipt. Edge references belong to the current design. A notch split follows the explicitly chosen successor. Merge blocks any reference to a disappearing edge. RC13 uses the F1912 feature slot even for v10 histories. Keep the original RC10 v9 JSON even after undo. No arbitrary solid-face references, general curve solver or structural claims.
 
-每个草图仅一对内圆，角色为 port_left 和 port_right。保存原始方程，载入时重算，收据记录解出的坐标。边引用仅属于本次设计。拆边跟随显式指定的继承段。合并时若引用了将被删除的边则中止。v10 历史使用独立恢复槽，撤销后也须保留 RC10 的 v9 原件。未提供任意实体面持久命名、通用曲线求解或结构安全结论。
+每个草图仅一对内圆，角色为 port_left 和 port_right。保存原始方程，载入时重算，收据记录解出的坐标。边引用仅属于本次设计。拆边跟随显式指定的继承段。合并时若引用了将被删除的边则中止。RC13 读取 v10 历史也使用 F1912 组合特征恢复槽，撤销后也须保留 RC10 的 v9 原件。未提供任意实体面持久命名、通用曲线求解或结构安全结论。
 
 ## Desk cable plate · 桌面理线板
 
-Development build only. Open a copy of [desk.features.json](../examples/desk.features.json) in the feature editor. Select the first sketch, choose **Twin circular ports** and enter the five equations in the table above. Preview the solid and commit. Keep the original JSON.
+RC13 candidate. Open a copy of [desk.features.json](../examples/desk.features.json) in the feature editor. Select the first sketch, choose **Twin circular ports** and enter the five equations in the table above. Preview the solid and commit. Keep the original JSON.
 
-仅开发分支提供。用特征编辑器打开 [desk.features.json](../examples/desk.features.json) 的副本。选择第一项正交草图，点击 **双圆开口**，输入上表五条方程，预览实体后确认。保留原 JSON。
+RC13 候选。用特征编辑器打开 [desk.features.json](../examples/desk.features.json) 的副本。选择第一项正交草图，点击 **双圆开口**，输入上表五条方程，预览实体后确认。保留原 JSON。
 
 1. Add `L = 66` to see redundancy or `L = 69` to see a contradiction. Remove the extra constraint. Delete the last diameter to see one free variable. Restore it before applying.
 2. In **Sketch dimensions**, set row 2 to `E2 = 21 cm` and row 5 to `E3 - E5 = 20`. Both openings move 15 mm right and 6 mm down. The original Ø6 mounting holes stay at (12, 12) and (168, 12).

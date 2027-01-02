@@ -1,10 +1,14 @@
 # Keep a project when changing versions / 换版时保留工程
 
-**Private Linux candidate / Linux 私有候选** · F1912 uses project-v2-f1912-s1 and features.v16.f1912-s1. Close all writers first. Save DEV17 ordinary projects from their original editor. For feature history use gui --feature-copies → DEV17 and save each valid slot including pending to separate JSON files. No automatic migration.
+**RC13 and compatible builds / RC13 与兼容构建** · F1912 uses project-v2-f1912-s1 and features.v16.f1912-s1. Close all writers first. Save DEV17 ordinary projects from their original editor. For feature history use gui --feature-copies → DEV17 and save each valid slot including pending to separate JSON files. No automatic migration.
 
 请先关闭其他写入会话。DEV17 普通工程请在原版另存。组合历史通过 gui --feature-copies 选 DEV17，逐份另存有效档，含待处理档。无自动迁移。安装目录不同的兼容版本仍可能共用恢复档。
 
-**Forge 0.2.0.dev18+f1912.2 · Internal, unsigned, local evaluation / 内部未签名候选，仅限本地评估**
+**Forge 0.2.0rc13 · Unsigned RC candidate for local evaluation / 未签名候选，仅限本地评估**
+
+RC13 and `0.2.0.dev18+f1912.2` share the F1912 recovery location when using the same profile. A separate install prefix does not isolate it. Close the other editor, save ordinary projects and complete feature JSON files under new names, then verify copies privately before switching.
+
+同一配置下，RC13 和 `0.2.0.dev18+f1912.2` 共用 F1912 恢复位置。不同安装目录不能隔离恢复档。关闭另一编辑器，普通工程与完整组合历史 JSON 分别另存新文件，换版前用隐私会话核对副本。
 
 ## English
 

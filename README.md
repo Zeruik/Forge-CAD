@@ -1,14 +1,14 @@
 # Forge
 
-**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0.dev18+f1912.2 · [简体中文](README.zh-CN.md)
+**Offline parametric CAD for brackets, enclosures and fixtures** · 0.2.0rc13 · [简体中文](README.zh-CN.md)
 
 **[Before changing versions](docs/Switching.md)** · Save each ordinary history to a new .forge file. RC12 and dev16 share older recovery. Open the copy privately before retiring either installation.
 
 Describe a part in English or Chinese, review the dimensions, then build it. Click a dimension in the 3D view to edit it. Every accepted revision has a solid, a re-read STEP, a checked STL and a receipt you can keep.
 
-**Development source only.** [CI for 01ce819](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) passed on Windows x64 and Ubuntu x86-64. The run retained no installers. For downloads, choose the [0.1.0 desktop preview](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) or the [RC12 prerelease](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12). Neither includes paired channels.
+**RC13 source candidate · unsigned local evaluation.** No RC13 download is announced here. For existing downloads see the [0.1.0 desktop preview](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0) or [RC12 prerelease](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12). Neither includes paired channels.
 
-**Unreleased development build.** [Edit two angled channels](docs/Paired.md) on a dimensioned plate with twin ports. Keep separate originals. RC12 and v15 cannot read a v16 history, even with the paired revision in redo.
+**RC13.** [Edit two angled channels](docs/Paired.md) on a dimensioned plate with twin ports. Keep separate originals. RC12 and v15 cannot read a v16 history, even with the paired revision in redo.
 
 **[0.2.0rc12 release candidate](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12).** [Feature editing and recovery](docs/Features.md) · [Formula dimensions](docs/Graph.md). Downloads and installer filenames below refer to the published 0.1.0.
 

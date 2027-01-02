@@ -128,9 +128,9 @@ The final two cap centres are (194, 81) and (194, 135), R5, floor Z18. The separ
 
 最终端心 (194, 81) 和 (194, 135)，R5，底 Z18。独立 STL 读取器检查上下弧、切线、深度、双圆、开口和体积。平移 3 mm 的错件体积相同。STEP 回读共用 OCCT。本功能限正交方向，不提供任意旋转、通用实体面命名或实物验证。
 
-Keep separate full JSON originals for v8 through v12. This editor uses its own v13 recovery slot. Save a new JSON even after opening a copy. Undo retains redo and cannot downgrade a v13 history for v12 or RC11. Geometry exports omit history.
+Keep separate full JSON originals for v8 through v12. RC12 uses its own v13 recovery slot. Save a new JSON even after opening a copy. Undo retains redo and cannot downgrade a v13 history for v12 or RC11. Geometry exports omit history.
 
-v8 到 v12 各自保留完整 JSON 原件。本编辑器使用独立 v13 恢复槽。打开副本后仍需另存新 JSON。撤销保留重做记录，不能将 v13 历史降级给 v12 或 RC11。几何导出不含历史。
+v8 到 v12 各自保留完整 JSON 原件。RC12 使用独立 v13 恢复槽。打开副本后仍需另存新 JSON。撤销保留重做记录，不能将 v13 历史降级给 v12 或 RC11。几何导出不含历史。
 
 ## Review the impact before keeping a revision · 确认前核对变更影响
 
@@ -158,7 +158,7 @@ Brackets give exact coefficients of resolved edge coordinates for the paired por
 
 方括号给出其余边坐标固定时，双圆及关联开口对已求解边坐标的精确系数。贡献可抵消，例如只改孔距时，居中窗不移动。多项同时改动时应核对实际前后值。收纳仓列出直接尺寸字段。报告只覆盖所列开口，外轮廓、其他孔和导出实体须分别检查。两张图由保存的合成修订在 Qt 离屏视图中生成。
 
-## One inclined recess · 单条斜向笔槽（开发分支）
+## One inclined recess · 单条斜向笔槽（v14）
 
 ![Qt offscreen · inclined pencil recess / Qt 离屏斜槽预览](images/inclined.png)
 
@@ -185,11 +185,11 @@ Straight span, floor thickness, projected end margins and material gaps must eac
 
 直段、底厚、沿基准边的投影端距和实体间隙均须至少 1 mm。净距按有限轴段到轮廓、圆孔和矩形的最短距离扣除相应半径。独立 STL 读取器从槽底切线恢复方向，并核对上下弧和深度。STEP 回读共享 OCCT。此子集仅支持正交理线盒上的一条笔槽，不支持任意角度、通用草图求解或结构验证。
 
-**Development history v14** uses a separate recovery slot. Keep full v8–v13 JSON originals. RC12 rejects v14 even if only redo contains the inclined slot. Open Copy remains in memory until saved. Undo cannot downgrade history. Geometry exports omit history.
+**History v14.** RC13 uses the F1912 feature recovery slot. Keep full v8–v13 JSON originals. RC12 rejects v14 even if only redo contains the inclined slot. Open Copy remains in memory until saved. Undo cannot downgrade history. Geometry exports omit history.
 
-**开发版 v14 历史**使用独立恢复槽。请保留 v8 至 v13 各自的完整 JSON 原件。仅重做分支含斜槽时 RC12 也拒绝 v14。打开副本未保存时仅在内存，撤销不能降级，几何导出不含编辑历史。
+**v14 历史。** RC13 使用 F1912 组合特征恢复槽。请保留 v8 至 v13 各自的完整 JSON 原件。仅重做分支含斜槽时 RC12 也拒绝 v14。打开副本未保存时仅在内存，撤销不能降级，几何导出不含编辑历史。
 
-## Edit a bounded angle · 编辑受限角度（开发版 v15）
+## Edit a bounded angle · 编辑受限角度（v15）
 
 ![Qt offscreen · 35.5 degree cable recess / Qt 离屏理线盒角度预览](images/degrees.png)
 
@@ -201,6 +201,6 @@ Keep a separate copy of the complete history first. In the same cable box, selec
 
 **范围。** 角度绝对值 10 至 80 度，步进 0.1°，正值向右上。拒绝越界或多余小数位，不折返、不截断。水平和竖直使用各自的选项。原偏距改成 10° 会侵入边缘留量，可改内偏 32、中心 Y 117。35.5°、Y 108、内偏 55 会与右孔冲突。所选竖边仅驱动 X。转角保持中心 C、直段 L − 2R、半径 R 与底厚。单位方向 u = (cos θ, sin θ)，两端心为 C ± (L/2 − R)u，各轴投影尺寸为 2R + (L − 2R)|uᵢ|。每次修改均检查整条轴段和两端。尺寸给齐后连续自由度为零。
 
-Copy the [routing request](../examples/cable-box.inclined.json) and replace only the slope string with `35.5deg`, `-35.5deg` or `80.0deg` for the original cable box. Use exactly one decimal digit and no plus sign. Update revision and edge together for subsequent CLI edits. The ratio 3:4 remains exact in v14. Converting it to 53.1° changes geometry. v15 has a separate recovery slot. Prior editors reject v15 even when undo leaves an angle only in redo. Keep complete v8–v14 JSON files separately. Opening a copy is in memory until saved. STEP and STL contain no history.
+Copy the [routing request](../examples/cable-box.inclined.json) and replace only the slope string with `35.5deg`, `-35.5deg` or `80.0deg` for the original cable box. Use exactly one decimal digit and no plus sign. Update revision and edge together for subsequent CLI edits. The ratio 3:4 remains exact in v14. Converting it to 53.1° changes geometry. RC13 uses the F1912 feature slot for v15 too. Prior editors reject v15 even when undo leaves an angle only in redo. Keep complete v8–v14 JSON files separately. Opening a copy is in memory until saved. STEP and STL contain no history.
 
-对原理线盒复制[请求](../examples/cable-box.inclined.json)，仅把 slope 字符串替换为 `35.5deg`、`-35.5deg` 或 `80.0deg`，恰好一位小数且不写正号。后续命令行编辑同时更新修订与边引用。旧 v14 精确保留比例 3:4，换成 53.1° 会改变几何。v15 有独立恢复槽。即使角度仅在重做分支，旧编辑器也拒绝 v15。请分别保存 v8 至 v14 完整 JSON 原件。打开副本未保存时仅在内存。STEP 和 STL 不含历史。
+对原理线盒复制[请求](../examples/cable-box.inclined.json)，仅把 slope 字符串替换为 `35.5deg`、`-35.5deg` 或 `80.0deg`，恰好一位小数且不写正号。后续命令行编辑同时更新修订与边引用。旧 v14 精确保留比例 3:4，换成 53.1° 会改变几何。RC13 读取 v15 也使用 F1912 组合特征恢复槽。即使角度仅在重做分支，旧编辑器也拒绝 v15。请分别保存 v8 至 v14 完整 JSON 原件。打开副本未保存时仅在内存。STEP 和 STL 不含历史。

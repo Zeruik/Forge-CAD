@@ -1,14 +1,14 @@
 # Forge
 
-**离线参数化机械设计工作台** · 0.2.0.dev18+f1912.2 · [English](README.md)
+**离线参数化机械设计工作台** · 0.2.0rc13 · [English](README.md)
 
 **[换版前另存](docs/Switching.md)** · RC12 与 dev16 共用旧的普通工程恢复目录。请逐一另存到新的 .forge 文件，再用旧版隐私会话核对。
 
 用中文或英文描述零件，核对尺寸后确认建模。点三维视图里的尺寸标签就能改参数。每次成功重建都会得到实体、回读过的 STEP、核验过的 STL 和可保存的检查回执。
 
-**开发版仅提供源码。** [01ce819 的 CI](https://github.com/Zeruik/Forge-CAD/actions/runs/53174734639) 已在 Windows x64 和 Ubuntu x86-64 通过，未保留安装包。下载请选 [0.1.0 桌面预览](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0)或 [RC12 预发行版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12)。两者均不包含下述双槽功能。
+**RC13 源码候选，未签名，仅供本地评估。** 本页未提供 RC13 下载。已有发行可选 [0.1.0 桌面预览](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.1.0)或 [RC12 预发行版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12)，两者均不包含双槽功能。
 
-**未发行开发构建。** [双槽操作指南](docs/Paired.md)适用于已标注尺寸的双圆正交板。请保留各版本原档。只要重做中还有双槽，RC12 和 v15 均无法读取这份 v16 历史。
+**RC13。** [双槽操作指南](docs/Paired.md)适用于已标注尺寸的双圆正交板。请保留各版本原档。只要重做中还有双槽，RC12 和 v15 均无法读取这份 v16 历史。
 
 **[0.2.0rc12 候选版](https://github.com/Zeruik/Forge-CAD/releases/tag/v0.2.0rc12)。** [组合特征与恢复](docs/Features.md) · [公式驱动](docs/Graph.md)。下方下载链接与安装包名仅指已发布的 0.1.0。
 

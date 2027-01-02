@@ -1,6 +1,6 @@
 # Feature editor · 组合特征
 
-**Development only / 开发构建** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
+**RC13 candidate / RC13 候选** · [Paired channels / 双槽编辑](Paired.md). Keep separate full JSON originals. 请分开保存各版本完整 JSON。下方 RC12 说明对应已发布版本。
 
 ## Compare finite dimension edits · 对比有限尺寸试改
 
@@ -42,9 +42,9 @@ With a right or top wall reference, pitch limits hold the last bore on that axis
 
 ## Check a native history before editing · 编辑前核对原生历史
 
-**Local development candidate.** Start with a separate full JSON backup. Choose **Open copy** in the feature editor. When a conversion is needed, select each marked row to inspect its stored and proposed values. Cancel leaves the current work unchanged. **Open in memory** creates no file. **Review history…** lets you inspect a past or redo revision without moving the cursor. Use **Save as** with a fresh JSON name to preserve the current timeline. Reopen that file before handing it off.
+**RC13 candidate.** Start with a separate full JSON backup. Choose **Open copy** in the feature editor. When a conversion is needed, select each marked row to inspect its stored and proposed values. Cancel leaves the current work unchanged. **Open in memory** creates no file. **Review history…** lets you inspect a past or redo revision without moving the cursor. Use **Save as** with a fresh JSON name to preserve the current timeline. Reopen that file before handing it off.
 
-**本地开发候选。** 请先单独备份完整 JSON。在组合特征中点**打开副本**。需要转换时，逐条点选有标记的修订，核对原值和拟转换的值。取消会保留当前工作。**在内存中打开**不会创建文件。用**核对历史…**查看撤销或重做分支，当前修订保持不动。用**另存为**选择新 JSON 文件名，重开复核后再交接。
+**RC13 候选。** 请先单独备份完整 JSON。在组合特征中点**打开副本**。需要转换时，逐条点选有标记的修订，核对原值和拟转换的值。取消会保留当前工作。**在内存中打开**不会创建文件。用**核对历史…**查看撤销或重做分支，当前修订保持不动。用**另存为**选择新 JSON 文件名，重开复核后再交接。
 
 ```sh
 forge-cad features review tray.json
@@ -103,8 +103,8 @@ RC11 · [新建理线盒](Routing.md)。收纳仓旁可联动编辑双圆、贯�
 
 **RC10 与 RC9 切换** · 先另存完整 RC9 JSON 并关闭另一编辑器。打开副本只读入内存，请用新名称另存。RC10 可以读取 v8。RC9 无法打开 v9，即使只在重做分支含尺寸草图。恢复槽独立。本地 JSON 历史不依赖二维码、账号或联网。ZIP、STEP、STL 不含撤销历史。参见[双槽板实操](Sketch.md)。
 
-Forge 0.2.0.dev18+f1912.2. The 0.1.0 installer does not include this editor.
-Forge 0.2.0.dev18+f1912.2。0.1.0 安装包不包含此编辑器。
+Forge 0.2.0rc13. The 0.1.0 installer does not include this editor.
+Forge 0.2.0rc13。0.1.0 安装包不包含此编辑器。
 
 ## Two locating edges · 双定位边（RC9）
 
@@ -420,7 +420,7 @@ In the example case, change the mounting array to three columns. The original 92
 
 ## Equal end margins · 两端等边距
 
-Forge 0.2.0.dev18+f1912.2. Keep a separate file. RC2 cannot read the new constraint or history containing it.
+Forge 0.2.0rc13. Keep a separate file. RC2 cannot read the new constraint or history containing it.
 
 1. Open **Case**, choose the mounting array and click **Equal end margins** beneath X pitch. Rebuild and keep the revision.
 2. Select the outline and enter **10 cm** for length. Rebuild once. The X centres move from 14 and 106 mm to 14 and 86 mm. Y stays at 14 and 66 mm.

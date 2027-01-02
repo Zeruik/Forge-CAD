@@ -1,6 +1,6 @@
 """Forge, a local parametric CAD workbench by TechABJ."""
 
-__version__ = "0.2.0.dev18+f1912.2"
+__version__ = "0.2.0rc13"
 # Change only for incompatible storage semantics, never for a build number.
 RECOVERY_FAMILY = "f1912-s1"
 PROFILE_FOLDER = "project-v2-" + RECOVERY_FAMILY

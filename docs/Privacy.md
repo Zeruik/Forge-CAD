@@ -4,9 +4,9 @@ Compatible builds share f1912-s1. Earlier DEV17 builds shared a different direct
 
 本版以 f1912-s1 为兼容目录，早期 DEV17 使用另一共享目录。[组合特征恢复窗口](Switching.md)在点击**核对恢复档**后才读取所选位置。另存副本包含完整撤销及重做历史，请在独立文档目录妥善保管。本版**打开副本**本身不写恢复，保留编辑或移动游标后才会更新。RC12 普通会话在打开时就可能写入，请用隐私会话核对副本。程序不会自动迁移用户配置或授权。
 
-Forge 0.2.0.dev18+f1912.2 has no account, telemetry, cloud inference or automatic updater. The rules, CAD worker, camera and export checks run locally. The Windows setup program downloads pinned archives from python.org and the Python Package Index unless its offline option is selected. Source installation may also contact the Python Package Index. These installation requests do not contain designs.
+Forge 0.2.0rc13 has no account, telemetry, cloud inference or automatic updater. The rules, CAD worker, camera and export checks run locally. The Windows setup program downloads pinned archives from python.org and the Python Package Index unless its offline option is selected. Source installation may also contact the Python Package Index. These installation requests do not contain designs.
 
-Forge 0.2.0.dev18+f1912.2 无需账号，不包含遥测、云端推理或自动更新。离线规则、几何造型、视图和导出检查都在本机完成。Windows 安装程序在未选离线模式时会从 python.org 和 Python 软件包索引下载锁定的安装文件。源码安装也可能访问该索引。安装请求不携带设计内容。
+Forge 0.2.0rc13 无需账号，不包含遥测、云端推理或自动更新。离线规则、几何造型、视图和导出检查都在本机完成。Windows 安装程序在未选离线模式时会从 python.org 和 Python 软件包索引下载锁定的安装文件。源码安装也可能访问该索引。安装请求不携带设计内容。
 
 ## What stays on disk / 磁盘内容
 
