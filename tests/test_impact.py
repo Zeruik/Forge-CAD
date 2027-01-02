@@ -1,7 +1,7 @@
 """Read-only provenance over a solved cable layout."""
 import unittest
 
-from forge import features, impact, ports, routing
+from forge import catalog, feature_history as history, features, graph, impact, ports, routing
 
 
 class Impact(unittest.TestCase):
@@ -38,3 +38,62 @@ class Impact(unittest.TestCase):
         self.assertIn("DL = 24", rows["port_right"]["rules"])
         self.assertNotIn("DL = 24", rows["tie_channel"]["rules"])
         self.assertNotIn("DR = DL", rows["port_left"]["rules"])
+
+
+class PocketImpact(unittest.TestCase):
+    def test_indirect_formula_only_changes_reachable_pocket(self):
+        doc = routing.cable_box()
+        doc["driver"] = graph.edit(catalog.design("enclosure"),
+                                   {"length": "=width*2+24 mm", "width": "=height*2"})
+        doc["fields"]["cut1_length"] = {"driver": "length"}
+        original = features.dumps(doc)
+        changed = history.edit(doc, {"driver.width": "=height+40 mm"})
+        rows = {row["id"]: row for row in impact.compare(doc, changed)["rows"]}
+        pocket = rows.pop("pocket.cut1")
+        self.assertEqual(pocket["state"], "reference")
+        self.assertTrue(pocket["drivers_changed"])
+        self.assertEqual(pocket["before"]["mm"], pocket["after"]["mm"])
+        for side, source in (("before", "=height * 2"), ("after", "=height + 40 mm")):
+            drivers = pocket[side]["drivers"]
+            self.assertEqual(drivers["length"], "cut1_length")
+            self.assertEqual(drivers["field.cut1_length"], "enclosure.length")
+            self.assertEqual(drivers["enclosure.width"], source)
+            self.assertNotIn("field.cut1_width", drivers)
+        self.assertTrue(all(r["state"] == "same" and not r["drivers_changed"] for r in rows.values()))
+        self.assertEqual(features.dumps(doc), original)
+
+    def test_legacy_height_and_direct_source_tags(self):
+        doc = routing.cable_box()
+        doc["driver"] = catalog.design("enclosure", dict(catalog.design("enclosure")["params"], height=24))
+        doc["fields"]["height"] = {"driver": "height"}
+        old = impact.snapshot(doc)["pocket.cut1"]["drivers"]
+        self.assertEqual(old["field.height"], "enclosure.height")
+        self.assertEqual(old["enclosure.height"], "import")
+        self.assertEqual(doc["driver"]["schema"], 1)
+        for tag in ("manual", "rules"):
+            with self.subTest(tag=tag):
+                changed = dict(doc, driver=graph.upgrade(doc["driver"], source=tag))
+                row = next(r for r in impact.compare(doc, changed)["rows"] if r["id"] == "pocket.cut1")
+                self.assertEqual(row["state"], "reference")
+                self.assertEqual(row["after"]["drivers"]["enclosure.height"], tag)
+
+    def test_inset_follows_stock_but_not_array_inputs(self):
+        doc = history.derived_case()
+        stock = history.edit(doc, {"length": "=width + 40 mm"})
+        row, = impact.compare(doc, stock)["rows"]
+        self.assertEqual(row["state"], "reference")
+        self.assertEqual(row["after"]["drivers"]["enclosure.length"], "=width + 40 mm")
+        self.assertEqual(row["after"]["drivers"]["enclosure.width"], "default")
+        other = history.edit(doc, {"hole": "5 mm"})
+        self.assertEqual(impact.snapshot(doc), impact.snapshot(other))
+
+    def test_unbound_pocket_and_stale_driver(self):
+        doc = features.plate()
+        doc, _ = history.append(doc, "pocket", None,
+                                dict(x="6", y="6", length="42", width="21", depth="3"))
+        driven = dict(doc, driver=graph.edit(catalog.design("enclosure"), {"length": "=width+40 mm"}),
+                      fields=dict(doc["fields"], length={"driver": "length"}))
+        self.assertEqual(impact.snapshot(doc), impact.snapshot(driven))
+        driven["driver"]["params"]["length"] += 1
+        with self.assertRaises(catalog.DesignError):
+            impact.snapshot(driven)

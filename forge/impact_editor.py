@@ -39,6 +39,9 @@ class ImpactDialog(QDialog):
                 return "—"
             lines = []
             for k, value in row["drivers"].items():
+                if row["shape"] == "pocket" and "." in k:
+                    lines.append(f"{k} {value}" if value.startswith("=") else f"{k} ← {value}")
+                    continue
                 terms = row.get("edges", {}).get(k, {})
                 links = " + ".join(edge if w == "1" else w+"×"+edge for edge, w in terms.items())
                 lines.append(f"{labels.get(k, k)} ← {value}" + ("   ["+links+"]" if links else ""))

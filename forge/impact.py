@@ -1,7 +1,7 @@
 """Read-only impact of a pair of solved cable layouts. No history migration."""
 from fractions import Fraction
 
-from . import features, outline, ports, routing, sketch_linear
+from . import features, graph as parameter_graph, outline, ports, routing, sketch_linear
 
 
 def weights(points, rules):
@@ -40,6 +40,9 @@ def snapshot(doc):
     ops = {op["id"]: op for op in spec["plan"]["ops"]}
     height = spec["plan"]["bounds"][5]
 
+    driver = design.get("driver")
+    dependencies = parameter_graph.dependencies(driver) if driver else {}
+
     def record(key, shape, values, sources, **extra):
         rows[key] = dict(shape=shape, mm=values, drivers=sources, **extra)
 
@@ -51,6 +54,30 @@ def snapshot(doc):
             a, b = op["size"][:2]
             drivers = {k: rect[k] for k in ("x", "y", "length", "width", "inset") if k in rect}
             drivers.update({k: item[k] for k in ("depth", "floor") if k in item})
+            # Field IDs can stay fixed while an indirect formula changes.
+            # Follow only bindings that feed this pocket, including its floor.
+            if driver:
+                keys = [*drivers.values(), design["features"][1]["height"]]
+                # Inset spans derive from stock dimensions, unlike an explicit rectangle.
+                stock = design["features"][0]
+                if "inset" in rect and stock["type"] in ("rectangle", "taper"):
+                    keys.extend((stock["length"], stock["width"]))
+                roots = {key: design["fields"][key]["driver"] for key in keys
+                         if "driver" in design["fields"][key]}
+                if roots:
+                    pending = list(roots.values())
+                    seen = set()
+                    while pending:
+                        name = pending.pop()
+                        if name not in seen:
+                            seen.add(name)
+                            pending.extend(dependencies[name])
+                    drivers.update({"field."+field: driver["kind"]+"."+root
+                                    for field, root in sorted(roots.items())})
+                    for name in sorted(seen):
+                        expression = driver["relations"].get(name)
+                        drivers[driver["kind"]+"."+name] = (
+                            "="+expression if expression else driver["sources"][name])
             record("pocket."+item["id"], "pocket", dict(x=x, y=y, length=a, width=b, depth=height-z,
                                                        floor=z), drivers)
     if "ports" not in design:
